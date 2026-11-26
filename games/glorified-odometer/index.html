@@ -215,9 +215,9 @@ const FLING_STREAK_T = 0.6;   // s between flicks to keep the series going
 const FLING_STALE = 0.08;     // s; if the finger rested this long before lifting, it is a stop, not a flick
 const HOLD_DELAY = 0.09;      // s a finger must rest before the brake engages (so quick re-flicks do not brake)
 const HOLD_SLOP = 7;          // px a resting finger may wander
-const BRAKE_RAMP = 0.12;      // s over which the finger brake builds to full strength after HOLD_DELAY
-const BRAKE_K = 6.5;          // 1/s exponential part of the brake
-const BRAKE_LIN = 1800;       // numbers/s² linear part of the brake
+const BRAKE_RAMP = 0.1;       // s over which the finger brake builds to full strength after HOLD_DELAY
+const BRAKE_K = 8;            // 1/s exponential part of the brake
+const BRAKE_LIN = 2500;       // numbers/s² linear part of the brake
 
 // --- mouse wheel / trackpad ---
 const WHEEL_E_HALF = 0.25;    // s half-life of the "how hard are you spinning" energy (px in the last moment)
@@ -236,7 +236,7 @@ const KEY_RAMP = 0.7;         // …reached after this many seconds of holding
 const TRAP_RANGES = [[15000, 30000], [45000, 60000], [75000, 90000]]; // each trap sits somewhere inside its range
 const TRAP_W = [2500, 4000];  // trap width, numbers
 const TRAP_LIMIT = 1500;      // speed limit inside a trap
-const TRAP_WARN = 6500;       // "user is typing…" + warning tone start this far before a trap (≈0.6 s at top speed)
+const TRAP_WARN = 7000;       // "user is typing…" + warning tone start this far before a trap (≈0.7 s at top speed; braking from top speed needs ≈2,500)
 const TRAP_GRACE = 0.15;      // s over the limit inside a trap before it counts
 const STRIKE_PENALTY = 5;     // s added per strike
 const STRIKE_KEEP = 0.15;     // fraction of speed left after a strike (the odometer jams)
@@ -769,7 +769,7 @@ function drawTape() {
   }
   // ticks and numbers
   let stepN = 1; while (stepN * sc < 9) stepN *= 10;
-  const major = stepN * 10, minorA = smooth(9, 26, stepN * sc), midLabel = stepN * 5 * sc >= 120;
+  const major = stepN * 10, minorA = smooth(9, 26, stepN * sc), midLabel = stepN * 5 * sc >= 60;
   c.font = '500 14px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
   for (let n = Math.ceil(lo / stepN) * stepN; n <= hi; n += stepN) {
     const y = Y(n), isMajor = n % major === 0, isMid = n % (stepN * 5) === 0;
