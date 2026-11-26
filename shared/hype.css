@@ -1,0 +1,105 @@
+/* Hypegames – gemeinsame Basis-Styles für alle Spiele */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+:root {
+  --bg: #0e0e13;
+  --bg-2: #17171f;
+  --panel: #1f1f2a;
+  --line: #34344a;
+  --text: #f4f2ee;
+  --muted: #a3a1b3;
+  --hot: #ff2e4d;      /* Breaking-News-Rot */
+  --zap: #ffd43b;      /* Gelb */
+  --ok: #3ddc84;
+  --cool: #4dabf7;
+  --radius: 14px;
+  --font: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+body.hype-game {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none;
+}
+button { font-family: inherit; }
+
+/* Zurück-Pille oben links */
+.hype-back {
+  position: fixed; top: 10px; left: 10px; z-index: 50;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 999px;
+  background: rgba(14,14,19,.72); border: 1px solid var(--line);
+  color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500;
+  backdrop-filter: blur(6px);
+}
+.hype-back b { color: var(--hot); }
+
+/* Overlays (Start / Ende) */
+.hype-overlay {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: rgba(8,8,12,.86);
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+.hype-overlay[hidden] { display: none; }
+.hype-card {
+  width: min(460px, 100%);
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 20px; padding: 22px 20px 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  margin: auto;
+}
+.hype-tag {
+  display: inline-block; font-family: var(--mono); font-weight: 700;
+  font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  background: var(--hot); color: #fff; padding: 4px 8px; border-radius: 6px;
+}
+.hype-date { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 8px; }
+.hype-title { font-size: clamp(28px, 7vw, 40px); line-height: 1; font-weight: 800; margin: 12px 0 8px; letter-spacing: -.02em; }
+.hype-news { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 14px; }
+.hype-howto { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 6px; }
+.hype-howto li {
+  font-size: 14px; line-height: 1.35; padding: 8px 10px;
+  background: var(--bg-2); border-radius: 10px; border: 1px solid var(--line);
+}
+.hype-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.hype-btn {
+  flex: 1 1 auto; min-height: 48px; padding: 12px 18px;
+  border-radius: 12px; border: 0; cursor: pointer;
+  font-size: 17px; font-weight: 800;
+  background: var(--zap); color: #15130a;
+  transition: transform .08s ease;
+}
+.hype-btn:active { transform: scale(.97); }
+.hype-btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+.hype-score { font-size: clamp(44px, 14vw, 72px); font-weight: 800; line-height: 1; margin: 10px 0 2px; color: var(--zap); }
+.hype-score small { font-size: 18px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+.hype-best { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.hype-verdict { font-size: 18px; line-height: 1.35; margin: 0 0 18px; }
+.hype-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+  font-weight: 700; z-index: 60; font-size: 14px;
+}
+
+/* HUD-Helfer für Spiele */
+.hype-hud {
+  position: fixed; top: 10px; right: 10px; z-index: 30;
+  display: flex; gap: 8px; font-family: var(--mono); font-weight: 700; font-size: 14px;
+}
+.hype-hud > * {
+  background: rgba(14,14,19,.72); border: 1px solid var(--line);
+  padding: 6px 10px; border-radius: 999px; backdrop-filter: blur(6px);
+}
+.hype-disclaimer { font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.4; }

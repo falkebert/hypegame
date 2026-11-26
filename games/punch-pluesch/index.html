@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ein Plüschtier für Punch</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  html, body { background: #fbe0dc; }
+  body { background: linear-gradient(180deg, #ffeede 0%, #fbd9e2 100%); }
+  .hype-back { background: rgba(255,250,244,.85); color: #5a3328; border-color: #f2c4c4; }
+  .lvl { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(255,226,220,.55); backdrop-filter: blur(4px); }
+  .lvl[hidden] { display: none; }
+  .lvl-card { width: min(360px, 100%); background: #fffaf4; color: #4a2f27; border-radius: 24px; padding: 22px 20px 20px;
+    text-align: center; box-shadow: 0 18px 50px rgba(190,90,90,.28); border: 2px solid #ffd0dc;
+    animation: lvlpop .45s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes lvlpop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .lvl-tag { display: inline-block; font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .12em;
+    background: #ff7aa8; color: #fff; padding: 5px 10px; border-radius: 999px; }
+  .lvl-plush { font-size: 44px; line-height: 1; margin: 12px 0 2px; }
+  .lvl-card h2 { font-size: clamp(24px, 7vw, 30px); line-height: 1.05; margin: 8px 0 8px; font-weight: 800; letter-spacing: -.01em; }
+  .lvl-card p { font-size: 16px; line-height: 1.4; margin: 0 0 12px; color: #7a5248; }
+  .lvl-stats { font-family: var(--mono); font-size: 14px; color: #b0706a; margin-bottom: 16px; }
+  .lvl-card .hype-btn { width: 100%; background: #ff7aa8; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="lvl" id="lvl" hidden>
+  <div class="lvl-card">
+    <span class="lvl-tag">EILMELDUNG</span>
+    <div class="lvl-plush">🦧💕</div>
+    <h2 id="lvlHead"></h2>
+    <p id="lvlSub"></p>
+    <div class="lvl-stats" id="lvlStats"></div>
+    <button class="hype-btn" id="lvlBtn">Weiter kuscheln</button>
+  </div>
+</div>
+<script src="../../shared/hype.js"></script>
+<script>
+(() => {
+'use strict';
+const W = 400, H = 700, COLS = 7, ROWS = 8, TS = 52;
+const BX = (W - COLS * TS) / 2, BY = 240;
+const PUNCH_X = 105, PUNCH_Y = 150;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const rnd = Hype.rand, pick = Hype.pick, clamp = Hype.clamp;
+const SANS = "'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif";
+const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+const PLUSH = -1;
+
+const KINDS = [
+  { e: '🍌', bg: '#fff1b8', hi: '#fffbe8', bd: '#efd37a' },
+  { e: '🍎', bg: '#ffd3d3', hi: '#fff0f0', bd: '#f0a0a0' },
+  { e: '🌸', bg: '#ece1ff', hi: '#f9f5ff', bd: '#c3aaf0' },
+  { e: '🍙', bg: '#d8f3e0', hi: '#f2fcf5', bd: '#98d4ab' },
+  { e: '🪵', bg: '#f3e2cc', hi: '#fcf5ec', bd: '#cfab80' },
+  { e: '🧸', bg: '#d6e9ff', hi: '#f1f7ff', bd: '#98bfeb' },
+];
+
+const HEADLINES = [
+  (s) => [`Ausverkauft in ${12 + (s.level - 1) * 7} Ländern!`, 'Der Plüsch-Orang-Utan aus dem Möbelhaus ist das neue Klopapier.'],
+  (s) => [`Punch hat jetzt ${s.total} Freunde`, 'Alle orange. Alle weich. Alle sehr gute Zuhörer.'],
+  () => ['Möbelhaus schickt Nachschub', 'Der Zoo bekommt eine Kiste Plüsch. Punch bekommt eine Kiste Glück.'],
+  () => ['Studie: Kuscheln hilft', 'Studienleitung: Punch. Methode: ganz fest drücken. Ergebnis: ♥'],
+  () => ['Plüsch-Index steigt um 300 %', 'Analysten raten: halten. Ganz fest halten.'],
+  () => ['Internet weint kollektiv', 'Diesmal vor Freude. Taschentücher jetzt auch ausverkauft.'],
+  (s) => ['Punch gründet Plüsch-WG', `${s.total} Mitbewohner, null Streit um den Abwasch.`],
+  () => ['Kuschel-Influencer des Jahres', 'Punch lehnt alle Werbedeals ab. Er hat ja schon alles, was zählt.'],
+];
+
+// ---------- Zeichen-Helfer ----------
+function rr(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); }
+function heart(c, x, y, r) {
+  c.beginPath(); c.moveTo(x, y + r * 0.9);
+  c.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 0.8, y - r * 1.6, x, y - r * 0.55);
+  c.bezierCurveTo(x + r * 0.8, y - r * 1.6, x + r * 1.7, y - r * 0.2, x, y + r * 0.9);
+  c.closePath(); c.fill();
+}
+function drawPlush(c, x, y, s, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+  const O = '#ee8a3a', OD = '#cf6a25', F = '#f8cba2';
+  c.strokeStyle = O; c.lineCap = 'round'; c.lineWidth = 6.5;
+  c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(-18, 6, -14, 15); c.moveTo(8, 0); c.quadraticCurveTo(18, 6, 14, 15); c.stroke();
+  c.fillStyle = OD; ell(c, -6, 16, 5, 3.8); ell(c, 6, 16, 5, 3.8);
+  c.fillStyle = O; ell(c, 0, 6, 11, 11);
+  c.fillStyle = 'rgba(255,255,255,.2)'; ell(c, -3.5, 3, 3.5, 5);
+  c.strokeStyle = 'rgba(150,60,15,.45)'; c.lineWidth = 0.9; c.setLineDash([1.6, 1.6]);
+  c.beginPath(); c.moveTo(0, -1); c.lineTo(0, 15); c.stroke(); c.setLineDash([]);
+  c.fillStyle = OD; dot(c, -7, -17, 4); dot(c, 0, -20, 4.5); dot(c, 7, -17, 4);
+  c.fillStyle = O; dot(c, 0, -9, 11);
+  c.fillStyle = F; ell(c, 0, -7, 7.6, 6.6);
+  c.fillStyle = '#3a2418'; dot(c, -3, -9, 1.7); dot(c, 3, -9, 1.7);
+  c.fillStyle = '#fff'; dot(c, -2.4, -9.7, 0.6); dot(c, 3.6, -9.7, 0.6);
+  c.fillStyle = '#8a4a2a'; dot(c, -1, -6, 0.7); dot(c, 1, -6, 0.7);
+  c.strokeStyle = '#8a4a2a'; c.lineWidth = 1; c.beginPath(); c.arc(0, -4.6, 2.3, 0.25, Math.PI - 0.25); c.stroke();
+  c.fillStyle = '#ff7aa8'; heart(c, 9.5, 10, 3);
+  c.restore();
+}
+
+// ---------- Kachel-Sprites (einmal vorgerendert) ----------
+const sprites = [];
+let plushSprite = null;
+function tileBase(x, k) {
+  const pad = 3, r = 14;
+  x.fillStyle = 'rgba(170,100,90,.2)'; rr(x, pad, pad + 3, TS - 2 * pad, TS - 2 * pad, r); x.fill();
+  const gr = x.createLinearGradient(0, pad, 0, TS - pad);
+  gr.addColorStop(0, k.hi); gr.addColorStop(1, k.bg);
+  x.fillStyle = gr; rr(x, pad, pad, TS - 2 * pad, TS - 2 * pad - 2, r); x.fill();
+  x.strokeStyle = k.bd; x.lineWidth = 2; x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.6)'; rr(x, pad + 8, pad + 4, TS - 2 * pad - 16, 6, 3); x.fill();
+}
+function buildSprites() {
+  const R = 3, S = TS * R;
+  KINDS.forEach((k, i) => {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d'); x.scale(R, R);
+    tileBase(x, k);
+    x.font = `29px ${EMOJI}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(k.e, TS / 2, TS / 2 + 2);
+    sprites[i] = c;
+  });
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'); x.scale(R, R);
+  tileBase(x, { hi: '#fff4e6', bg: '#ffd9b5', bd: '#f4a261' });
+  x.fillStyle = 'rgba(255,255,255,.7)';
+  [[10, 12, 1.6], [42, 16, 1.3], [40, 40, 1.6]].forEach(([a, b, r]) => dot(x, a, b, r));
+  drawPlush(x, TS / 2, TS / 2 + 2, 0.92);
+  plushSprite = c;
+}
+buildSprites();
+
+const bokeh = Array.from({ length: 14 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(18, 60), a: rnd(0.12, 0.3), s: rnd(0.2, 0.6), c: pick(['#ffffff', '#ffd1e0', '#ffe9b8', '#e6dcff']) }));
+const PILE = [[-52, 38, -0.3], [52, 40, 0.3], [-72, 14, -0.5], [72, 16, 0.4], [-36, 56, -0.1], [38, 56, 0.15],
+  [-84, 42, -0.2], [84, 44, 0.25], [-62, -14, -0.6], [64, -12, 0.5], [0, 62, 0], [-20, 66, 0.1], [20, 66, -0.1],
+  [-86, -2, -0.4], [86, 2, 0.4]];
+
+// ---------- Zustand ----------
+let state = null, runId = 0, uid = 0, looping = false, last = 0;
+const waiters = [];
+function until(fn) { return new Promise((res) => waiters.push({ fn, res })); }
+function sleep(ms) { const end = state.time + ms / 1000; return until(() => state.time >= end); }
+
+function levelCfg(n) {
+  return { goal: Math.min(2 + n, 14), moves: 17 + Math.min(n, 10) + (n >= 3 ? 2 : 0), kinds: n >= 3 ? 6 : 5 };
+}
+function newTile(kind, r, c, startY) {
+  return { kind, r, c, x: c, y: startY ?? r, vy: 0, sq: 0, scale: 1, tw: null, id: ++uid };
+}
+function grid() { return state.grid; }
+function inB(p) { return p.r >= 0 && p.r < ROWS && p.c >= 0 && p.c < COLS; }
+function place(t, r, c) { t.r = r; t.c = c; state.grid[r][c] = t; }
+function randKind() { return Math.floor(Math.random() * state.kinds); }
+function plushOnBoard() { let n = 0; for (const row of grid()) for (const t of row) if (t && t.kind === PLUSH) n++; return n; }
+
+function lineAt(r, c) {
+  const g = grid(), t = g[r][c];
+  if (!t || t.kind < 0) return false;
+  const k = t.kind, same = (rr2, cc) => g[rr2][cc] && g[rr2][cc].kind === k;
+  let n = 1;
+  for (let x = c - 1; x >= 0 && same(r, x); x--) n++;
+  for (let x = c + 1; x < COLS && same(r, x); x++) n++;
+  if (n >= 3) return true;
+  n = 1;
+  for (let y = r - 1; y >= 0 && same(y, c); y--) n++;
+  for (let y = r + 1; y < ROWS && same(y, c); y++) n++;
+  return n >= 3;
+}
+function findMove() {
+  const g = grid();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc;
+      if (r2 >= ROWS || c2 >= COLS) continue;
+      const a = g[r][c], b = g[r2][c2];
+      if (!a || !b || a.kind === b.kind) continue;
+      g[r][c] = b; g[r2][c2] = a;
+      const ok = lineAt(r, c) || lineAt(r2, c2);
+      g[r][c] = a; g[r2][c2] = b;
+      if (ok) return [{ r, c }, { r: r2, c: c2 }];
+    }
+  }
+  return null;
+}
+function findMatches() {
+  const g = grid(), runs = [];
+  for (let r = 0; r < ROWS; r++) {
+    let c = 0;
+    while (c < COLS) {
+      const t = g[r][c];
+      if (!t || t.kind < 0) { c++; continue; }
+      let e = c + 1;
+      while (e < COLS && g[r][e] && g[r][e].kind === t.kind) e++;
+      if (e - c >= 3) { const cells = []; for (let x = c; x < e; x++) cells.push(r * COLS + x); runs.push({ cells, len: e - c }); }
+      c = e;
+    }
+  }
+  for (let c = 0; c < COLS; c++) {
+    let r = 0;
+    while (r < ROWS) {
+      const t = g[r][c];
+      if (!t || t.kind < 0) { r++; continue; }
+      let e = r + 1;
+      while (e < ROWS && g[e][c] && g[e][c].kind === t.kind) e++;
+      if (e - r >= 3) { const cells = []; for (let y = r; y < e; y++) cells.push(y * COLS + c); runs.push({ cells, len: e - r }); }
+      r = e;
+    }
+  }
+  let groups = [];
+  for (const run of runs) {
+    const set = new Set(run.cells);
+    let maxLen = run.len;
+    const keep = [];
+    for (const gr of groups) {
+      if (run.cells.some((k) => gr.cells.has(k))) { gr.cells.forEach((k) => set.add(k)); maxLen = Math.max(maxLen, gr.maxLen); }
+      else keep.push(gr);
+    }
+    keep.push({ cells: set, maxLen });
+    groups = keep;
+  }
+  return groups;
+}
+
+function genBoard() {
+  const s = state;
+  for (let tries = 0; tries < 200; tries++) {
+    s.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      let k, guard = 0;
+      do { k = randKind(); guard++; } while (guard < 30 && ((c >= 2 && s.grid[r][c - 1].kind === k && s.grid[r][c - 2].kind === k) ||
+        (r >= 2 && s.grid[r - 1][c].kind === k && s.grid[r - 2][c].kind === k)));
+      place(newTile(k, r, c, r - ROWS - 1.5 - c * 0.35 - (ROWS - r) * 0.15), r, c);
+    }
+    const pc = Math.floor(rnd(1, COLS - 1)), pr = s.level <= 2 ? 3 : 1;
+    const old = s.grid[pr][pc];
+    place(newTile(PLUSH, pr, pc, old.y), pr, pc);
+    if (!findMatches().length && findMove()) return;
+  }
+}
+
+function spawnKind() {
+  const s = state;
+  const need = s.goal - s.collected - plushOnBoard() - s.flights.length;
+  if (need > 0 && s.dropBudget > 0) {
+    const onB = plushOnBoard();
+    if (onB < 2 && Math.random() < (onB === 0 ? 0.16 : 0.025)) { s.dropBudget--; return PLUSH; }
+  }
+  return randKind();
+}
+function applyGravity() {
+  const g = grid();
+  for (let c = 0; c < COLS; c++) {
+    let write = ROWS - 1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      const t = g[r][c];
+      if (!t) continue;
+      if (r !== write) { g[r][c] = null; place(t, write, c); }
+      write--;
+    }
+    let n = 0;
+    for (let r = write; r >= 0; r--) {
+      n++;
+      place(newTile(spawnKind(), r, c, -n - 0.3 - c * 0.04), r, c);
+    }
+  }
+}
+function allSettled() {
+  for (const row of grid()) for (const t of row) if (t && (t.tw || t.y !== t.r || t.x !== t.c)) return false;
+  return true;
+}
+function collectBottom() {
+  const g = grid(); let n = 0;
+  for (let c = 0; c < COLS; c++) {
+    const t = g[ROWS - 1][c];
+    if (t && t.kind === PLUSH) { g[ROWS - 1][c] = null; startFlight(t); n++; }
+  }
+  return n;
+}
+
+// ---------- Effekte ----------
+function cellXY(r, c) { return { x: BX + c * TS + TS / 2, y: BY + r * TS + TS / 2 }; }
+function pop(x, y, text, color = '#e2557a', size = 20) { state.pops.push({ x, y, text, color, size, t: 0, life: 1.1 }); }
+function sparkle(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), sp = rnd(60, 200);
+    state.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: 0, life: rnd(0.4, 0.75), size: rnd(2.5, 5), color, kind: Math.random() < 0.3 ? 'heart' : 'dot' });
+  }
+}
+function heartsAt(x, y, n) {
+  for (let i = 0; i < n; i++) state.parts.push({ x: x + rnd(-30, 30), y: y + rnd(-20, 20), vx: rnd(-40, 40), vy: rnd(-120, -50), t: 0, life: rnd(0.9, 1.6), size: rnd(4, 8), color: pick(['#ff7aa8', '#ff9bbd', '#ff5c8a']), kind: 'float' });
+}
+function punchSay(text, dur = 1.4) { state.punch.bubble = text; state.punch.bubbleT = dur; }
+function startFlight(t) {
+  const p = cellXY(ROWS - 1, t.c);
+  state.flights.push({ sx: p.x, sy: p.y, x: p.x, y: p.y, t: 0, d: 0.75, rot: 0 });
+  [660, 880, 1175].forEach((f, i) => setTimeout(() => Hype.tone(f, 0.12, 'sine', 0.08), i * 70));
+  sparkle(p.x, p.y, 12, '#ffb36b');
+}
+function arrive() {
+  const s = state;
+  s.collected++; s.total++;
+  s.punch.hug = 1;
+  heartsAt(PUNCH_X, PUNCH_Y, 10);
+  Hype.tone(1046, 0.18, 'triangle', 0.08); Hype.vibrate(30);
+  if (s.total === 1) { pop(PUNCH_X + 20, PUNCH_Y - 70, 'Punch hat einen Freund!', '#e2557a', 18); punchSay('♥!!', 2); }
+  else { pop(PUNCH_X + 20, PUNCH_Y - 70, `${s.total} Freunde!`, '#e2557a', 20); punchSay(pick(['♥', '♥♥', '♥', 'Kii! ♥']), 1.4); }
+  if (s.total >= 2) s.pileAnim[s.total - 2] = 0;
+}
+
+// ---------- Spielzüge ----------
+async function trySwap(a, b) {
+  const s = state, run = s.run, g = grid();
+  if (!inB(b) || s.phase !== 'idle') return;
+  const ta = g[a.r][a.c], tb = g[b.r][b.c];
+  if (!ta || !tb) return;
+  s.idleT = 0; s.hint = null;
+  if (ta.kind === PLUSH && tb.kind === PLUSH) { s.punch.shake = 0.5; return; }
+  s.phase = 'busy';
+  const swap = () => {
+    place(ta, b.r, b.c); place(tb, a.r, a.c);
+    ta.tw = { fx: ta.x, fy: ta.y, t: 0, d: 0.15 }; tb.tw = { fx: tb.x, fy: tb.y, t: 0, d: 0.15 };
+  };
+  swap();
+  Hype.tone(520, 0.05, 'sine', 0.05, 640);
+  await until(allSettled); if (run !== runId) return;
+  const groups = findMatches();
+  if (!groups.length) {
+    const tmpA = { r: a.r, c: a.c }; a = { r: b.r, c: b.c }; b = tmpA; // zurücktauschen
+    place(ta, b.r, b.c); place(tb, a.r, a.c);
+    ta.tw = { fx: ta.x, fy: ta.y, t: 0, d: 0.17 }; tb.tw = { fx: tb.x, fy: tb.y, t: 0, d: 0.17 };
+    Hype.tone(300, 0.15, 'triangle', 0.06, 200);
+    s.punch.shake = 0.5; punchSay('?', 0.9);
+    await until(allSettled); if (run !== runId) return;
+    s.phase = 'idle';
+    return;
+  }
+  s.moves--;
+  await resolve(groups, [b, a]); if (run !== runId) return;
+  await afterTurn();
+}
+
+async function resolve(groups, swapPos) {
+  const s = state, run = s.run, g = grid();
+  let combo = 0;
+  while (groups.length) {
+    combo++;
+    s.bestCombo = Math.max(s.bestCombo, combo);
+    const clear = new Set(), spawns = [];
+    for (const gr of groups) {
+      gr.cells.forEach((k) => clear.add(k));
+      if (gr.maxLen >= 4 || gr.cells.size >= 5) {
+        let pos = null;
+        if (swapPos) for (const sp of swapPos) if (gr.cells.has(sp.r * COLS + sp.c)) { pos = sp; break; }
+        if (!pos) {
+          let best = -1;
+          gr.cells.forEach((k) => { const r = Math.floor(k / COLS); if (r > best) { best = r; pos = { r, c: k % COLS }; } });
+        }
+        spawns.push({ r: pos.r, c: pos.c, wave: gr.cells.size >= 5 });
+      }
+    }
+    for (const sp of spawns) if (sp.wave) for (let r = sp.r + 1; r < ROWS; r++) { const t = g[r][sp.c]; if (t && t.kind >= 0) clear.add(r * COLS + sp.c); }
+    // Abräumen
+    clear.forEach((k) => {
+      const r = Math.floor(k / COLS), c = k % COLS, t = g[r][c];
+      if (!t) return;
+      g[r][c] = null;
+      s.dying.push({ kind: t.kind, x: t.x, y: t.y, t: 0 });
+      const p = cellXY(r, c);
+      sparkle(p.x, p.y, 4, KINDS[t.kind] ? KINDS[t.kind].bd : '#ffb36b');
+    });
+    const f = 520 * Math.pow(1.122, Math.min(combo - 1, 10));
+    Hype.tone(f, 0.12, 'triangle', 0.07, f * 1.5);
+    if (combo >= 2) {
+      pop(W / 2, BY + ROWS * TS / 2, `Kaskade ×${combo}!`, '#ff7aa8', 20 + Math.min(combo, 5) * 2);
+      if (combo >= 3) { punchSay('Kii!', 1); s.punch.hug = Math.max(s.punch.hug, 0.5); }
+    }
+    s.shake = Math.min(6, 1 + clear.size * 0.25);
+    await sleep(150); if (run !== runId) return;
+    for (const sp of spawns) {
+      if (g[sp.r][sp.c]) continue;
+      const t = newTile(PLUSH, sp.r, sp.c); t.scale = 0.1;
+      place(t, sp.r, sp.c);
+      const p = cellXY(sp.r, sp.c);
+      sparkle(p.x, p.y, 14, '#ffb36b');
+      if (sp.wave) {
+        pop(p.x, p.y - 30, 'Kuschelwelle!', '#ff5c8a', 22);
+        for (let r = sp.r; r < ROWS; r++) heartsAt(p.x, BY + r * TS + TS / 2, 2);
+        Hype.sfx('win');
+      } else { pop(p.x, p.y - 26, 'Plüschi!', '#e9762b', 20); Hype.sfx('coin'); }
+      s.punch.look = 1; punchSay('!', 1);
+      Hype.vibrate(20);
+    }
+    if (spawns.length) { await sleep(220); if (run !== runId) return; }
+    await settleBoard(); if (run !== runId) return;
+    swapPos = null;
+    groups = findMatches();
+  }
+}
+async function settleBoard() {
+  const run = state.run;
+  for (;;) {
+    applyGravity();
+    await until(allSettled); if (run !== runId) return;
+    if (!collectBottom()) break;
+    await sleep(200); if (run !== runId) return;
+  }
+}
+async function afterTurn() {
+  const s = state, run = s.run;
+  await until(() => s.flights.length === 0); if (run !== runId) return;
+  if (s.collected >= s.goal) { levelWon(); return; }
+  if (s.moves <= 0) { levelLost(); return; }
+  if (s.moves === 3) { pop(W / 2, BY - 18, 'Nur noch 3 Züge!', '#e2557a', 18); punchSay('!?', 1.2); }
+  if (!findMove()) {
+    pop(W / 2, BY + ROWS * TS / 2, 'Neu gemischt!', '#9b7bd8', 22);
+    shuffleBoard();
+    await sleep(350); if (run !== runId) return;
+  }
+  s.phase = 'idle';
+}
+function shuffleBoard() {
+  const g = grid(), tiles = [];
+  for (const row of g) for (const t of row) if (t && t.kind >= 0) tiles.push(t);
+  for (let tries = 0; tries < 300; tries++) {
+    for (const t of tiles) t.kind = randKind();
+    if (!findMatches().length && findMove()) break;
+  }
+  for (const t of tiles) t.scale = 0.2;
+  Hype.tone(400, 0.25, 'sine', 0.06, 900);
+}
+async function levelWon() {
+  const s = state, run = s.run;
+  s.phase = 'level';
+  Hype.sfx('win'); Hype.vibrate([40, 40, 90]);
+  heartsAt(PUNCH_X, PUNCH_Y, 18);
+  s.punch.hug = 1; punchSay('♥♥♥', 2);
+  for (let i = 0; i < 24; i++) sparkle(rnd(BX, BX + COLS * TS), rnd(BY, BY + ROWS * TS), 1, pick(['#ff7aa8', '#ffd43b', '#9cd7ff', '#b9a4ff']));
+  await sleep(1000); if (run !== runId) return;
+  const [h, sub] = HEADLINES[(s.level - 1) % HEADLINES.length](s);
+  document.getElementById('lvlHead').textContent = h;
+  document.getElementById('lvlSub').textContent = sub;
+  document.getElementById('lvlStats').textContent = `Level ${s.level} geschafft · ${s.total} Plüsch-Freund${s.total === 1 ? '' : 'e'}`;
+  lvlEl.hidden = false;
+}
+async function levelLost() {
+  const s = state, run = s.run;
+  s.phase = 'over';
+  punchSay('…', 3);
+  Hype.sfx('lose');
+  await sleep(1100); if (run !== runId) return;
+  const n = s.total;
+  Hype.end({
+    score: n, unit: n === 1 ? 'Plüschtier' : 'Plüschtiere', verdict: verdictFor(n, s),
+    shareText: `Ich hab Punch ${n} Plüsch-Orang-Utan${n === 1 ? '' : 's'} gebracht 🦧♥ Schaffst du mehr?`,
+  });
+}
+function verdictFor(n, s) {
+  let v;
+  if (n === 0) v = 'Punch schaut dich mit großen Augen an. Kein einziges Plüschtier? Na gut – war eh überall ausverkauft.';
+  else if (n <= 3) v = `${n === 1 ? 'Ein Kuschelfreund' : n + ' Kuschelfreunde'} für Punch. Klein, aber das Internet hat schon wegen weniger geweint.`;
+  else if (n <= 8) v = 'Punch kuschelt glücklich. Irgendwo jubelt die Lagerlogistik eines Möbelhauses.';
+  else if (n <= 15) v = 'Punch hat jetzt mehr Plüschfreunde als du echte LinkedIn-Kontakte. Und bessere.';
+  else if (n <= 25) v = 'Das Möbelhaus fragt, ob du im Lager aushelfen kannst. Punch bürgt für dich.';
+  else v = 'Punch lebt jetzt in einer Plüsch-WG. Du bist offiziell Kuschel-Logistiker:in des Jahres.';
+  return `${v}<br><small style="color:var(--muted);font-size:14px">Bis Level ${s.level} gekommen · größte Kaskade ×${s.bestCombo}</small>`;
+}
+
+function setupLevel(n) {
+  const s = state, cfg = levelCfg(n);
+  s.level = n; s.goal = cfg.goal; s.moves = cfg.moves; s.kinds = cfg.kinds; s.collected = 0;
+  s.dropBudget = Math.max(1, Math.round(cfg.goal * (n <= 2 ? 0.67 : 0.45)));
+  s.idleT = 0; s.hint = null; s.sel = null; s.phase = 'busy';
+  genBoard();
+  s.banner = { title: `Level ${n}`, sub: `Bring ${s.goal} Plüschis zu Punch`, t: 0, life: 2.2 };
+  Hype.tone(392, 0.12, 'triangle', 0.06); setTimeout(() => Hype.tone(523, 0.16, 'triangle', 0.06), 110);
+  const run = s.run;
+  until(allSettled).then(() => { if (run === runId && state.phase === 'busy') state.phase = 'idle'; });
+}
+
+function start() {
+  runId++;
+  waiters.length = 0;
+  lvlEl.hidden = true;
+  drag = null;
+  state = {
+    run: runId, time: 0, level: 1, goal: 3, moves: 0, kinds: 5, collected: 0, total: 0, phase: 'busy',
+    grid: null, dying: [], flights: [], parts: [], pops: [], pileAnim: [], banner: null, shake: 0,
+    punch: { hug: 0, shake: 0, look: 0, bubble: null, bubbleT: 0, sadT: 2 },
+    sel: null, dropBudget: 0, bestCombo: 1, idleT: 0, hint: null,
+  };
+  setupLevel(1);
+  if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(loop); }
+}
+
+// ---------- Eingabe ----------
+const lvlEl = document.getElementById('lvl');
+document.getElementById('lvlBtn').addEventListener('click', () => {
+  if (!state || state.phase !== 'level') return;
+  lvlEl.hidden = true; Hype.sfx('blip');
+  setupLevel(state.level + 1);
+});
+let drag = null;
+function cellAt(x, y) {
+  const c = Math.floor((x - BX) / TS), r = Math.floor((y - BY) / TS);
+  return (c < 0 || c >= COLS || r < 0 || r >= ROWS) ? null : { r, c };
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (!state) return;
+  e.preventDefault();
+  if (state.phase !== 'idle') return;
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  const cell = cellAt(p.x, p.y);
+  state.idleT = 0; state.hint = null;
+  if (!cell) { state.sel = null; return; }
+  drag = { r: cell.r, c: cell.c, x0: p.x, y0: p.y, id: e.pointerId, used: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag || drag.id !== e.pointerId || drag.used || !state) return;
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  const dx = p.x - drag.x0, dy = p.y - drag.y0;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > TS * 0.32) {
+    drag.used = true;
+    const b = Math.abs(dx) > Math.abs(dy) ? { r: drag.r, c: drag.c + Math.sign(dx) } : { r: drag.r + Math.sign(dy), c: drag.c };
+    state.sel = null;
+    if (inB(b)) trySwap({ r: drag.r, c: drag.c }, b);
+  }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const d = drag; drag = null;
+  if (d.used || !state || state.phase !== 'idle') return;
+  const cell = { r: d.r, c: d.c }, sel = state.sel;
+  if (sel && sel.r === cell.r && sel.c === cell.c) { state.sel = null; return; }
+  if (sel && Math.abs(sel.r - cell.r) + Math.abs(sel.c - cell.c) === 1) { state.sel = null; trySwap(sel, cell); return; }
+  state.sel = cell; Hype.tone(760, 0.04, 'sine', 0.05);
+});
+cv.addEventListener('pointercancel', () => { drag = null; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- Update ----------
+function update(dt) {
+  const s = state, g = s.grid;
+  if (g) for (const row of g) for (const t of row) {
+    if (!t) continue;
+    if (t.tw) {
+      t.tw.t += dt / t.tw.d;
+      const k = Math.min(1, t.tw.t), e = 1 - Math.pow(1 - k, 3);
+      t.x = t.tw.fx + (t.c - t.tw.fx) * e; t.y = t.tw.fy + (t.r - t.tw.fy) * e;
+      if (k >= 1) { t.tw = null; t.x = t.c; t.y = t.r; }
+    } else {
+      t.x = t.c;
+      if (t.y < t.r) {
+        t.vy += 60 * dt; t.y += t.vy * dt;
+        if (t.y >= t.r) { t.y = t.r; if (t.vy > 4) t.sq = 1; t.vy = 0; }
+      } else if (t.y > t.r) t.y = t.r;
+    }
+    t.sq = Math.max(0, t.sq - dt * 6);
+    if (t.scale < 1) t.scale = Math.min(1, t.scale + dt * 5);
+  }
+  for (const d of s.dying) d.t += dt;
+  s.dying = s.dying.filter((d) => d.t < 0.3);
+  for (const f of s.flights) {
+    f.t += dt / f.d;
+    const k = Math.min(1, f.t), e = k * k * (3 - 2 * k);
+    const tx = PUNCH_X, ty = PUNCH_Y + 18, cx = f.sx + (tx - f.sx) * 0.4, cy = Math.min(f.sy, ty) - 150;
+    f.x = (1 - e) * (1 - e) * f.sx + 2 * (1 - e) * e * cx + e * e * tx;
+    f.y = (1 - e) * (1 - e) * f.sy + 2 * (1 - e) * e * cy + e * e * ty;
+    f.rot += dt * 8;
+    if (Math.random() < 0.5) s.parts.push({ x: f.x, y: f.y, vx: rnd(-20, 20), vy: rnd(-20, 20), t: 0, life: 0.5, size: rnd(3, 5), color: '#ff9bbd', kind: 'heart' });
+    if (k >= 1) { f.done = true; arrive(); }
+  }
+  s.flights = s.flights.filter((f) => !f.done);
+  for (const q of s.parts) {
+    q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    if (q.kind === 'float') { q.vx *= 0.98; q.x += Math.sin(q.t * 6) * 0.4; } else { q.vy += 300 * dt; q.vx *= 0.97; }
+  }
+  s.parts = s.parts.filter((q) => q.t < q.life);
+  for (const q of s.pops) { q.t += dt; q.y -= 36 * dt; }
+  s.pops = s.pops.filter((q) => q.t < q.life);
+  for (let i = 0; i < s.pileAnim.length; i++) if (s.pileAnim[i] < 1) s.pileAnim[i] = Math.min(1, (s.pileAnim[i] || 0) + dt * 3);
+  const P = s.punch;
+  P.hug = Math.max(0, P.hug - dt * 1.2);
+  P.shake = Math.max(0, P.shake - dt * 1.5);
+  P.look = Math.max(0, P.look - dt * 1.5);
+  if (P.bubble) { P.bubbleT -= dt; if (P.bubbleT <= 0) P.bubble = null; }
+  if (s.total === 0 && !P.bubble) { P.sadT -= dt; if (P.sadT <= 0) { punchSay(pick(['…', '😢', '…?']), 1.4); P.sadT = rnd(4, 7); } }
+  if (s.total > 2 && Math.random() < dt * Math.min(3, s.total * 0.25)) heartsAt(PUNCH_X, PUNCH_Y - 10, 1);
+  s.shake = Math.max(0, s.shake - dt * 30);
+  if (s.banner) { s.banner.t += dt; if (s.banner.t > s.banner.life) s.banner = null; }
+  if (s.phase === 'idle') {
+    s.idleT += dt;
+    if (s.idleT > 6 && !s.hint) s.hint = findMove();
+  }
+}
+
+// ---------- Zeichnen ----------
+function drawPunch(t) {
+  const s = state, P = s.punch, friend = s.total > 0;
+  const worried = s.phase !== 'level' && s.moves <= 3 && s.collected < s.goal;
+  const sad = !friend || s.phase === 'over';
+  // Plüsch-Haufen hinter Punch
+  const extras = Math.max(0, s.total - 1);
+  for (let i = 0; i < Math.min(extras, PILE.length); i++) {
+    const [dx, dy, rot] = PILE[i], a = s.pileAnim[i] ?? 1;
+    const bounce = a < 1 ? Math.sin(a * Math.PI) * 0.3 : 0;
+    drawPlush(ctx, PUNCH_X + dx, PUNCH_Y + dy, 0.62 * (a + bounce), rot + Math.sin(t * 1.4 + i) * 0.05);
+  }
+  if (extras > PILE.length) {
+    ctx.fillStyle = '#ff7aa8'; rr(ctx, PUNCH_X + 64, PUNCH_Y + 50, 34, 22, 11); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`+${extras - PILE.length}`, PUNCH_X + 81, PUNCH_Y + 61);
+  }
+  ctx.save();
+  const sh = P.shake > 0 ? Math.sin(t * 50) * 3 * P.shake : 0;
+  ctx.translate(PUNCH_X + sh, PUNCH_Y);
+  const br = Math.sin(t * 2.2) * 0.02, hug = P.hug;
+  ctx.translate(0, 50); ctx.scale(1 + hug * 0.08 + br, 1 - hug * 0.07 - br * 0.5); ctx.translate(0, -50);
+  const FUR = '#b49c82', FURL = '#dccab0', SKIN = '#f2aa9c', SKIND = '#d98576';
+  // Körper
+  ctx.fillStyle = FUR;
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; dot(ctx, Math.cos(a) * 26, 22 + Math.sin(a) * 25, 7); }
+  ell(ctx, 0, 22, 29, 28);
+  ctx.fillStyle = FURL; ell(ctx, 0, 28, 17, 18);
+  ctx.fillStyle = SKIN; ell(ctx, -16, 48, 9, 5); ell(ctx, 16, 48, 9, 5);
+  if (!friend) {
+    ctx.strokeStyle = FUR; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-24, 10); ctx.lineTo(-27, 36); ctx.moveTo(24, 10); ctx.lineTo(27, 36); ctx.stroke();
+    ctx.fillStyle = SKIN; dot(ctx, -27, 38, 5); dot(ctx, 27, 38, 5);
+  }
+  // Kopf
+  ctx.save();
+  ctx.translate(0, -18 + (sad ? 3 : 0));
+  ctx.rotate(sad ? -0.08 : Math.sin(t * 1.3) * 0.05 + (P.look > 0 ? 0.12 * P.look : 0));
+  ctx.fillStyle = FUR; dot(ctx, -27, -2, 9); dot(ctx, 27, -2, 9);
+  ctx.fillStyle = SKIN; dot(ctx, -27, -2, 5); dot(ctx, 27, -2, 5);
+  ctx.fillStyle = FUR; dot(ctx, 0, 0, 26);
+  ctx.fillStyle = FURL; dot(ctx, -7, -24, 6); dot(ctx, 2, -27, 6.5); dot(ctx, 10, -23, 5.5);
+  ctx.fillStyle = SKIN; ell(ctx, 0, 6, 17, 14); dot(ctx, -8, -4, 10); dot(ctx, 8, -4, 10);
+  const closed = !sad && (hug > 0.25 || (friend && (t % 4.3) < 0.14));
+  if (closed) {
+    ctx.strokeStyle = '#3b2420'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-8, -1, 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, -1, 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  } else {
+    const big = P.look > 0 ? 1.15 : 1;
+    ctx.fillStyle = '#2b1a17'; ell(ctx, -8, -3, 4.6 * big, 5.2 * big); ell(ctx, 8, -3, 4.6 * big, 5.2 * big);
+    ctx.fillStyle = '#fff'; dot(ctx, -6.5, -5, 1.6); dot(ctx, 9.5, -5, 1.6); dot(ctx, -9.5, -1, 0.8); dot(ctx, 6.5, -1, 0.8);
+  }
+  if (sad || worried) {
+    ctx.strokeStyle = SKIND; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-13, -10); ctx.lineTo(-4, -13); ctx.moveTo(4, -13); ctx.lineTo(13, -10); ctx.stroke();
+  }
+  ctx.fillStyle = SKIND; dot(ctx, -2, 6, 1.3); dot(ctx, 2, 6, 1.3);
+  ctx.strokeStyle = '#a65a4e'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (sad) ctx.arc(0, 16, 4, Math.PI * 1.15, Math.PI * 1.85);
+  else if (P.look > 0.3) { ctx.ellipse(0, 12, 2.6, 3.2, 0, 0, Math.PI * 2); }
+  else ctx.arc(0, 9, 4.5, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+  if (!sad) { ctx.fillStyle = 'rgba(255,110,140,.35)'; ell(ctx, -13, 7, 4.5, 3); ell(ctx, 13, 7, 4.5, 3); }
+  if (sad) {
+    const ty = 2 + ((t * 14) % 16);
+    ctx.globalAlpha = 1 - ((t * 14) % 16) / 16;
+    ctx.fillStyle = '#7cc4ff';
+    ctx.beginPath(); ctx.moveTo(-11, ty - 4); ctx.quadraticCurveTo(-8, ty + 1, -11, ty + 2); ctx.quadraticCurveTo(-14, ty + 1, -11, ty - 4); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  // Plüschfreund + Umarmung
+  if (friend) {
+    drawPlush(ctx, 0, 22, 0.95, Math.sin(t * 1.5) * 0.05 - hug * 0.1);
+    ctx.strokeStyle = FUR; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    const hx = 3 - hug * 2;
+    ctx.beginPath(); ctx.moveTo(-24, 8); ctx.quadraticCurveTo(-22, 26, -hx - 2, 25); ctx.moveTo(24, 8); ctx.quadraticCurveTo(22, 26, hx + 2, 25); ctx.stroke();
+    ctx.fillStyle = SKIN; dot(ctx, -hx, 25, 4.5); dot(ctx, hx, 25, 4.5);
+  }
+  ctx.restore();
+  // Sprechblase
+  if (P.bubble) {
+    const a = Math.min(1, P.bubbleT * 4);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.font = `800 18px ${SANS}`;
+    const tw = Math.max(26, ctx.measureText(P.bubble).width + 20);
+    const bx = PUNCH_X + 22, by = PUNCH_Y - 92;
+    ctx.fillStyle = '#ffffff'; rr(ctx, bx, by, tw, 32, 16); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx + 8, by + 26); ctx.lineTo(bx + 2, by + 40); ctx.lineTo(bx + 20, by + 30); ctx.fill();
+    ctx.strokeStyle = '#ffc2d4'; ctx.lineWidth = 2; rr(ctx, bx, by, tw, 32, 16); ctx.stroke();
+    ctx.fillStyle = '#e2557a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 18px ${SANS}, ${EMOJI}`;
+    ctx.fillText(P.bubble, bx + tw / 2, by + 17);
+    ctx.restore();
+  }
+}
+
+function drawPanel(t) {
+  const s = state;
+  ctx.fillStyle = 'rgba(255,255,255,.72)'; rr(ctx, 12, 48, 376, 180, 24); ctx.fill();
+  ctx.strokeStyle = '#f6c9d2'; ctx.lineWidth = 2; ctx.stroke();
+  // Stroh
+  ctx.save(); rr(ctx, 12, 48, 376, 180, 24); ctx.clip();
+  ctx.fillStyle = '#f6dc95'; ell(ctx, PUNCH_X, 222, 100, 20);
+  ctx.strokeStyle = '#e3bd62'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 16; i++) { const x = 20 + i * 11.5; ctx.beginPath(); ctx.moveTo(x, 214 + (i % 3) * 3); ctx.lineTo(x + 8, 206 + (i % 2) * 5); ctx.stroke(); }
+  ctx.restore();
+  drawPunch(t);
+  // Info rechts
+  const x0 = 214;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#c0807a'; ctx.font = `800 14px ${SANS}`; ctx.fillText(`LEVEL ${s.level}`, x0, 80);
+  drawPlush(ctx, x0 + 18, 118, 0.78, Math.sin(t * 2) * 0.08);
+  ctx.fillStyle = '#5a3328'; ctx.font = `800 34px ${SANS}`;
+  ctx.fillText(`${Math.min(s.collected, s.goal)}/${s.goal}`, x0 + 44, 130);
+  const bw = 160, fill = clamp(s.collected / s.goal, 0, 1);
+  ctx.fillStyle = '#f9dfe4'; rr(ctx, x0, 144, bw, 12, 6); ctx.fill();
+  if (fill > 0) { ctx.fillStyle = '#ff8fb1'; rr(ctx, x0, 144, Math.max(12, bw * fill), 12, 6); ctx.fill(); }
+  ctx.fillStyle = '#ff5c8a'; heart(ctx, x0 + bw, 150, 7);
+  const low = s.moves <= 3;
+  const pulse = low ? 0.5 + 0.5 * Math.sin(t * 8) : 0;
+  ctx.fillStyle = low ? `rgb(255,${Math.round(150 - pulse * 50)},${Math.round(170 - pulse * 40)})` : '#ffe6bd';
+  rr(ctx, x0, 168, 100, 38, 19); ctx.fill();
+  ctx.fillStyle = low ? '#fff' : '#7a4a20'; ctx.font = `800 18px ${SANS}`; ctx.textAlign = 'center';
+  ctx.fillText(`Züge ${s.moves}`, x0 + 50, 193);
+  ctx.fillStyle = '#ff5c8a'; heart(ctx, x0 + 122, 186, 8);
+  ctx.fillStyle = '#e2557a'; ctx.textAlign = 'left'; ctx.font = `800 20px ${SANS}`;
+  ctx.fillText(`${s.total}`, x0 + 136, 194);
+}
+
+function drawBoard(t) {
+  const s = state, g = s.grid;
+  ctx.fillStyle = 'rgba(255,255,255,.88)'; rr(ctx, BX - 8, BY - 8, COLS * TS + 16, ROWS * TS + 16, 22); ctx.fill();
+  ctx.strokeStyle = '#f6c9d2'; ctx.lineWidth = 2; ctx.stroke();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const bottom = r === ROWS - 1;
+    ctx.fillStyle = bottom ? ((r + c) % 2 ? '#ffd9e4' : '#ffe3eb') : ((r + c) % 2 ? '#fbeee4' : '#f7e6d9');
+    rr(ctx, BX + c * TS + 2, BY + r * TS + 2, TS - 4, TS - 4, 12); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,122,168,.25)';
+  for (let c = 0; c < COLS; c++) heart(ctx, BX + c * TS + TS / 2, BY + (ROWS - 1) * TS + TS / 2 + 2, 9);
+  if (!g) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(BX - 8, BY - 4, COLS * TS + 16, ROWS * TS + 12); ctx.clip();
+  const hint = s.hint && s.phase === 'idle' ? s.hint : null;
+  for (const row of g) for (const tile of row) {
+    if (!tile) continue;
+    const isSel = s.sel && s.sel.r === tile.r && s.sel.c === tile.c;
+    const isHint = hint && hint.some((h) => h.r === tile.r && h.c === tile.c);
+    drawTile(tile, t, isSel, isHint);
+  }
+  for (const d of s.dying) {
+    const x = BX + d.x * TS + TS / 2, y = BY + d.y * TS + TS / 2;
+    const sc = d.t < 0.07 ? 1 + d.t * 2.5 : Math.max(0, 1.17 - (d.t - 0.07) * 5.2);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(d.t * 3); ctx.scale(sc, sc); ctx.globalAlpha = Math.max(0, 1 - d.t * 2.5);
+    ctx.drawImage(d.kind === PLUSH ? plushSprite : sprites[d.kind], -TS / 2, -TS / 2, TS, TS);
+    ctx.restore();
+  }
+  ctx.restore();
+  if (s.sel) {
+    const x = BX + s.sel.c * TS, y = BY + s.sel.r * TS;
+    ctx.strokeStyle = '#ff7aa8'; ctx.lineWidth = 3; rr(ctx, x + 1, y + 1, TS - 2, TS - 2, 14); ctx.stroke();
+  }
+}
+function drawTile(tile, t, sel, hint) {
+  const x = BX + tile.x * TS + TS / 2, y = BY + tile.y * TS + TS / 2;
+  ctx.save(); ctx.translate(x, y);
+  let sc = tile.scale;
+  if (sel) sc *= 1.07 + Math.sin(t * 10) * 0.03;
+  if (hint) ctx.rotate(Math.sin(t * 14) * 0.12);
+  if (tile.kind === PLUSH) ctx.rotate(Math.sin(t * 3 + tile.id) * 0.06);
+  const sx = 1 + tile.sq * 0.12, sy = 1 - tile.sq * 0.14;
+  ctx.translate(0, TS / 2 - 3); ctx.scale(sc * sx, sc * sy); ctx.translate(0, -TS / 2 + 3);
+  ctx.drawImage(tile.kind === PLUSH ? plushSprite : sprites[tile.kind], -TS / 2, -TS / 2, TS, TS);
+  ctx.restore();
+  if (tile.kind === PLUSH && tile.y === tile.r && tile.r < ROWS - 1) {
+    const b = Math.sin(t * 5 + tile.id) * 2.5;
+    ctx.fillStyle = 'rgba(255,92,138,.85)';
+    ctx.beginPath(); ctx.moveTo(x - 5, y + TS / 2 - 7 + b); ctx.lineTo(x + 5, y + TS / 2 - 7 + b); ctx.lineTo(x, y + TS / 2 - 1 + b); ctx.closePath(); ctx.fill();
+  }
+}
+
+function render() {
+  const s = state, t = s.time;
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#ffeedd'); bg.addColorStop(1, '#fbd6e1');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const b of bokeh) { ctx.globalAlpha = b.a; ctx.fillStyle = b.c; dot(ctx, b.x + Math.sin(t * b.s + b.r) * 10, b.y + Math.cos(t * b.s * 0.8 + b.r) * 8, b.r); }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  if (s.shake > 0) ctx.translate(rnd(-s.shake, s.shake) * 0.5, rnd(-s.shake, s.shake) * 0.5);
+  drawPanel(t);
+  drawBoard(t);
+  ctx.restore();
+  // Flüge
+  for (const f of s.flights) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.sin(f.rot) * 0.4);
+    const sc = 1 + Math.sin(Math.min(1, f.t) * Math.PI) * 0.35;
+    ctx.scale(sc, sc); drawPlush(ctx, 0, 0, 0.9);
+    ctx.restore();
+  }
+  // Partikel
+  for (const q of s.parts) {
+    const a = 1 - q.t / q.life;
+    ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = q.color;
+    if (q.kind === 'dot') dot(ctx, q.x, q.y, q.size * a + 0.5);
+    else heart(ctx, q.x, q.y, q.size);
+  }
+  ctx.globalAlpha = 1;
+  for (const q of s.pops) {
+    const a = Math.min(1, (1 - q.t / q.life) * 3), sc = q.t < 0.12 ? 0.6 + q.t * 3.3 : 1;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(clamp(q.x, 100, W - 100), q.y); ctx.scale(sc, sc);
+    ctx.font = `800 ${q.size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fffaf4'; ctx.lineJoin = 'round'; ctx.strokeText(q.text, 0, 0);
+    ctx.fillStyle = q.color; ctx.fillText(q.text, 0, 0);
+    ctx.restore();
+  }
+  if (s.banner) {
+    const b = s.banner, a = Math.min(1, b.t * 4, (b.life - b.t) * 3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    const y = BY + ROWS * TS / 2;
+    ctx.fillStyle = 'rgba(255,250,244,.92)'; rr(ctx, 50, y - 46, W - 100, 92, 24); ctx.fill();
+    ctx.strokeStyle = '#ffc2d4'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e2557a'; ctx.font = `800 30px ${SANS}`; ctx.fillText(b.title, W / 2, y - 12);
+    ctx.fillStyle = '#7a5248'; ctx.font = `700 16px ${SANS}`; ctx.fillText(b.sub, W / 2, y + 20);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#b0706a'; ctx.font = `700 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('⬇  Plüschis in die unterste Reihe = Kuscheln  ⬇', W / 2, BY + ROWS * TS + 32);
+}
+
+function loop(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  if (state) {
+    state.time += dt;
+    update(dt);
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      if (waiters[i].fn()) { const w = waiters.splice(i, 1)[0]; w.res(); }
+    }
+    render();
+  }
+  requestAnimationFrame(loop);
+}
+
+// Standbild hinter dem Start-Overlay
+(function idle() {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#ffeedd'); bg.addColorStop(1, '#fbd6e1');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  drawPlush(ctx, W / 2, H / 2, 3, -0.1);
+})();
+
+Hype.init({
+  slug: 'punch-pluesch',
+  title: 'Ein Plüschtier für Punch',
+  date: 'Februar 2026',
+  news: 'Affenbaby Punch aus einem Zoo in Japan wurde von seiner Mutter verstoßen – und klammerte sich an einen Plüsch-Orang-Utan aus dem Möbelhaus. Das Internet schmolz dahin, das Kuscheltier war in mehreren Ländern ausverkauft, der Hersteller spendete Nachschub.',
+  howto: [
+    '👆 Zwei Nachbarn tauschen: wischen oder nacheinander antippen',
+    '🍌 Drei Gleiche in einer Reihe verschwinden',
+    '🦧 Vierer-Reihe = Plüsch-Orang-Utan! Bring ihn in die <b>unterste Reihe</b> – dann kuschelt Punch',
+    '💕 Genug Plüschis sammeln, bevor die Züge alle sind',
+  ],
+  startLabel: 'Kuscheln starten',
+  onStart: start,
+});
+})();
+</script>
+</body>
+</html>

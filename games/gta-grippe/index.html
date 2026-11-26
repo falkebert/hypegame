@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Die GTA-Grippe</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #07050d; }
+  #app {
+    position: fixed; inset: 0; margin: auto;
+    width: 100%; max-width: 480px; max-height: 900px;
+    display: flex; flex-direction: column;
+    background: #120d1f; overflow: hidden;
+  }
+  @media (min-width: 500px) { #app { border-left: 1px solid #2a2140; border-right: 1px solid #2a2140; } }
+
+  /* ---------- Top: Misstrauen ---------- */
+  #topbar { flex: 0 0 auto; height: 54px; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 134px; }
+  @media (min-width: 720px) { #topbar { padding-left: 12px; } }
+  #bossFace { font-size: 26px; width: 32px; text-align: center; display: inline-block; }
+  #bossFace.bump { animation: bump .35s ease; }
+  #suspBar { position: relative; flex: 1; height: 32px; border-radius: 999px; background: #241a3a; border: 1px solid #3b2d5c; overflow: hidden; }
+  #suspFill { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(90deg, #ffd43b, #ff8a2e 55%, #ff2e4d); transition: width .12s linear; }
+  #suspTxt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font: 700 14px var(--mono); color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; }
+  #suspBar.danger { animation: danger .45s infinite alternate; }
+  @keyframes danger { to { box-shadow: 0 0 0 3px rgba(255,46,77,.6), 0 0 18px rgba(255,46,77,.7); } }
+  @keyframes bump { 40% { transform: scale(1.45) rotate(-8deg); } }
+
+  /* ---------- Bühne ---------- */
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  #room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #stage.shake { animation: shake .38s; }
+  @keyframes shake { 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -3px); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(3px, 2px); } }
+  #vignette { position: absolute; inset: 0; pointer-events: none; transition: box-shadow .2s; box-shadow: inset 0 0 0 0 rgba(255,46,77,0); }
+  #stage.leak #vignette { box-shadow: inset 0 0 80px 14px rgba(255,46,77,.55); }
+
+  /* TV-Inhalte */
+  .skyline { animation: scroll 14s linear infinite; }
+  @keyframes scroll { to { transform: translateX(-244px); } }
+  .dashes { animation: dash .5s linear infinite; }
+  @keyframes dash { to { transform: translateX(-40px); } }
+  #car { animation: bob .28s ease-in-out infinite alternate; }
+  @keyframes bob { to { transform: translateY(-1.5px); } }
+  #led { animation: led 2.4s ease-in-out infinite; }
+  @keyframes led { 50% { opacity: .25; } }
+  #catTail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail 2.2s ease-in-out infinite alternate; }
+  @keyframes tail { to { transform: rotate(-24deg); } }
+  #catEyes { animation: blink 4s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+
+  #evLayer { transition: opacity .12s; }
+  #room[data-phase=wind] #evLayer { opacity: .38; }
+  #evLayer > *, #warn, .glowEv { opacity: 0; }
+  #room[data-ev] #evBanner, #room[data-ev] #evIcon { opacity: 1; }
+  #room[data-ev=siren] #evRed, #room[data-ev=siren] #glowRed { animation: fA .44s steps(1) infinite; }
+  #room[data-ev=siren] #evBlue, #room[data-ev=siren] #glowBlue { animation: fB .44s steps(1) infinite; }
+  @keyframes fA { 0% { opacity: .6; } 50% { opacity: 0; } }
+  @keyframes fB { 0% { opacity: 0; } 50% { opacity: .6; } }
+  #evBoom { transform-box: fill-box; transform-origin: center; }
+  #room[data-ev=boom] #evBoom { animation: boom .55s ease-out infinite; }
+  #room[data-ev=boom] #glowOrange, #room[data-ev=trophy] #glowOrange { animation: glowP .55s ease-out infinite; }
+  @keyframes boom { from { transform: scale(.4); opacity: 1; } to { transform: scale(9); opacity: 0; } }
+  @keyframes glowP { from { opacity: .9; } to { opacity: .1; } }
+  #room[data-ev=fail] #evDim { opacity: .62; }
+  #room[data-ev=radio] #glowRed { opacity: .35; }
+  #room[data-ev=heli] #glowBlue { animation: glowP .3s linear infinite alternate; }
+  #evIcon { transform-box: fill-box; transform-origin: center; }
+  #room[data-phase=peak] #evIcon { animation: pop .32s ease-in-out infinite alternate; }
+  @keyframes pop { to { transform: scale(1.25) rotate(6deg); } }
+  #room[data-phase=wind] #warn { animation: fA .3s steps(1) infinite; }
+  #room[data-phase=peak] #tvBox { animation: tvJit .12s steps(2) infinite; }
+  @keyframes tvJit { 50% { transform: translate(1.5px, -1px); } }
+  #upd { opacity: 0; }
+  #room.upd #upd { opacity: 1; }
+  #room.upd #evLayer, #room.upd #warn { display: none; }
+  #updSpin { transform-box: fill-box; transform-origin: center; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Telefon / Chef ---------- */
+  #bubbleWrap { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; gap: 10px; align-items: flex-end; transition: bottom .2s ease; z-index: 3; }
+  #stage.asking #bubbleWrap { bottom: 196px; }
+  #stage.won #bubbleWrap { opacity: 0; }
+  #caller { flex: 0 0 auto; width: 62px; text-align: center; font: 700 14px var(--mono); color: #cbbcf0; }
+  #avatar { position: relative; width: 58px; height: 58px; margin: 0 auto 2px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a3a78, #241a3a); border: 2px solid #6b58a0; display: grid; place-items: center; font-size: 32px; }
+  #avatar::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #3ddc84; opacity: 0; }
+  #stage.live #avatar::after { animation: ring 1.6s ease-out infinite; }
+  @keyframes ring { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
+  #coverBadge { position: absolute; right: -10px; bottom: -6px; font-size: 26px; display: none; filter: drop-shadow(0 2px 2px #000); }
+  #stage.covered #coverBadge { display: block; }
+  #bubble { position: relative; flex: 1; background: #fff6e8; color: #1a1325; border-radius: 18px 18px 18px 4px; padding: 11px 14px; font-size: 17px; font-weight: 800; line-height: 1.25; min-height: 50px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  #bubble.phone { background: #2d2247; color: #cbbcf0; font-weight: 500; }
+  #bubble.angry { background: #ffe1e1; color: #5a0011; }
+  #stage.covered #bubble { opacity: .75; }
+  #asides { position: absolute; left: 72px; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+  .aside { background: #ffd43b; color: #1a1325; font-weight: 800; font-size: 15px; padding: 7px 11px; border-radius: 12px 12px 12px 3px; box-shadow: 0 6px 16px rgba(0,0,0,.4); animation: asideIn 1.9s ease forwards; }
+  @keyframes asideIn { 0% { transform: translateY(8px) scale(.8); opacity: 0; } 10% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+
+  /* Antworten */
+  #answers { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 188px; padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; background: linear-gradient(rgba(10,6,18,0), rgba(10,6,18,.94) 16%); transform: translateY(105%); transition: transform .18s ease; }
+  #stage.asking #answers { transform: none; }
+  #ansHead { display: flex; align-items: center; gap: 8px; font: 700 14px var(--mono); color: #cbbcf0; }
+  #ansTimer { flex: 1; height: 8px; border-radius: 4px; background: #2a2140; overflow: hidden; }
+  #ansTimer i { display: block; height: 100%; width: 100%; background: #ffd43b; border-radius: 4px; }
+  #ansTimer.low i { background: #ff2e4d; }
+  #muffle { display: none; color: #ffd43b; }
+  #answers.muffled #muffle { display: inline; }
+  #answers.muffled #ansLbl { display: none; }
+  .ans { min-height: 46px; border-radius: 12px; border: 2px solid #4b3b75; background: #221a38; color: #fff; font-size: 15px; font-weight: 700; line-height: 1.2; text-align: left; padding: 7px 10px; display: flex; gap: 10px; align-items: center; cursor: pointer; touch-action: manipulation; }
+  .ans kbd { flex: 0 0 auto; font: 700 14px var(--mono); background: #3b2d5c; color: #ffd43b; border-radius: 6px; padding: 2px 7px; }
+  .ans:active { transform: scale(.98); }
+  .ans.picked { border-color: #ffd43b; background: #3b2d5c; }
+  .ans.dim { opacity: .35; }
+  #answers.muffled .ans { border-style: dashed; }
+
+  /* Stempel / Gewinnszene */
+  #stamp { position: absolute; left: 50%; top: 42%; z-index: 6; transform: translate(-50%, -50%) rotate(-10deg) scale(2.5); opacity: 0; pointer-events: none; font-weight: 800; font-size: clamp(30px, 10vw, 46px); letter-spacing: .02em; padding: 6px 16px; border: 5px solid currentColor; border-radius: 10px; color: #ff2e4d; background: rgba(18,13,31,.78); white-space: nowrap; transition: transform .25s cubic-bezier(.2,1.6,.4,1), opacity .2s; }
+  #stage.busted #stamp, #stage.won #stamp { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg) scale(1); }
+  #stage.won #stamp { color: #3ddc84; top: 66%; font-size: clamp(26px, 8.5vw, 40px); }
+  #stage.busted #room { filter: saturate(.4) brightness(.7); transition: filter .4s; }
+  #winCap { position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 6; display: none; text-align: center; font-size: 17px; font-weight: 800; line-height: 1.3; text-shadow: 0 2px 6px #000; }
+  #winCap small { display: block; margin-top: 8px; font: 500 14px var(--mono); color: #cbbcf0; }
+  #stage.won #winCap { display: block; animation: fadeUp .5s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } }
+
+  /* Popups */
+  .pop { position: absolute; right: 18px; top: 50px; z-index: 20; font: 800 20px var(--mono); pointer-events: none; text-shadow: 0 2px 4px #000; animation: popUp 1.1s ease-out forwards; }
+  .pop.bad { color: #ff4d64; } .pop.good { color: #3ddc84; }
+  @keyframes popUp { from { transform: translateY(14px) scale(.7); opacity: 0; } 15% { transform: none; opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+
+  /* ---------- Steuerung ---------- */
+  #controls { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); background: #0d0916; border-top: 1px solid #2a2140; }
+  .gauge { position: relative; height: 26px; border-radius: 8px; background: #1d1530; overflow: hidden; margin-bottom: 8px; border: 1px solid #33285a; }
+  .gauge > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 14px var(--mono); letter-spacing: .04em; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
+  #noiseFill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #ff8a2e, #ff2e4d); }
+  #noiseGauge.muted #noiseFill { background: repeating-linear-gradient(45deg, #5b5670 0 6px, #46425a 6px 12px); }
+  #noiseGauge.hot { animation: danger .2s infinite alternate; }
+  #coughBand { position: absolute; top: 0; bottom: 0; display: none; background: rgba(61,220,132,.35); border-left: 2px solid #3ddc84; border-right: 2px solid #3ddc84; }
+  #coughGauge.req #coughBand { display: block; }
+  #coughFill { position: absolute; inset: 0 auto 0 0; width: 0; background: #4dabf7; opacity: .85; }
+  .big { width: 100%; min-height: 80px; border-radius: 16px; border: 0; font-size: 17px; font-weight: 800; color: #15130a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none; box-shadow: 0 5px 0 rgba(0,0,0,.5); transition: transform .06s, box-shadow .06s, background .15s; }
+  .big .ico { font-size: 26px; line-height: 1; }
+  .big small { font: 500 14px var(--mono); opacity: .75; display: none; }
+  @media (hover: hover) and (pointer: fine) { .big small { display: block; } }
+  #btnCover { background: #ffd43b; }
+  #btnCough { background: #8fd3ff; }
+  .big.held { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.5); filter: brightness(.9); }
+  #btnCough.req { background: #3ddc84; animation: req .4s infinite alternate; }
+  @keyframes req { to { box-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 0 4px rgba(61,220,132,.5), 0 0 22px rgba(61,220,132,.8); } }
+  #btnCover.urgent { animation: urgent .25s infinite alternate; }
+  @keyframes urgent { to { box-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 0 4px rgba(255,212,59,.5), 0 0 22px rgba(255,212,59,.8); } }
+  #controls.off { pointer-events: none; opacity: .4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <span id="bossFace">🙂</span>
+    <div id="suspBar"><div id="suspFill"></div><div id="suspTxt"><span>Chef-Misstrauen</span><span id="suspPct">0 %</span></div></div>
+  </div>
+
+  <div id="stage">
+    <svg id="room" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#261c42"/><stop offset="1" stop-color="#160f28"/></linearGradient>
+        <linearGradient id="gDawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3170"/><stop offset=".6" stop-color="#c0627a"/><stop offset="1" stop-color="#ffb37a"/></linearGradient>
+        <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a0f57"/><stop offset=".62" stop-color="#b0306b"/><stop offset="1" stop-color="#ff9e5e"/></linearGradient>
+        <linearGradient id="gSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff5f8a"/></linearGradient>
+        <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1530"/><stop offset="1" stop-color="#0c0814"/></linearGradient>
+        <radialGradient id="gGlow"><stop offset="0" stop-color="#8a5cff" stop-opacity=".5"/><stop offset="1" stop-color="#8a5cff" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gGlowR"><stop offset="0" stop-color="#ff1f3d" stop-opacity=".75"/><stop offset="1" stop-color="#ff1f3d" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gGlowB"><stop offset="0" stop-color="#2f6bff" stop-opacity=".75"/><stop offset="1" stop-color="#2f6bff" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gGlowO"><stop offset="0" stop-color="#ffae2e" stop-opacity=".8"/><stop offset="1" stop-color="#ffae2e" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gLamp"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".45"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
+        <clipPath id="cScreen"><rect x="78" y="78" width="244" height="144" rx="4"/></clipPath>
+        <pattern id="pStripe" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="9" height="18" fill="#ffffff" opacity=".022"/></pattern>
+        <g id="skyA">
+          <rect x="78" y="150" width="22" height="52" fill="#1d0b3a"/><rect x="102" y="130" width="16" height="72" fill="#22104a"/>
+          <rect x="120" y="158" width="28" height="44" fill="#1d0b3a"/><rect x="150" y="116" width="14" height="86" fill="#26114f"/>
+          <rect x="166" y="145" width="24" height="57" fill="#1d0b3a"/><rect x="192" y="160" width="30" height="42" fill="#22104a"/>
+          <rect x="224" y="126" width="18" height="76" fill="#1d0b3a"/><rect x="244" y="150" width="26" height="52" fill="#26114f"/>
+          <rect x="272" y="136" width="14" height="66" fill="#1d0b3a"/><rect x="288" y="156" width="20" height="46" fill="#22104a"/>
+          <rect x="310" y="142" width="12" height="60" fill="#1d0b3a"/>
+          <g fill="#ffcf6b" opacity=".7"><rect x="106" y="138" width="3" height="3"/><rect x="112" y="150" width="3" height="3"/><rect x="154" y="126" width="3" height="3"/><rect x="154" y="140" width="3" height="3"/><rect x="229" y="136" width="3" height="3"/><rect x="235" y="150" width="3" height="3"/><rect x="276" y="146" width="3" height="3"/><rect x="171" y="154" width="3" height="3"/></g>
+        </g>
+      </defs>
+
+      <rect width="400" height="520" fill="url(#gWall)"/>
+      <rect width="400" height="290" fill="url(#pStripe)"/>
+
+      <!-- Fenster mit Morgengrauen -->
+      <g>
+        <rect x="20" y="40" width="44" height="112" rx="3" fill="url(#gDawn)"/>
+        <rect x="20" y="40" width="44" height="112" rx="3" fill="none" stroke="#3a2c56" stroke-width="5"/>
+        <line x1="42" y1="40" x2="42" y2="152" stroke="#3a2c56" stroke-width="3"/>
+        <line x1="20" y1="94" x2="64" y2="94" stroke="#3a2c56" stroke-width="3"/>
+        <path d="M14 34 L30 34 Q24 100 34 160 L14 160 Z" fill="#40285e"/>
+      </g>
+      <!-- Kalender -->
+      <g transform="translate(24 172) rotate(-3)">
+        <rect width="38" height="44" rx="3" fill="#efe6d8"/>
+        <rect width="38" height="12" rx="3" fill="#ff2e4d"/>
+        <text x="19" y="10" font-size="8" font-weight="800" fill="#fff" text-anchor="middle" font-family="sans-serif">NOV</text>
+        <text x="19" y="35" font-size="18" font-weight="800" fill="#1a1325" text-anchor="middle" font-family="sans-serif">19</text>
+        <ellipse cx="19" cy="29" rx="15" ry="12" fill="none" stroke="#ff2e4d" stroke-width="2"/>
+      </g>
+      <!-- Wanduhr -->
+      <g>
+        <circle cx="200" cy="36" r="19" fill="#efe6d8" stroke="#3a2c56" stroke-width="3"/>
+        <g stroke="#1a1325" stroke-width="1.5"><line x1="200" y1="20" x2="200" y2="23"/><line x1="200" y1="49" x2="200" y2="52"/><line x1="184" y1="36" x2="187" y2="36"/><line x1="213" y1="36" x2="216" y2="36"/></g>
+        <line id="hHour" x1="200" y1="36" x2="200" y2="26" stroke="#1a1325" stroke-width="2.6" stroke-linecap="round"/>
+        <line id="hMin" x1="200" y1="36" x2="200" y2="22" stroke="#1a1325" stroke-width="1.8" stroke-linecap="round"/>
+        <line id="hSec" x1="200" y1="38" x2="200" y2="21" stroke="#ff2e4d" stroke-width="1" stroke-linecap="round"/>
+        <circle cx="200" cy="36" r="1.8" fill="#ff2e4d"/>
+      </g>
+      <!-- Stehlampe -->
+      <circle cx="372" cy="140" r="96" fill="url(#gLamp)"/>
+      <line x1="372" y1="120" x2="372" y2="292" stroke="#2c2242" stroke-width="4"/>
+      <ellipse cx="372" cy="292" rx="16" ry="4" fill="#2c2242"/>
+      <path d="M352 96 L392 96 L400 126 L344 126 Z" fill="#e9b96a"/>
+
+      <!-- TV-Leuchten im Raum -->
+      <ellipse cx="200" cy="170" rx="210" ry="170" fill="url(#gGlow)"/>
+      <ellipse id="glowRed" class="glowEv" cx="140" cy="170" rx="200" ry="170" fill="url(#gGlowR)"/>
+      <ellipse id="glowBlue" class="glowEv" cx="260" cy="170" rx="200" ry="170" fill="url(#gGlowB)"/>
+      <ellipse id="glowOrange" class="glowEv" cx="200" cy="170" rx="220" ry="180" fill="url(#gGlowO)"/>
+
+      <!-- Boden -->
+      <rect y="282" width="400" height="238" fill="url(#gFloor)"/>
+      <ellipse cx="200" cy="392" rx="190" ry="56" fill="#2a1d44" opacity=".8"/>
+      <ellipse cx="200" cy="392" rx="160" ry="42" fill="none" stroke="#3d2b60" stroke-width="3" stroke-dasharray="6 6"/>
+
+      <!-- Lowboard + Konsole -->
+      <rect x="48" y="234" width="304" height="50" rx="5" fill="#33234a"/>
+      <rect x="48" y="234" width="304" height="6" rx="3" fill="#45315f"/>
+      <line x1="200" y1="244" x2="200" y2="278" stroke="#241838" stroke-width="2"/>
+      <rect x="226" y="252" width="40" height="4" rx="2" fill="#241838"/>
+      <rect x="86" y="246" width="78" height="28" rx="4" fill="#0e0c14"/>
+      <g stroke="#26212f" stroke-width="1.5"><line x1="96" y1="254" x2="136" y2="254"/><line x1="96" y1="259" x2="136" y2="259"/><line x1="96" y1="264" x2="136" y2="264"/></g>
+      <circle id="led" cx="154" cy="260" r="2.5" fill="#3ddc84"/>
+      <!-- Kabel -->
+      <path d="M125 274 Q140 330 220 340" fill="none" stroke="#0a0810" stroke-width="2.5"/>
+
+      <!-- Fernseher -->
+      <g id="tvBox">
+        <rect x="64" y="64" width="272" height="172" rx="8" fill="#07060b" stroke="#2c2640" stroke-width="2"/>
+        <g clip-path="url(#cScreen)">
+          <rect x="78" y="78" width="244" height="144" fill="url(#gSky)"/>
+          <circle cx="200" cy="172" r="40" fill="url(#gSun)"/>
+          <g fill="#9c2a66"><rect x="150" y="168" width="100" height="3"/><rect x="150" y="178" width="100" height="4"/><rect x="150" y="189" width="100" height="5"/></g>
+          <g class="skyline"><use href="#skyA"/><use href="#skyA" x="244"/></g>
+          <g fill="none" stroke="#12071f" stroke-linecap="round">
+            <path d="M108 202 Q103 172 112 142" stroke-width="4"/>
+            <path d="M112 142 q-20 -2 -30 10 M112 142 q18 -6 30 6 M112 142 q-10 -14 -26 -14 M112 142 q8 -14 24 -16" stroke-width="3"/>
+            <path d="M296 202 Q301 170 290 138" stroke-width="4"/>
+            <path d="M290 138 q-20 -2 -30 10 M290 138 q18 -6 30 6 M290 138 q-10 -14 -26 -14 M290 138 q8 -14 24 -16" stroke-width="3"/>
+          </g>
+          <rect x="78" y="198" width="244" height="24" fill="#1b1030"/>
+          <g class="dashes" fill="#ff9e5e" opacity=".8"><rect x="78" y="209" width="20" height="2"/><rect x="118" y="209" width="20" height="2"/><rect x="158" y="209" width="20" height="2"/><rect x="198" y="209" width="20" height="2"/><rect x="238" y="209" width="20" height="2"/><rect x="278" y="209" width="20" height="2"/><rect x="318" y="209" width="20" height="2"/><rect x="358" y="209" width="20" height="2"/></g>
+          <g id="car">
+            <path d="M214 205 L250 199" stroke="#ffe27a" stroke-width="5" opacity=".25"/>
+            <rect x="180" y="199" width="34" height="9" rx="3" fill="#ff4fa3"/>
+            <path d="M188 199 L192 192 L205 192 L209 199 Z" fill="#ff86c2"/>
+            <path d="M191 198 L193.5 194 L198 194 L198 198 Z M200 198 L200 194 L204 194 L206.5 198 Z" fill="#2a0f57"/>
+            <circle cx="187" cy="209" r="3.5" fill="#0a0410"/><circle cx="207" cy="209" r="3.5" fill="#0a0410"/>
+          </g>
+          <circle cx="96" cy="204" r="11" fill="#120826" stroke="#ff4fa3" stroke-width="1.5"/>
+          <path d="M96 199 l3 7 l-3 -2 l-3 2 Z" fill="#fff"/>
+          <text x="316" y="92" font-size="10" font-weight="800" fill="#7dff9b" text-anchor="end" font-family="monospace">$ 4.200</text>
+          <text id="stars" x="316" y="105" font-size="10" fill="#fff" text-anchor="end" font-family="sans-serif">☆☆☆☆☆</text>
+
+          <g id="evLayer">
+            <rect id="evRed" x="78" y="78" width="122" height="144" fill="#ff1f3d"/>
+            <rect id="evBlue" x="200" y="78" width="122" height="144" fill="#2f6bff"/>
+            <circle id="evBoom" cx="232" cy="190" r="10" fill="#ffb03b"/>
+            <rect id="evDim" x="78" y="78" width="244" height="144" fill="#000"/>
+            <text id="evIcon" x="200" y="128" font-size="34" text-anchor="middle" font-family="sans-serif">🚨</text>
+            <g id="evBanner">
+              <rect x="78" y="140" width="244" height="32" fill="#000" opacity=".72"/>
+              <text id="evLabel" x="200" y="162" font-size="18" font-weight="800" fill="#ff3b5c" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif" letter-spacing=".5">MISSION GESCHEITERT</text>
+            </g>
+          </g>
+          <g id="warn"><circle cx="98" cy="98" r="12" fill="#ffd43b"/><text x="98" y="104.5" font-size="18" font-weight="900" text-anchor="middle" fill="#000" font-family="sans-serif">!</text></g>
+
+          <g id="upd">
+            <rect x="78" y="78" width="244" height="144" fill="#07070f"/>
+            <circle id="updSpin" cx="200" cy="104" r="8" fill="none" stroke="#5ad1ff" stroke-width="2.5" stroke-dasharray="30 20"/>
+            <text x="200" y="132" font-size="12" fill="#cfd3ff" text-anchor="middle" font-family="sans-serif">Update wird heruntergeladen …</text>
+            <text x="200" y="162" font-size="28" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif">149 GB</text>
+            <rect x="110" y="174" width="180" height="8" rx="4" fill="#23233a"/>
+            <rect id="updFill" x="110" y="174" width="1" height="8" rx="4" fill="#5ad1ff"/>
+            <text id="updTxt" x="200" y="200" font-size="11" fill="#9aa0c8" text-anchor="middle" font-family="monospace">0,0 % · noch 7 Std. 12 Min.</text>
+          </g>
+        </g>
+        <path d="M78 78 L190 78 L120 222 L78 222 Z" fill="#fff" opacity=".035"/>
+        <circle cx="326" cy="229" r="2" fill="#ff2e4d"/>
+      </g>
+
+      <!-- Katze -->
+      <g transform="translate(40 300)">
+        <path id="catTail" d="M22 34 Q40 30 38 10" fill="none" stroke="#0a0810" stroke-width="5" stroke-linecap="round"/>
+        <ellipse cx="14" cy="30" rx="16" ry="15" fill="#0a0810"/>
+        <circle cx="14" cy="8" r="11" fill="#0a0810"/>
+        <path d="M5 2 L4 -9 L12 -1 Z M23 2 L24 -9 L16 -1 Z" fill="#0a0810"/>
+        <g id="catEyes" fill="#ffd43b"><ellipse cx="9.5" cy="7" rx="2.2" ry="2.6"/><ellipse cx="18.5" cy="7" rx="2.2" ry="2.6"/></g>
+      </g>
+
+      <!-- Couchtisch -->
+      <rect x="66" y="402" width="268" height="16" rx="5" fill="#3a2850"/>
+      <rect x="80" y="418" width="8" height="34" fill="#2a1d3a"/><rect x="312" y="418" width="8" height="34" fill="#2a1d3a"/>
+      <g transform="translate(86 386) rotate(-4)"><rect width="70" height="16" rx="2" fill="#c9a26b"/><rect y="-3" width="70" height="5" rx="2" fill="#dcb67d"/><text x="35" y="12" font-size="8" font-weight="800" fill="#7a4e1d" text-anchor="middle" font-family="sans-serif">PIZZA</text></g>
+      <rect x="172" y="380" width="10" height="22" rx="2" fill="#7dff9b"/><rect x="186" y="384" width="10" height="18" rx="2" fill="#4dabf7"/>
+      <rect x="162" y="398" width="10" height="5" rx="2" fill="#7dff9b" transform="rotate(80 167 400)"/>
+      <path d="M232 392 Q240 382 258 384 Q276 382 284 392 Q290 404 280 404 Q272 398 258 398 Q244 398 236 404 Q226 404 232 392 Z" fill="#111019"/>
+      <circle cx="246" cy="390" r="2.5" fill="#3b3550"/><circle cx="270" cy="388" r="2" fill="#ff4fa3"/><circle cx="275" cy="392" r="2" fill="#4dabf7"/>
+      <!-- Couch vorne -->
+      <rect x="-20" y="456" width="440" height="90" rx="30" fill="#2b1f45"/>
+      <rect x="-20" y="456" width="440" height="14" rx="7" fill="#382a58"/>
+      <rect x="-30" y="430" width="78" height="110" rx="24" fill="#33255a"/>
+      <rect x="352" y="430" width="78" height="110" rx="24" fill="#33255a"/>
+    </svg>
+    <div id="vignette"></div>
+
+    <div id="bubbleWrap">
+      <div id="caller"><div id="avatar"><span id="avatarFace">👨‍💼</span><span id="coverBadge">✋</span></div><span id="callTime">0:00</span></div>
+      <div id="bubble" class="phone">…</div>
+      <div id="asides"></div>
+    </div>
+
+    <div id="answers">
+      <div id="ansHead"><span id="ansLbl">Antwort?</span><span id="muffle">✋ Er hört dich dumpf!</span><div id="ansTimer"><i></i></div></div>
+      <button class="ans" data-i="0"><kbd>1</kbd><span></span></button>
+      <button class="ans" data-i="1"><kbd>2</kbd><span></span></button>
+      <button class="ans" data-i="2"><kbd>3</kbd><span></span></button>
+    </div>
+
+    <div id="stamp">AUFGEFLOGEN</div>
+    <div id="winCap">13 Jahre gewartet. Was sind da schon 7 Stunden?<small>Tippen zum Weiter</small></div>
+  </div>
+
+  <div id="controls">
+    <div>
+      <div class="gauge" id="noiseGauge"><i id="noiseFill"></i><span id="noiseLbl">📺 TV-Lärm</span></div>
+      <button class="big" id="btnCover"><span class="ico">✋</span>Hörer zuhalten<small>halten · Leertaste</small></button>
+    </div>
+    <div>
+      <div class="gauge" id="coughGauge"><i id="coughBand"></i><i id="coughFill"></i><span id="coughLbl">🤧 Husten</span></div>
+      <button class="big" id="btnCough"><span class="ico">🤧</span>Husten<small>halten · H</small></button>
+    </div>
+  </div>
+</div>
+
+<script src="../../shared/hype.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const { rand, pick, shuffle, clamp } = Hype;
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  const DUR = 76;           // Sekunden Gesamtrunde (inkl. Freizeichen)
+  const PICKUP = 1.6;       // Chef nimmt ab
+
+  // ---------------- Inhalte ----------------
+  const FIRST_Q = { q: 'Was hast du denn?', a: [
+    { t: 'Grippe. Hat mich voll erwischt.', k: 'g' },
+    { t: 'Irgendwas mit Magen. Glaub ich.', k: 'o' },
+    { t: 'Eine seltene Krankheit. Tritt nur alle 13 Jahre auf.', k: 'x', r: 'Alle 13 Jahre. Aha. Interessant.' } ] };
+
+  const QUESTIONS = [
+    { q: 'Ist das da im Hintergrund eine Polizeisirene?', a: [
+      { t: 'Draußen ist ein Unfall. Ganz schlimm.', k: 'g' },
+      { t: 'Das ist mein Tinnitus. Vom Fieber.', k: 'o' },
+      { t: 'Nein, das bin ich. Ich huste in Sirene.', k: 'x', r: 'Du hustest. In Sirene.' } ] },
+    { q: 'Warst du schon beim Arzt?', a: [
+      { t: 'Hab um zehn einen Termin.', k: 'g' },
+      { t: 'Ich google das gerade.', k: 'o' },
+      { t: 'Mein Arzt hat sich heute auch krankgemeldet. Komisch, oder?', k: 'x', r: 'Ja. SEHR komisch.' } ] },
+    { q: 'Wie lange fällst du denn aus?', a: [
+      { t: 'Zwei, drei Tage, schätze ich.', k: 'g' },
+      { t: 'Bis die Symptome weg sind.', k: 'o' },
+      { t: 'Bis ich die Story durch hab – äh, bis das Fieber runter ist.', k: 'x', r: 'Bis du WAS durch hast?' } ] },
+    { q: 'Hast du Fieber gemessen?', a: [
+      { t: '38,9. Steigend.', k: 'g' },
+      { t: 'Gefühlt so 40.', k: 'o' },
+      { t: '79,99.', k: 'x', r: '79,99?! Das ist kein Fieber, das ist ein Preisschild.' } ] },
+    { q: 'Komisch. Der halbe Flur hat sich heute krankgemeldet.', a: [
+      { t: 'Da geht echt was rum.', k: 'g' },
+      { t: 'Bestimmt das Kantinenessen.', k: 'o' },
+      { t: 'Ist halt GTA-Grip… äh, Grippesaison.', k: 'x', r: 'Die GTA-WAS?' } ] },
+    { q: 'Was klickt da so bei dir?', a: [
+      { t: 'Ich tippe meine Symptome bei Google ein.', k: 'g' },
+      { t: 'Meine Zähne. Schüttelfrost.', k: 'o' },
+      { t: 'Der Control… das Fieberthermometer!', k: 'x', r: 'Dein Fieberthermometer hat Tasten?' } ] },
+    { q: 'Ich hör da eine Katze. Hast du eine Katze?', a: [
+      { t: 'Ja, die pflegt mich gesund.', k: 'g' },
+      { t: 'Die ist auch krank. Liegt in der Familie.', k: 'o' },
+      { t: 'Ja! Man kann sie sogar streicheln! Spiel des Jahres!', k: 'x', r: 'Spiel des … was?' } ] },
+    { q: 'Wie alt bist du eigentlich nochmal?', a: [
+      { t: '36. Fühlt sich heute an wie 80.', k: 'g' },
+      { t: 'Wieso fragst du?', k: 'o' },
+      { t: 'Ich war 23, als Teil 5 rauskam.', k: 'x', r: 'Teil 5 von was? … Ach. AH.' } ] },
+    { q: 'Warum ruckelt deine Stimme so?', a: [
+      { t: 'Schlechter Empfang hier im Bett.', k: 'g' },
+      { t: 'Schüttelfrost, sorry.', k: 'o' },
+      { t: 'Die Basiskonsole schafft halt keine 60 FPS.', k: 'x', r: 'Die Basis-WAS?' } ] },
+    { q: 'Kannst du wenigstens von zu Hause Mails checken?', a: [
+      { t: 'Bildschirme machen mir gerade Kopfweh.', k: 'g' },
+      { t: 'Ich versuch’s heute Abend.', k: 'o' },
+      { t: 'Mein Bildschirm ist belegt – äh, kaputt.', k: 'x', r: 'Belegt. Von wem?' } ] },
+    { q: 'Hattest du für heute nicht Urlaub beantragt?', a: [
+      { t: 'Nein, das war Kevin.', k: 'g' },
+      { t: 'Der wurde abgelehnt. Und jetzt bin ich krank. Schicksal.', k: 'o' },
+      { t: 'Ja. Ich hab 13 Jahre auf diesen Tag gewartet.', k: 'x', r: '13 Jahre. Auf einen Donnerstag.' } ] },
+    { q: 'Hast du dir wenigstens was Warmes gemacht?', a: [
+      { t: 'Kamillentee und Zwieback.', k: 'g' },
+      { t: 'Pizza von gestern. Für die Vitamine.', k: 'o' },
+      { t: 'Ich hab Snacks für 72 Stunden gebunkert.', k: 'x', r: 'Für 72 Stunden. Planst du was?' } ] },
+    { q: 'Soll ich dir jemanden mit Suppe vorbeischicken?', a: [
+      { t: 'Lieb, aber ich will niemanden anstecken.', k: 'g' },
+      { t: 'Ich mach eh nicht auf. Wegen Viren.', k: 'o' },
+      { t: 'NEIN! Bitte nicht klingeln, ich bin beschäftigt – krank!', k: 'x', r: 'Beschäftigt krank. Verstehe.' } ] },
+    { q: 'Du warst doch gestern noch topfit?', a: [
+      { t: 'Kam ganz plötzlich. So gegen Mitternacht.', k: 'g' },
+      { t: 'Ich war nie wirklich fit.', k: 'o' },
+      { t: 'Ich hab die ganze Nacht durchgemacht – äh, durchgehustet!', k: 'x', r: 'Durchgemacht?' } ] },
+  ];
+
+  const REACT_G = ['Okay. Na gut.', 'Hm. Verstehe.', 'Oh je. Klingt plausibel.', 'Na schön.', 'Okay, okay.'];
+  const REACT_O = ['Aha.', 'Mhm …', 'Wenn du meinst.', 'Soso.'];
+
+  const COUGH_ASK = [
+    'Hm. Du klingst aber ganz schön fit.',
+    'Also, krank klingt irgendwie anders.',
+    'Sag mal … du hustest ja gar nicht.',
+    'Ehrlich? Du hörst dich topfit an.',
+    'Mein Neffe hat sich heute auch krankgemeldet. Komisch, ne?',
+  ];
+  const COUGH_RES = {
+    good: ['Uff. Okay, das klingt echt übel.', 'Oh. Oh je. Leg dich hin.', 'Gut, gut, ich glaub’s dir ja.'],
+    short: ['Das war ein Räuspern. Ich bin nicht blöd.', 'Das war alles? Ein Hüsterchen?'],
+    long: ['Soll ich einen Krankenwagen rufen?! … Moment, das klingt einstudiert.', 'Okay, OKAY! Das klingt wie aus einem Film.'],
+    none: ['Aha. Kein Husten. Interessant.', 'Hallo? Nichts? Na dann.'],
+    muffled: ['Hast du gerade gehustet? Klang wie unter Wasser.'],
+  };
+
+  const EVENTS = [
+    { id: 'siren', label: '★★★ FAHNDUNGSLEVEL', icon: '🚨', col: '#ff3b5c', dur: [1.6, 2.5], say: ['War das eine Sirene?!', 'Sind das Sirenen bei dir?'] },
+    { id: 'boom', label: 'KARAMBOLAGE!', icon: '💥', col: '#ffb03b', dur: [1.0, 1.5], say: ['Was ist denn bei dir explodiert?!', 'WAS WAR DAS?'] },
+    { id: 'fail', label: 'MISSION GESCHEITERT', icon: '', col: '#ff3b5c', dur: [1.5, 2.1], say: ['Welche Mission ist gescheitert?', 'Wer ist da gescheitert?'] },
+    { id: 'radio', label: '♪ FLAMINGO FM ♪', icon: '📻', col: '#ff86c2', dur: [2.2, 3.0], say: ['Läuft bei dir Musik? Mit Fieber?', 'Ist das Synthie-Pop?'] },
+    { id: 'cat', label: 'KATZE GESTREICHELT 1/400', icon: '🐈', col: '#ffd43b', dur: [1.2, 1.7], say: ['Miaut da was?', 'Ist das eine Katze?'] },
+    { id: 'trophy', label: 'TROPHÄE: BLAUMACHER (GOLD)', icon: '🏆', col: '#ffd43b', dur: [1.0, 1.4], say: ['Hat bei dir was geklingelt?', 'Was pingt da so?'] },
+    { id: 'heli', label: 'HUBSCHRAUBER IM ANFLUG', icon: '🚁', col: '#5ad1ff', dur: [1.9, 2.8], say: ['Wohnst du neben einem Hubschrauberlandeplatz?', 'Ist das ein Hubschrauber?!'] },
+    { id: 'shout', label: '„ANHALTEN! POLIZEI!“', icon: '📢', col: '#ff3b5c', dur: [1.2, 1.7], say: ['Wer schreit da „Polizei“?!', 'Wer brüllt da so?'] },
+  ];
+
+  const BUST = {
+    noise: 'Schöne Grüße an dein Fahndungslevel. Um neun im Büro.',
+    answer: 'Weißt du was? Ich hab’s auch vorbestellt. Um neun im Büro.',
+    cough: 'Das war der schlechteste Husten seit 13 Jahren. Büro. Jetzt.',
+    silence: 'Du drückst mich weg? Ich drück dich gleich aus dem Dienstplan.',
+  };
+
+  // ---------------- DOM ----------------
+  const app = $('#app'), stage = $('#stage'), room = $('#room');
+  const suspFill = $('#suspFill'), suspPct = $('#suspPct'), suspBar = $('#suspBar'), bossFace = $('#bossFace'), avatarFace = $('#avatarFace');
+  const bubble = $('#bubble'), asides = $('#asides'), callTime = $('#callTime');
+  const answersEl = $('#answers'), ansBtns = [...document.querySelectorAll('.ans')], ansTimerI = $('#ansTimer i'), ansTimer = $('#ansTimer');
+  const noiseFill = $('#noiseFill'), noiseGauge = $('#noiseGauge'), noiseLbl = $('#noiseLbl');
+  const coughGauge = $('#coughGauge'), coughFillEl = $('#coughFill'), coughBand = $('#coughBand'), coughLbl = $('#coughLbl');
+  const btnCover = $('#btnCover'), btnCough = $('#btnCough'), controls = $('#controls');
+  const evLabel = $('#evLabel'), evIcon = $('#evIcon'), stars = $('#stars');
+  const hHour = $('#hHour'), hMin = $('#hMin'), hSec = $('#hSec');
+  const updFill = $('#updFill'), updTxt = $('#updTxt'), stamp = $('#stamp');
+
+  // ---------------- Audio (eigener Kontext für Filter/Rauschen) ----------------
+  let AC = null, master = null, noiseBuf = null, roundBus = null, tvFilter = null, tvGain = null;
+  function audioInit() {
+    try {
+      if (!AC) {
+        AC = new (window.AudioContext || window.webkitAudioContext)();
+        master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+        noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+        const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (AC.state === 'suspended') AC.resume();
+    } catch (e) { AC = null; }
+  }
+  function newRoundAudio() {
+    if (!AC) return;
+    if (roundBus) { const old = roundBus; try { old.gain.setTargetAtTime(0, AC.currentTime, 0.02); } catch (e) {} setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 200); }
+    roundBus = AC.createGain(); roundBus.connect(master);
+    tvFilter = AC.createBiquadFilter(); tvFilter.type = 'lowpass'; tvFilter.frequency.value = 9000;
+    tvGain = AC.createGain(); tvGain.gain.value = 1;
+    tvFilter.connect(tvGain).connect(roundBus);
+  }
+  function setMuffle(on) {
+    if (!AC || !tvFilter) return;
+    const t = AC.currentTime;
+    tvFilter.frequency.setTargetAtTime(on ? 320 : 9000, t, 0.03);
+    tvGain.gain.setTargetAtTime(on ? 0.4 : 1, t, 0.03);
+  }
+  const osc = (type, f) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; return o; };
+  const noiseSrc = () => { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; };
+  const gainN = (v) => { const g = AC.createGain(); g.gain.value = v; return g; };
+  const filt = (type, f, q) => { const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
+
+  const BUILD = {
+    siren(out, S) { // zweitöniges Martinshorn
+      const o = osc('triangle', 513), o2 = osc('sawtooth', 513), l = osc('square', 1.15), lg = gainN(73), g2 = gainN(0.22);
+      l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      o.connect(out); o2.connect(g2).connect(out); S.push(o, o2, l);
+    },
+    boom(out, S, now, T, W) {
+      const sc = osc('sawtooth', 900), scf = filt('bandpass', 1400, 6), scg = gainN(0.5);
+      sc.frequency.setValueAtTime(900, now); sc.frequency.linearRampToValueAtTime(1300, now + W);
+      scg.gain.setValueAtTime(0.5, now); scg.gain.setValueAtTime(0.0001, now + W);
+      sc.connect(scf).connect(scg).connect(out);
+      const n = noiseSrc(), nf = filt('lowpass', 1800), ng = gainN(0.0001);
+      nf.frequency.setValueAtTime(2200, now + W); nf.frequency.exponentialRampToValueAtTime(140, now + T);
+      ng.gain.setValueAtTime(0.0001, now + W - 0.005); ng.gain.exponentialRampToValueAtTime(2.2, now + W + 0.02); ng.gain.exponentialRampToValueAtTime(0.05, now + T);
+      n.connect(nf).connect(ng).connect(out);
+      const b = osc('sine', 70), bg = gainN(0.0001);
+      b.frequency.setValueAtTime(70, now + W); b.frequency.exponentialRampToValueAtTime(28, now + T);
+      bg.gain.setValueAtTime(0.0001, now + W - 0.005); bg.gain.exponentialRampToValueAtTime(1.4, now + W + 0.02); bg.gain.exponentialRampToValueAtTime(0.01, now + T);
+      b.connect(bg).connect(out); S.push(sc, n, b);
+    },
+    fail(out, S, now, T, W) {
+      const lp = filt('lowpass', 1600); lp.connect(out);
+      [220, 261.6, 329.6].forEach((f, i) => {
+        const o = osc('sawtooth', f), g = gainN(0.18);
+        o.frequency.setValueAtTime(f * 1.06, now); o.frequency.setValueAtTime(f, now + W);
+        o.frequency.exponentialRampToValueAtTime(f * 0.78, now + T);
+        o.connect(g).connect(lp); S.push(o);
+      });
+    },
+    radio(out, S, now, T) {
+      const lead = osc('square', 523), lg = gainN(0.18), bass = osc('triangle', 131), bgn = gainN(0.5);
+      const mel = [523, 659, 784, 659, 587, 698, 880, 698], bl = [131, 131, 165, 165, 147, 147, 175, 175];
+      for (let t = 0, i = 0; t < T; t += 0.14, i++) { lead.frequency.setValueAtTime(mel[i % 8], now + t); lg.gain.setValueAtTime(0.18, now + t); lg.gain.setValueAtTime(0.05, now + t + 0.1); }
+      for (let t = 0, i = 0; t < T; t += 0.28, i++) bass.frequency.setValueAtTime(bl[i % 8], now + t);
+      lead.connect(lg).connect(out); bass.connect(bgn).connect(out); S.push(lead, bass);
+    },
+    cat(out, S, now, T) {
+      const o = osc('sawtooth', 450), bp = filt('bandpass', 1500, 3), e = gainN(0);
+      for (let t = 0; t < T; t += 0.72) {
+        o.frequency.setValueAtTime(430, now + t); o.frequency.linearRampToValueAtTime(860, now + t + 0.25); o.frequency.linearRampToValueAtTime(480, now + t + 0.6);
+        e.gain.setValueAtTime(0, now + t); e.gain.linearRampToValueAtTime(1.2, now + t + 0.06); e.gain.linearRampToValueAtTime(0, now + t + 0.62);
+      }
+      o.connect(bp).connect(e).connect(out); S.push(o);
+    },
+    trophy(out, S, now, T, W) {
+      const o = osc('triangle', 880), e = gainN(0);
+      [[0, 880], [0.1, 1175], [0.2, 1568], [0.35, 1760]].forEach(([d, f]) => { o.frequency.setValueAtTime(f, now + W + d); e.gain.setValueAtTime(0.9, now + W + d); e.gain.exponentialRampToValueAtTime(0.2, now + W + d + 0.09); });
+      o.connect(e).connect(out); S.push(o);
+    },
+    heli(out, S) {
+      const n = noiseSrc(), lp = filt('lowpass', 520), am = gainN(0.5), l = osc('square', 13), lg = gainN(0.5);
+      l.connect(lg).connect(am.gain); n.connect(lp).connect(am).connect(out);
+      const b = osc('sine', 62), bg = gainN(0.4); b.connect(bg).connect(am); S.push(n, l, b);
+    },
+    shout(out, S, now, T) {
+      const o = osc('sawtooth', 190), bp = filt('bandpass', 850, 2), e = gainN(0);
+      for (let t = 0; t < T; t += 0.24) { o.frequency.setValueAtTime(rand(170, 230), now + t); e.gain.setValueAtTime(1.3, now + t); e.gain.setValueAtTime(0, now + t + 0.18); }
+      o.connect(bp).connect(e).connect(out); S.push(o);
+    },
+  };
+  function makeEventSound(id, total, windup) {
+    if (!AC || !tvFilter) return null;
+    try {
+      const g = AC.createGain(); g.gain.value = 0; g.connect(tvFilter);
+      const srcs = [], now = AC.currentTime;
+      BUILD[id](g, srcs, now, total, windup);
+      srcs.forEach((s) => { s.start(now); s.stop(now + total + 0.3); });
+      return { gain: g, stop() { srcs.forEach((s) => { try { s.stop(); } catch (e) {} }); try { g.disconnect(); } catch (e) {} } };
+    } catch (e) { return null; }
+  }
+  function playCough() {
+    if (!AC || !roundBus) return;
+    const now = AC.currentTime;
+    const n = noiseSrc(), f = filt('bandpass', rand(650, 1100), 1.1), g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.55, now + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    n.connect(f).connect(g).connect(roundBus); n.start(now); n.stop(now + 0.25);
+    const o = osc('sine', 160), og = AC.createGain();
+    og.gain.setValueAtTime(0.25, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.15); o.frequency.exponentialRampToValueAtTime(90, now + 0.15);
+    o.connect(og).connect(roundBus); o.start(now); o.stop(now + 0.17);
+  }
+  function blipTone(f, d, type = 'triangle', v = 0.06) {
+    if (!AC || !roundBus) return;
+    const now = AC.currentTime, o = osc(type, f), g = AC.createGain();
+    g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+    o.connect(g).connect(roundBus); o.start(now); o.stop(now + d + 0.02);
+  }
+  const playTuut = () => blipTone(425, 0.95, 'sine', 0.12);
+  function sadTrombone() { [392, 370, 349, 311].forEach((f, i) => setTimeout(() => blipTone(f, i === 3 ? 0.9 : 0.4, 'sawtooth', 0.05), i * 380)); }
+
+  // ---------------- Zustand ----------------
+  let S = null, rafId = 0, timers = [], typeTimer = 0;
+  let coverPtr = false, coverKey = false, coughPtr = false, coughKey = false;
+  const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+
+  // ---------------- Sprechblase ----------------
+  function say(text, cls = '') {
+    clearInterval(typeTimer);
+    bubble.className = cls;
+    let i = 0; bubble.textContent = '';
+    typeTimer = setInterval(() => {
+      i += 2; bubble.textContent = text.slice(0, i);
+      if (cls !== 'phone' && i % 6 === 0) blipTone(rand(150, 230), 0.04, 'triangle', 0.05);
+      if (i >= text.length) { bubble.textContent = text; clearInterval(typeTimer); }
+    }, 28);
+  }
+  function aside(text) {
+    const d = document.createElement('div'); d.className = 'aside'; d.textContent = text;
+    asides.appendChild(d); while (asides.children.length > 2) asides.firstChild.remove();
+    setTimeout(() => d.remove(), 1950);
+    blipTone(260, 0.05, 'triangle', 0.06);
+  }
+  // Während einer Frage bleibt die Frage stehen, Zwischenrufe kommen als Mini-Blase.
+  const bossLine = (text) => { if (S && (S.q || S.coughReq)) aside(text); else say(text); };
+
+  function pop(text, good) {
+    const d = document.createElement('div'); d.className = 'pop ' + (good ? 'good' : 'bad'); d.textContent = text;
+    app.appendChild(d); setTimeout(() => d.remove(), 1150);
+  }
+  function shake() { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+  function bump() { bossFace.classList.remove('bump'); void bossFace.offsetWidth; bossFace.classList.add('bump'); }
+
+  function addSusp(d, cause, show) {
+    if (!S || !S.running) return;
+    S.susp = clamp(S.susp + d, 0, 100);
+    if (d > 0) S.cause = cause;
+    if (show) {
+      pop((d > 0 ? '+' : '−') + Math.round(Math.abs(d)), d < 0);
+      if (d > 0) { bump(); if (d >= 12) { shake(); Hype.vibrate(120); } }
+    }
+  }
+
+  // ---------------- Fragen ----------------
+  function askQuestion(def) {
+    if (!S || !S.running) return;
+    if (!def) { if (!S.qPool.length) S.qPool = shuffle(QUESTIONS); def = S.qPool.pop(); }
+    const p = S.t / DUR, total = lerp(5.2, 3.4, p);
+    S.q = { def, left: total, total, order: shuffle([0, 1, 2]) };
+    say(def.q);
+    ansBtns.forEach((b, i) => { b.className = 'ans'; b.querySelector('span').textContent = def.a[S.q.order[i]].t; });
+    ansTimer.classList.remove('low');
+    stage.classList.add('asking');
+    Hype.sfx('blip');
+  }
+  function answer(i) {
+    if (!S || !S.running || !S.q) return;
+    const q = S.q; S.q = null;
+    if (i >= 0) ansBtns.forEach((b, j) => b.classList.add(j === i ? 'picked' : 'dim'));
+    later(() => stage.classList.remove('asking'), i >= 0 ? 260 : 0);
+    if (i < 0) { addSusp(14, 'answer', true); say('Hallo?! Das war eine einfache Frage.', 'angry'); Hype.sfx('bad'); }
+    else if (covered()) { addSusp(8, 'answer', true); say('Wie bitte? Du klingst ganz dumpf.'); Hype.sfx('bad'); }
+    else {
+      const a = q.def.a[q.order[i]];
+      if (a.k === 'g') { addSusp(-10, 'answer', true); say(pick(REACT_G)); Hype.sfx('good'); }
+      else if (a.k === 'o') { addSusp(3, 'answer', true); say(pick(REACT_O)); Hype.sfx('blip'); }
+      else { addSusp(22, 'answer', true); say(a.r, 'angry'); Hype.sfx('bad'); }
+    }
+    scheduleBeat();
+  }
+  function scheduleBeat() { const p = S.t / DUR; S.nextBeat = S.t + rand(lerp(3.0, 1.5, p), lerp(4.6, 2.5, p)); }
+
+  // ---------------- Husten ----------------
+  function startCoughReq() {
+    const p = S.t / DUR, w = lerp(28, 18, p), lo = rand(34, 62 - w / 2);
+    S.coughReq = { lo, hi: lo + w, left: 4.2 };
+    S.lastCough = S.t;
+    coughBand.style.left = lo + '%'; coughBand.style.width = w + '%';
+    coughGauge.classList.add('req'); btnCough.classList.add('req');
+    coughLbl.textContent = '🤧 Jetzt husten!';
+    say(pick(COUGH_ASK));
+    Hype.vibrate(40);
+  }
+  function endCoughReq(kind) {
+    S.coughReq = null;
+    coughGauge.classList.remove('req'); btnCough.classList.remove('req'); coughLbl.textContent = '🤧 Husten';
+    const line = pick(COUGH_RES[kind]);
+    if (kind === 'good') { addSusp(-16, 'cough', true); say(line); Hype.sfx('good'); }
+    else { addSusp(kind === 'long' ? 16 : 12, 'cough', true); say(line, 'angry'); Hype.sfx('bad'); }
+    scheduleBeat();
+  }
+  function coughDown() {
+    if (!S || !S.running || S.coughing || S.coughLock) return;
+    S.coughing = true; S.coughFill = 0; S.coughSnd = 0;
+    btnCough.classList.add('held');
+  }
+  function coughUp() {
+    if (S) S.coughLock = false;
+    btnCough.classList.remove('held');
+    if (S && S.running && S.coughing) releaseCough();
+  }
+  function releaseCough() {
+    S.coughing = false;
+    const f = S.coughFill;
+    if (S.coughReq) {
+      if (covered()) endCoughReq('muffled');
+      else if (f < S.coughReq.lo) endCoughReq('short');
+      else if (f > S.coughReq.hi) endCoughReq('long');
+      else endCoughReq('good');
+    } else if (f > 22 && S.t > S.coughCD && !covered()) {
+      S.coughCD = S.t + 3;
+      addSusp(3, 'cough', true);
+      bossLine(pick(['Gesundheit.', 'Ja, ich hör’s ja.', 'Übertreib mal nicht.']));
+    }
+  }
+
+  // ---------------- Lärm-Events ----------------
+  function spawnEvent(p) {
+    let def; do { def = pick(EVENTS); } while (S.lastEv === def.id && Math.random() < 0.85);
+    S.lastEv = def.id;
+    const windup = lerp(1.0, 0.55, p), dur = rand(def.dur[0], def.dur[1]) * lerp(1, 1.3, p), total = windup + dur + 0.35;
+    S.events.push({ def, t: 0, windup, dur, total, loud: 0, leak: 0, commented: false, snd: makeEventSound(def.id, total, windup) });
+  }
+  function envelope(ev) {
+    const t = ev.t;
+    if (t < ev.windup) return 0.12 + 0.28 * (t / ev.windup);
+    if (t < ev.windup + ev.dur) return 1;
+    return Math.max(0, 1 - (t - ev.windup - ev.dur) / 0.35);
+  }
+  function stopEvents() { if (S) { S.events.forEach((e) => e.snd && e.snd.stop()); S.events = []; } }
+
+  const covered = () => coverPtr || coverKey;
+
+  // ---------------- Hauptschleife ----------------
+  let shownEv = null, shownPhase = null, lastCovered = null;
+  function loop(now) {
+    if (!S || !S.running) return;
+    const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
+    S.t += dt;
+    const t = S.t, p = clamp(t / DUR, 0, 1);
+    const cov = covered();
+
+    if (cov !== lastCovered) {
+      lastCovered = cov; setMuffle(cov);
+      btnCover.classList.toggle('held', cov); stage.classList.toggle('covered', cov);
+      noiseGauge.classList.toggle('muted', cov); answersEl.classList.toggle('muffled', cov);
+      noiseLbl.textContent = cov ? '✋ gedämpft' : '📺 TV-Lärm';
+    }
+
+    if (S.phase === 'call') {
+      if (t >= S.nextNoise && t < DUR - 1.5) {
+        spawnEvent(p);
+        S.nextNoise = t + lerp(5.4, 2.3, p) * rand(0.75, 1.25);
+        if (p > 0.55 && Math.random() < 0.22) S.nextNoise = t + rand(0.6, 1.1); // Doppel-Event
+      }
+      if (!S.q && !S.coughReq && t >= S.nextBeat && t < DUR - 3) {
+        S.beats++;
+        const wantCough = (S.susp > 28 && t - S.lastCough > 9 && Math.random() < 0.55) || (S.beats % 3 === 0 && t - S.lastCough > 6);
+        if (wantCough) startCoughReq(); else askQuestion();
+      }
+      if ((t >= DUR && !S.q && !S.coughReq && !S.coughing) || t >= DUR + 5) { win(); return; }
+    }
+
+    // Lärm
+    let loud = 0, newest = null;
+    for (const ev of S.events) {
+      ev.t += dt; ev.loud = envelope(ev); loud += ev.loud;
+      if (!newest || ev.t < newest.t) newest = ev;
+      if (ev.snd) try { ev.snd.gain.gain.setTargetAtTime(ev.loud * 0.24, AC.currentTime, 0.02); } catch (e) {}
+      if (!cov) ev.leak += ev.loud * dt;
+      if (!ev.commented && ev.leak > 0.55) { ev.commented = true; bossLine(pick(ev.def.say)); shake(); Hype.vibrate(80); bump(); }
+    }
+    for (let i = S.events.length - 1; i >= 0; i--) if (S.events[i].t >= S.events[i].total) { const e = S.events[i]; e.snd && e.snd.stop(); S.events.splice(i, 1); }
+    loud = Math.min(1.2, loud);
+    const leakRate = cov ? 0 : 17 * Math.pow(Math.min(loud, 1), 1.6);
+    if (leakRate > 0) addSusp(leakRate * dt, 'noise', false);
+    stage.classList.toggle('leak', leakRate > 3);
+
+    // Zuhalten bei Stille
+    if (cov && loud < 0.12 && S.phase === 'call') {
+      S.silenceT += dt;
+      if (S.silenceT > 1.1) {
+        addSusp(7 * dt, 'silence', false);
+        if (!S.silenceWarned) { S.silenceWarned = true; bossLine('Hallo? … Hallo?? Bist du noch dran?'); bump(); }
+      }
+    } else { S.silenceT = 0; if (!cov) S.silenceWarned = false; }
+
+    // langsames Beruhigen
+    if (leakRate < 0.5 && S.silenceT < 1.1) S.susp = Math.max(0, S.susp - 1.0 * dt);
+    if (S.phase === 'call') { S.suspInt += S.susp * dt; S.callT += dt; }
+
+    // Frage-Timer
+    if (S.q) {
+      S.q.left -= dt;
+      const r = Math.max(0, S.q.left / S.q.total);
+      ansTimerI.style.width = (r * 100) + '%';
+      ansTimer.classList.toggle('low', r < 0.35);
+      if (S.q.left <= 0) answer(-1);
+    }
+    // Husten
+    if (S.coughReq && !S.coughing) { S.coughReq.left -= dt; if (S.coughReq.left <= 0) endCoughReq('none'); }
+    if (S.coughing) {
+      S.coughFill += 64 * dt; S.coughSnd -= dt;
+      if (S.coughSnd <= 0) { playCough(); S.coughSnd = 0.27; }
+      if (S.coughFill >= 100) { S.coughFill = 100; S.coughLock = true; btnCough.classList.remove('held'); releaseCough(); }
+    } else if (!S.coughReq) S.coughFill = Math.max(0, S.coughFill - 140 * dt);
+
+    render(loud, newest, cov);
+    if (S.susp >= 100) { bust(); return; }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function setFace(s) {
+    const f = s < 22 ? '🙂' : s < 45 ? '😐' : s < 65 ? '🤨' : s < 85 ? '😠' : '🤬';
+    if (bossFace.textContent !== f) { bossFace.textContent = f; avatarFace.textContent = s < 22 ? '👨‍💼' : f; }
+  }
+  function render(loud, newest, cov) {
+    const s = S.susp;
+    suspFill.style.width = s + '%';
+    suspPct.textContent = Math.round(s) + ' %';
+    suspBar.classList.toggle('danger', s > 72);
+    setFace(s);
+    noiseFill.style.width = Math.min(100, loud * 100) + '%';
+    noiseGauge.classList.toggle('hot', !cov && loud > 0.6);
+    btnCover.classList.toggle('urgent', !cov && loud > 0.25);
+    coughFillEl.style.width = S.coughFill + '%';
+    const ct = Math.max(0, S.callT);
+    callTime.textContent = Math.floor(ct / 60) + ':' + String(Math.floor(ct % 60)).padStart(2, '0');
+    // Uhr: 7:58 Uhr + Anrufdauer
+    const sec = 12 + S.t, min = 58 + sec / 60, hr = 7 + min / 60;
+    hSec.setAttribute('transform', `rotate(${(sec % 60) * 6} 200 36)`);
+    hMin.setAttribute('transform', `rotate(${(min % 60) * 6} 200 36)`);
+    hHour.setAttribute('transform', `rotate(${(hr % 12) * 30} 200 36)`);
+    // TV
+    const evId = newest ? newest.def.id : null;
+    const phase = newest ? (newest.t < newest.windup ? 'wind' : 'peak') : null;
+    if (evId !== shownEv) {
+      shownEv = evId;
+      if (newest) {
+        room.dataset.ev = evId;
+        evIcon.textContent = newest.def.icon;
+        evLabel.textContent = newest.def.label;
+        evLabel.setAttribute('fill', newest.def.col);
+        evLabel.setAttribute('font-size', Math.min(18, 228 / (newest.def.label.length * 0.62)).toFixed(1));
+        if (evId === 'siren') stars.textContent = '★★★☆☆';
+      } else { delete room.dataset.ev; }
+    }
+    if (phase !== shownPhase) { shownPhase = phase; if (phase) room.dataset.phase = phase; else delete room.dataset.phase; }
+  }
+
+  // ---------------- Ende ----------------
+  function freeze() {
+    S.running = false; S.phase = 'done';
+    cancelAnimationFrame(rafId);
+    stopEvents();
+    shownEv = shownPhase = null; delete room.dataset.ev; delete room.dataset.phase;
+    stage.classList.remove('asking', 'leak', 'live'); S.q = null;
+    S.coughReq = null; S.coughing = false;
+    coughGauge.classList.remove('req'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('urgent');
+    noiseFill.style.width = '0%';
+    controls.classList.add('off');
+  }
+  function score() { const avg = S.suspInt / Math.max(1, S.callT); return clamp(Math.round(100 - avg), 1, 100); }
+
+  function win() {
+    const sc = score(), fin = S.susp;
+    S._score = sc;
+    freeze();
+    say(fin > 45 ? 'Na gut. Gute Besserung. … Und mach den Fernseher leiser.' : sc > 80 ? 'Ach du Armer. Kurier dich richtig aus, ja?' : 'Na gut. Gute Besserung. Bis Montag.', fin > 45 ? 'angry' : '');
+    later(() => { say('📵 Anruf beendet · ' + callTime.textContent, 'phone'); blipTone(480, 0.15, 'sine', 0.1); later(() => blipTone(480, 0.15, 'sine', 0.1), 220); }, 2300);
+    later(() => {
+      stamp.textContent = 'KRANKGESCHRIEBEN ✓';
+      stage.classList.add('won'); room.classList.add('upd');
+      Hype.sfx('win'); Hype.vibrate([60, 40, 60]);
+      let k = 0;
+      const tick = () => {
+        if (!S || S.finished) return;
+        k++; const pc = Math.min(0.3, k * 0.012);
+        updFill.setAttribute('width', Math.max(1, 180 * pc / 100 * 8));
+        updTxt.textContent = pc.toFixed(1).replace('.', ',') + ' % · noch ' + (7 + (k % 3 === 0 ? 1 : 0)) + ' Std. ' + (12 + (k * 7) % 40) + ' Min.';
+        later(tick, 180);
+      };
+      tick();
+      later(sadTrombone, 1300);
+      later(() => finish(true, sc), 5200);
+    }, 3300);
+  }
+  function bust() {
+    const secs = Math.round(S.callT);
+    const cause = S.cause || 'noise';
+    freeze();
+    stamp.textContent = 'AUFGEFLOGEN';
+    stage.classList.add('busted');
+    say(BUST[cause] || BUST.noise, 'angry');
+    Hype.sfx('lose'); Hype.vibrate([120, 60, 220]); shake();
+    later(() => finish(false, Math.round(clamp(secs / (DUR - PICKUP), 0, 1) * 30), secs), 2800);
+  }
+  function finish(won, sc, secs) {
+    if (!S || S.finished) return;
+    S.finished = true;
+    let verdict, share;
+    if (won) {
+      verdict = sc >= 90 ? 'Oscarreif. Dein Chef will dir Suppe vorbeibringen. Bitte nicht aufmachen – du bist beschäftigt.'
+        : sc >= 75 ? 'Krankgeschrieben. Am Montag gibt’s ein „Na, wieder fit?“ mit hochgezogener Augenbraue.'
+        : sc >= 55 ? 'Durchgekommen. Knapp. Im Team-Chat kursiert schon ein 🚨-Emoji.'
+        : 'Technisch krankgeschrieben. Praktisch steht „Kurzes Gespräch“ in deinem Kalender.';
+      verdict += ' Das Update braucht übrigens noch 7 Stunden.';
+      share = `Ich hab mich bei „Die GTA-Grippe“ mit ${sc} % Glaubwürdigkeit krankgemeldet. 🤒🎮 Schaffst du das auch?`;
+    } else {
+      verdict = secs < 20 ? `Nach ${secs} Sekunden aufgeflogen. Das ging schneller als jeder Ladebildschirm.`
+        : secs < 50 ? `${secs} Sekunden. 13 Jahre gewartet – und jetzt Meeting um neun.`
+        : `${secs} Sekunden! So kurz vor der Krankschreibung. Das ist bitterer als jede gescheiterte Mission.`;
+      share = `Mein Chef hat mich nach ${secs} Sekunden durchschaut. „Die GTA-Grippe“ – kommst du durch?`;
+    }
+    Hype.end({ score: sc, unit: '% Glaubwürdigkeit', verdict, shareText: share });
+  }
+
+  // ---------------- Start / Reset ----------------
+  function start() {
+    audioInit(); newRoundAudio();
+    timers.forEach(clearTimeout); timers = [];
+    clearInterval(typeTimer); cancelAnimationFrame(rafId);
+    if (S) stopEvents();
+    try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+    coverPtr = coverKey = coughPtr = coughKey = false; lastCovered = null; shownEv = shownPhase = null;
+    stage.className = ''; room.classList.remove('upd'); delete room.dataset.ev; delete room.dataset.phase;
+    controls.classList.remove('off');
+    asides.innerHTML = '';
+    coughGauge.classList.remove('req'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('held', 'urgent');
+    coughLbl.textContent = '🤧 Husten'; stars.textContent = '☆☆☆☆☆';
+    updFill.setAttribute('width', 1);
+    S = {
+      t: 0, last: performance.now(), running: true, phase: 'intro', finished: false,
+      susp: 0, suspInt: 0, callT: 0, cause: 'noise', _score: 0,
+      q: null, qPool: shuffle(QUESTIONS), beats: 0, nextBeat: Infinity, lastCough: -99,
+      events: [], nextNoise: 6.2, lastEv: null,
+      coughing: false, coughFill: 0, coughReq: null, coughLock: false, coughSnd: 0, coughCD: 0,
+      silenceT: 0, silenceWarned: false,
+    };
+    say('📞 Tuuut …', 'phone'); playTuut();
+    later(() => {
+      if (!S.running) return;
+      S.phase = 'call'; stage.classList.add('live');
+      say('Brandt. Was gibt’s? Ich hab gleich ein Meeting.');
+    }, PICKUP * 1000);
+    later(() => askQuestion(FIRST_Q), 4300);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ---------------- Eingabe ----------------
+  function holdBtn(btn, down, up) {
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (er) {} down(); });
+    const u = () => up();
+    btn.addEventListener('pointerup', u); btn.addEventListener('pointercancel', u); btn.addEventListener('lostpointercapture', u);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  holdBtn(btnCover, () => { coverPtr = true; }, () => { coverPtr = false; });
+  holdBtn(btnCough, () => { coughPtr = true; coughDown(); }, () => { if (coughPtr) { coughPtr = false; if (!coughKey) coughUp(); } });
+  ansBtns.forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); answer(+b.dataset.i); }));
+  addEventListener('keydown', (e) => {
+    if (!S || !S.running) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'm') { e.preventDefault(); coverKey = true; }
+    else if ((k === 'h' || k === 'c') && !e.repeat) { coughKey = true; coughDown(); }
+    else if ((k === '1' || k === '2' || k === '3') && !e.repeat) answer(+k - 1);
+  });
+  addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'm') { e.preventDefault(); coverKey = false; }
+    else if (k === 'h' || k === 'c') { if (coughKey) { coughKey = false; if (!coughPtr) coughUp(); } }
+  });
+  addEventListener('blur', () => { coverKey = false; if (coughKey) { coughKey = false; coughUp(); } });
+  stage.addEventListener('pointerdown', () => { if (S && S.phase === 'done' && stage.classList.contains('won') && !S.finished) finish(true, S._score); });
+
+  Hype.init({
+    slug: 'gta-grippe',
+    title: 'Die GTA-Grippe',
+    date: '19.11.2026',
+    news: 'GTA 6 ist da – nach 13 Jahren Wartezeit, für 79,99 $ und mit gemeldeten 3,79 Mrd. $ Umsatz am ersten Tag. Im Netz grassiert die „GTA-Grippe“: Halb Internet meldet sich krank.',
+    howto: [
+      '📞 Donnerstag, 7:58 Uhr. Du rufst den Chef an. Das Spiel läuft. Laut.',
+      '✋ <b>Hörer zuhalten</b> (halten / Leertaste), wenn der Fernseher losgeht – aber nicht in der Stille, sonst: „Hallo??“',
+      '💬 Fragen schnell beantworten (antippen / 1-2-3). Nicht übertreiben.',
+      '🤧 Wird er misstrauisch: <b>Husten</b> halten (H) und im grünen Bereich loslassen.',
+    ],
+    startLabel: 'Anrufen',
+    onStart: start,
+  });
+})();
+</script>
+</body>
+</html>

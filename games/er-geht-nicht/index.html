@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Er geht einfach nicht</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #070a18; }
+  .hype-hud { pointer-events: none; }
+  .hype-hud #hudTime.low { background: #ff2e4d; border-color: #ff2e4d; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudScene">✓ 0</span><span id="hudTime">–</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+'use strict';
+// ============================================================
+//  Er geht einfach nicht – Wimmelbild: Finde den Mann, der nicht geht.
+// ============================================================
+const W = 400, H = 700;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const R = Hype.rand, P = Hype.pick;
+const hudScene = document.getElementById('hudScene');
+const hudTime = document.getElementById('hudTime');
+const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
+const MONO = "'JetBrains Mono', ui-monospace, monospace";
+const TAU = Math.PI * 2;
+
+// ---------- Farben ----------
+const SKIN = ['#f6d2b5', '#eec19c', '#d9a27a', '#b87a52', '#8d5a3b', '#6b4129', '#f3c7a6', '#e0b08a'];
+const HAIRC = ['#2a1d14', '#4a2f1d', '#6e4527', '#1b1b1b', '#8a8a8a', '#c9c9c9', '#a0522d', '#3b2a20', '#7b3f1e'];
+const GREYHAIR = ['#d9d9d9', '#bdbdbd', '#f1f1f1', '#9e9e9e', '#c8c2b8'];
+const YEL = '#ffcf33';
+const TRUMP_SKIN = '#f4b37e';
+const DARK = ['#1c2340', '#20232b', '#2b2f3a', '#1e2a44', '#262033'];
+const SUITC = ['#1c2340', '#2b2f3a', '#4a4f5c', '#6b7280', '#3d4f7a', '#5b4636', '#7a2f3a', '#8a8f99', '#20232b'];
+const TIEC = ['#e3242b', '#3b6fd8', '#2e9e5b', '#7a3fd0', '#f29b38', '#151515', '#c2185b', '#e3242b'];
+const BRIGHT = ['#e8554e', '#3fa7f5', '#5ccf7a', '#f29b38', '#a974e8', '#f06bb0', '#2fc7c0', '#ef6f3a', '#8fd14f', '#4c6ef5', '#ffd43b', '#ffffff'];
+const DRESSC = ['#ff7eb6', '#ffd1dc', '#a0e7e5', '#b4f8c8', '#fbe7c6', '#c3aed6', '#ff9671', '#ffc75f', '#e8554e', '#4dabf7', '#9b5de5', '#00bbf9'];
+const PANTS = ['#2b2f3a', '#3a3f4f', '#4b3a2a', '#1f2533', '#5a5f6e', '#30405a', '#6b5b45'];
+const MUTED = ['#b48ead', '#8fa8c8', '#c8a27a', '#9bbf8a', '#d9b8a0', '#a7a2c9', '#c97b7b', '#7fa39b'];
+const COATC = ['#7a2f3a', '#2f4f7a', '#3b5d3b', '#5b4636', '#c0392b', '#2b2f3a', '#8e5c9e', '#d98e04', '#196f8a'];
+
+// ---------- Zeichen-Helfer ----------
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function ell(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill(); }
+function lg(x0, y0, x1, y1, stops) { const g = ctx.createLinearGradient(x0, y0, x1, y1); stops.forEach((s) => g.addColorStop(s[0], s[1])); return g; }
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+function fitFont(text, weight, size, maxW, fam) {
+  let s = size; ctx.font = `${weight} ${s}px ${fam || FONT}`;
+  while (s > 16 && ctx.measureText(text).width > maxW) { s -= 1; ctx.font = `${weight} ${s}px ${fam || FONT}`; }
+  return s;
+}
+
+// ---------- Personen ----------
+function person(o) {
+  const p = Object.assign({
+    x: 0, y: 0, s: 1, skin: P(SKIN),
+    hair: { style: P(['short', 'short', 'long', 'curly', 'bun', 'bald', 'side', 'pony', 'afro', 'side']), color: P(HAIRC) },
+    hat: null, top: { type: 'shirt', color: P(BRIGHT) }, pants: null, tie: null, item: null,
+    pose: 'down', anim: 'bob', ph: R(0, TAU), sp: R(1.4, 2.8), flip: Math.random() < 0.5,
+    sit: false, glasses: Math.random() < 0.12, scarf: null, veil: false, bc: P(BRIGHT), decoy: null,
+  }, o || {});
+  if (!p.pants) p.pants = p.top.type === 'suit' ? p.top.color : P(PANTS);
+  return p;
+}
+function suitP(o) {
+  const c = P(SUITC);
+  return person(Object.assign({ top: { type: 'suit', color: c }, pants: c, tie: Math.random() < 0.75 ? { color: P(TIEC), len: -21 } : null }, o || {}));
+}
+function dressP(o) {
+  return person(Object.assign({ top: { type: 'dress', color: P(DRESSC) }, hair: { style: P(['long', 'long', 'bun', 'pony', 'curly', 'short']), color: P(HAIRC) } }, o || {}));
+}
+
+function drawTrophy(x, y, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.fillStyle = '#a8740c'; rr(-4.5, -2.5, 9, 3, 1); ctx.fill();
+  ctx.fillStyle = '#e0a91f'; ctx.fillRect(-1.5, -7, 3, 5);
+  ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(-5.6, -12, 2.6, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(5.6, -12, 2.6, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+  ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.moveTo(-6, -16); ctx.lineTo(6, -16);
+  ctx.quadraticCurveTo(5.5, -7, 0, -7); ctx.quadraticCurveTo(-5.5, -7, -6, -16); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(-3.5, -14.5, 1.4, 5);
+  ctx.restore();
+}
+
+function drawItem(p, it, hx, hy) {
+  switch (it) {
+    case 'trophy': drawTrophy(hx, hy + 4, 1); break;
+    case 'goldcup': case 'cup': case 'mulled': {
+      const c = it === 'goldcup' ? '#f3c13a' : it === 'mulled' ? '#c0392b' : '#f6f6f6';
+      ctx.fillStyle = c; rr(hx - 3.6, hy - 5.5, 7.2, 7, 1.5); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx + 4, hy - 2, 2, -1.5, 1.5); ctx.stroke();
+      if (it === 'cup') { ctx.fillStyle = '#4c6ef5'; ctx.fillRect(hx - 3.6, hy - 3.5, 7.2, 1.3); ctx.fillStyle = '#ddd'; ctx.fillRect(hx - 5.5, hy + 1.5, 11, 1.4); }
+      if (it === 'goldcup') { ctx.fillStyle = '#fff'; ctx.fillRect(hx - 5.5, hy + 1.5, 11, 1.4); }
+      break;
+    }
+    case 'beer':
+      ctx.fillStyle = '#f4b82e'; rr(hx - 4, hy - 8, 8, 10, 1.5); ctx.fill();
+      ctx.fillStyle = '#fffaf0'; rr(hx - 4.6, hy - 10.5, 9.2, 3.6, 1.7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx + 4.5, hy - 3.5, 2.6, -1.4, 1.4); ctx.stroke();
+      break;
+    case 'glass':
+      ctx.fillStyle = 'rgba(255,232,140,.95)'; ctx.beginPath(); ctx.moveTo(hx - 2.6, hy - 10); ctx.lineTo(hx + 2.6, hy - 10); ctx.lineTo(hx, hy - 3); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(hx, hy - 3); ctx.lineTo(hx, hy + 1); ctx.stroke();
+      break;
+    case 'wine':
+      ctx.fillStyle = '#8e1b2e'; ctx.beginPath(); ctx.arc(hx, hy - 6, 3, 0, Math.PI); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(hx, hy - 3); ctx.lineTo(hx, hy + 1); ctx.stroke();
+      break;
+    case 'camera':
+      ctx.fillStyle = '#1d1d1d'; rr(hx - 5.5, hy - 7, 11, 7.5, 1.5); ctx.fill();
+      ctx.fillStyle = '#555'; circ(hx, hy - 3.2, 2.5); ctx.fillStyle = '#9cf'; circ(hx, hy - 3.2, 1.2);
+      break;
+    case 'phone':
+      ctx.fillStyle = '#111'; rr(hx - 2.4, hy - 9, 4.8, 8, 1); ctx.fill(); ctx.fillStyle = '#6cf'; ctx.fillRect(hx - 1.6, hy - 8.2, 3.2, 6);
+      break;
+    case 'balloon':
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 3, hy - 34); ctx.stroke();
+      ctx.fillStyle = p.bc; ctx.beginPath(); ctx.ellipse(hx + 3, hy - 40, 5.2, 6.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; circ(hx + 1.3, hy - 42.5, 1.3);
+      break;
+    case 'flowers':
+      ctx.strokeStyle = '#3a8b3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx, hy + 2); ctx.lineTo(hx - 2, hy - 6); ctx.moveTo(hx, hy + 2); ctx.lineTo(hx + 2, hy - 6); ctx.stroke();
+      ctx.fillStyle = '#ff5fa2'; circ(hx - 2, hy - 7, 2); ctx.fillStyle = '#fff'; circ(hx + 2, hy - 7, 2); ctx.fillStyle = '#ffd43b'; circ(hx, hy - 9, 1.8);
+      break;
+    case 'clipboard':
+      ctx.fillStyle = '#b5835a'; ctx.fillRect(hx - 4, hy - 8, 8, 10); ctx.fillStyle = '#fff'; ctx.fillRect(hx - 3, hy - 6, 6, 7);
+      break;
+    case 'plate':
+      ctx.fillStyle = '#fff'; ell(hx, hy - 3, 7, 2.2); ctx.fillStyle = '#e9a23b'; ell(hx, hy - 4, 5, 1.6); ctx.fillStyle = '#c0392b'; circ(hx - 1.5, hy - 4.2, 0.9); circ(hx + 2, hy - 4, 0.9);
+      break;
+    case 'cake':
+      ctx.fillStyle = '#fff'; ell(hx, hy - 2, 6, 1.8); ctx.fillStyle = '#f7c6d9'; ctx.fillRect(hx - 3.5, hy - 7, 7, 5); ctx.fillStyle = '#8b4a2b'; ctx.fillRect(hx - 3.5, hy - 4.5, 7, 1.2); ctx.fillStyle = '#e3242b'; circ(hx, hy - 7.8, 1.1);
+      break;
+  }
+}
+
+function hairBack(h) {
+  ctx.fillStyle = h.color;
+  if (h.style === 'long') { rr(-8.2, -47, 16.4, 19, 7); ctx.fill(); }
+  else if (h.style === 'afro') { circ(0, -43.5, 10.8); }
+  else if (h.style === 'pony') { ctx.beginPath(); ctx.ellipse(-8.2, -38, 2.6, 6, 0.3, 0, TAU); ctx.fill(); }
+}
+function hairFront(h) {
+  const st = h.style; ctx.fillStyle = h.color;
+  if (st === 'bald') { ctx.fillRect(-7.4, -43, 2, 4); ctx.fillRect(5.4, -43, 2, 4); return; }
+  if (st === 'afro') return;
+  if (st === 'swoop') {
+    ctx.beginPath();
+    ctx.moveTo(-7.9, -38.2);
+    ctx.quadraticCurveTo(-11, -50.5, -2, -52);
+    ctx.quadraticCurveTo(8.5, -53.5, 13, -46);
+    ctx.quadraticCurveTo(9.5, -46.6, 6.2, -45);
+    ctx.quadraticCurveTo(1, -43.4, -4.2, -45.2);
+    ctx.quadraticCurveTo(-6.2, -42.6, -7.9, -38.2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,80,0,.55)'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-5.5, -48.8); ctx.quadraticCurveTo(3, -51.5, 9.5, -47.2); ctx.stroke();
+    return;
+  }
+  ctx.beginPath(); ctx.arc(0, -42, 7.7, Math.PI * 1.0, Math.PI * 2.0);
+  ctx.quadraticCurveTo(2, -46.5, -7.7, -42); ctx.closePath(); ctx.fill();
+  if (st === 'side') { ctx.beginPath(); ctx.moveTo(-6.5, -44.5); ctx.lineTo(5, -46); ctx.lineTo(-1.5, -41.5); ctx.fill(); }
+  else if (st === 'curly') { for (let i = 0; i < 6; i++) { const a = Math.PI + (i / 5) * Math.PI; circ(Math.cos(a) * 7, -42 + Math.sin(a) * 7, 3.2); } }
+  else if (st === 'bun') { circ(0, -51, 3.7); }
+}
+function drawHat(h, p) {
+  ctx.fillStyle = h.color;
+  switch (h.type) {
+    case 'cap': ctx.beginPath(); ctx.arc(0, -43, 7.9, Math.PI, 0); ctx.fill(); ctx.fillRect(3, -44.2, 9.5, 2.6); break;
+    case 'beanie': ctx.beginPath(); ctx.arc(0, -43, 8.1, Math.PI, 0); ctx.fill(); ctx.fillRect(-8.3, -45, 16.6, 3.6); ctx.fillStyle = '#fff'; circ(0, -51.8, 2.5); break;
+    case 'top': ctx.fillRect(-5.5, -61, 11, 14); ctx.fillRect(-9, -48.5, 18, 2.6); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(-5.5, -51, 11, 2); break;
+    case 'party': ctx.beginPath(); ctx.moveTo(-5, -47); ctx.lineTo(5, -47); ctx.lineTo(0, -62); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; circ(0, -62, 1.9); ctx.fillRect(-3, -53, 6, 1.6); break;
+    case 'fedora': ctx.beginPath(); ctx.ellipse(0, -47.5, 10, 2.2, 0, 0, TAU); ctx.fill(); rr(-6, -55, 12, 8, 3); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-6, -50, 12, 2); break;
+    case 'chef': ctx.fillStyle = '#fff'; ctx.fillRect(-6, -50, 12, 4); circ(-3.5, -53, 4); circ(3.5, -53, 4); circ(0, -56, 4.2); break;
+    case 'tracht':
+      ctx.beginPath(); ctx.ellipse(0, -47.5, 9, 2, 0, 0, TAU); ctx.fill(); rr(-5.5, -54, 11, 7, 3); ctx.fill();
+      ctx.strokeStyle = '#efe6c8'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(4, -53); ctx.quadraticCurveTo(9, -60, 6, -65); ctx.stroke(); break;
+    case 'fasc': circ(4.5, -49, 3.4); ctx.strokeStyle = h.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(5, -52); ctx.lineTo(9, -58); ctx.stroke(); break;
+    case 'tiara': ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.moveTo(-5, -47.5); ctx.lineTo(-3, -51); ctx.lineTo(0, -48.5); ctx.lineTo(3, -51); ctx.lineTo(5, -47.5); ctx.closePath(); ctx.fill(); break;
+    case 'helmet':
+      ctx.fillStyle = '#eef2fa'; circ(0, -42, 9.8);
+      ctx.strokeStyle = '#b8c0cf'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -42, 9.8, 0, TAU); ctx.stroke();
+      ctx.fillStyle = h.color; ell(1.2, -42, 6.4, 5); ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-1.5, -44, 1.9, 1.1, -0.5, 0, TAU); ctx.fill();
+      break;
+  }
+}
+function drawTie(c, len) {
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.moveTo(-1.7, -33.6); ctx.lineTo(1.7, -33.6); ctx.lineTo(1, -31.4); ctx.lineTo(2.7, len - 3);
+  ctx.lineTo(0, len); ctx.lineTo(-2.7, len - 3); ctx.lineTo(-1, -31.4); ctx.closePath(); ctx.fill();
+}
+
+function drawPerson(p, t, ov) {
+  ov = ov || {};
+  const s = p.s, k = t * p.sp + p.ph;
+  const anim = ov.anim || p.anim;
+  let dy = 0, dx = 0, la = 0;
+  if (anim === 'bob') dy = Math.sin(k) * 0.8;
+  else if (anim === 'jump') dy = -Math.abs(Math.sin(k * 1.3)) * 8;
+  else if (anim === 'float') dy = -Math.abs(Math.sin(k * 0.55)) * 12;
+  else if (anim === 'dance') dy = -Math.abs(Math.sin(k * 2)) * 3;
+  else if (anim === 'sway') dx = Math.sin(t * 2.4 + p.ph) * 3.2;
+  else if (anim === 'walk') { la = Math.sin(t * 11 + p.ph); dy = -Math.abs(la) * 1.3; }
+  let pose = ov.pose || p.pose;
+  if (anim === 'dance' && !ov.pose) pose = Math.sin(k) > 0 ? 'up' : (p.item ? 'holdR' : 'down');
+  const sit = ov.sit !== undefined ? ov.sit : p.sit;
+  const top = p.top;
+
+  ctx.save();
+  ctx.translate(p.x + dx * s, p.y);
+  if (!sit) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 9 * s, 2.6 * s, 0, 0, TAU); ctx.fill(); }
+  ctx.translate(0, dy * s);
+  ctx.scale(p.flip ? -s : s, s);
+
+  // --- hinten ---
+  if (p.veil) { ctx.fillStyle = 'rgba(255,255,255,.78)'; ctx.beginPath(); ctx.moveTo(-6, -48); ctx.lineTo(6, -48); ctx.lineTo(11, -14); ctx.lineTo(-11, -14); ctx.closePath(); ctx.fill(); }
+  if (top.type === 'astro') { ctx.fillStyle = '#c9ced8'; rr(-11, -37, 22, 19, 3); ctx.fill(); }
+  if (!(p.hat && p.hat.type === 'helmet')) hairBack(p.hair);
+
+  // --- Beine ---
+  if (!sit) {
+    const lc = top.type === 'astro' ? '#e9edf5' : top.type === 'dress' || top.type === 'dirndl' ? p.skin : p.pants;
+    ctx.fillStyle = lc;
+    ctx.fillRect(-6 + la * 2.6, -16, 5, 15); ctx.fillRect(1 - la * 2.6, -16, 5, 15);
+    ctx.fillStyle = top.type === 'astro' ? '#9aa1ad' : '#141414';
+    ctx.fillRect(-7 + la * 2.6, -2.5, 6, 2.8); ctx.fillRect(1 - la * 2.6, -2.5, 6, 2.8);
+  }
+
+  // --- Körper ---
+  ctx.fillStyle = top.color;
+  if (top.type === 'dress' || top.type === 'dirndl') {
+    ctx.beginPath(); ctx.moveTo(-7, -34); ctx.lineTo(7, -34); ctx.lineTo(12.5, -5); ctx.lineTo(-12.5, -5); ctx.closePath(); ctx.fill();
+    if (top.type === 'dirndl') { ctx.fillStyle = '#fff'; ctx.fillRect(-6, -34, 12, 5); ctx.fillStyle = top.c2 || '#f6f0e0'; ctx.fillRect(-5, -25, 10, 19); }
+  } else if (top.type === 'astro') {
+    rr(-10, -36, 20, 23, 6); ctx.fill();
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(-5, -30, 3, 3); ctx.fillStyle = '#3b6fd8'; ctx.fillRect(-1, -30, 3, 3); ctx.fillStyle = '#9aa1ad'; ctx.fillRect(-6, -24, 12, 2);
+  } else if (top.type === 'coat') {
+    rr(-9.5, -34, 19, 25, 4); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-0.5, -32, 1, 22);
+  } else {
+    rr(-8.6, -34, 17.2, 20, 4); ctx.fill();
+    if (top.type === 'suit') {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-3.3, -34); ctx.lineTo(3.3, -34); ctx.lineTo(0, -25); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.moveTo(-3.3, -34); ctx.lineTo(0, -25); ctx.lineTo(-4.5, -29); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(3.3, -34); ctx.lineTo(0, -25); ctx.lineTo(4.5, -29); ctx.closePath(); ctx.fill();
+    } else if (top.type === 'jersey') {
+      ctx.fillStyle = top.c2; ctx.fillRect(-8.6, -27, 17.2, 3); ctx.fillRect(-1.5, -24, 3, 7);
+    } else if (top.type === 'apron') {
+      ctx.fillStyle = '#fbfbf5'; ctx.fillRect(-7, -25, 14, 22);
+    } else if (top.type === 'tracht') {
+      ctx.fillStyle = '#5b3a1e'; ctx.fillRect(-6, -34, 2.2, 20); ctx.fillRect(3.8, -34, 2.2, 20); ctx.fillRect(-6, -28, 12, 2);
+    }
+  }
+  if (p.tie) drawTie(p.tie.color, p.tie.len);
+  if (p.scarf) { ctx.fillStyle = p.scarf; ctx.fillRect(-7.5, -35.5, 15, 4); ctx.fillRect(2.5, -33, 4, 13); }
+
+  // --- Arme ---
+  let L = [-11.5, -17], Rh = [11.5, -17];
+  if (pose === 'up') { L = [-14, -47]; Rh = [14, -47]; }
+  else if (pose === 'hold') { L = [-3, -23]; Rh = [3, -23]; }
+  else if (pose === 'holdR') { Rh = [7.5, -25]; }
+  else if (pose === 'wave') { L = [-3, -23]; Rh = [15 + Math.sin(t * 15) * 3.5, -48]; }
+  else if (pose === 'cross') { L = [5, -25]; Rh = [-5, -25]; }
+  if (anim === 'walk' && pose === 'down') { L = [-11 + la * 3.5, -17]; Rh = [11 - la * 3.5, -17]; }
+  const sleeve = top.type === 'dress' ? p.skin : top.type === 'dirndl' ? '#fff' : top.type === 'apron' || top.type === 'tracht' ? '#fbfbf5' : top.color;
+  ctx.strokeStyle = sleeve; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-7.5, -31); ctx.lineTo(L[0], L[1]); ctx.moveTo(7.5, -31); ctx.lineTo(Rh[0], Rh[1]); ctx.stroke();
+  ctx.fillStyle = top.type === 'astro' ? '#d5dae4' : p.skin; circ(L[0], L[1], 2.3); circ(Rh[0], Rh[1], 2.3);
+  if (p.item) {
+    if (pose === 'hold') drawItem(p, p.item, 0, -23);
+    else if (pose === 'wave' && p.item === 'trophy') drawItem(p, p.item, Rh[0], Rh[1]);
+    else drawItem(p, p.item, Rh[0], Rh[1]);
+  }
+
+  // --- Kopf ---
+  ctx.fillStyle = p.skin; circ(0, -41, 7);
+  if (!(p.hat && p.hat.type === 'helmet')) {
+    ctx.fillStyle = '#1a1a1a'; circ(-2.4, -41.4, 0.95); circ(2.6, -41.4, 0.95);
+    if (p.isTarget) { ctx.fillStyle = '#9c3b2a'; ell(1, -37.6, 1.7, 1.15); }
+    else { ctx.strokeStyle = 'rgba(60,20,10,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(0.5, -38.8, 2, 0.3, Math.PI - 0.3); ctx.stroke(); }
+    if (p.glasses) { ctx.strokeStyle = '#222'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(-2.4, -41.4, 2, 0, TAU); ctx.moveTo(4.6, -41.4); ctx.arc(2.6, -41.4, 2, 0, TAU); ctx.stroke(); }
+    hairFront(p.hair);
+  }
+  if (p.hat) drawHat(p.hat, p);
+  ctx.restore();
+}
+function pBox(p, pad) {
+  pad = pad || 0; const s = p.s;
+  const topY = p.y - (p.hat && (p.hat.type === 'top' || p.hat.type === 'party') ? 60 : 53) * s;
+  const bot = p.sit ? p.y - 12 * s : p.y + 1;
+  return { x0: p.x - 11.5 * s - pad, x1: p.x + 11.5 * s + pad, y0: topY - pad, y1: bot + pad };
+}
+function inBox(b, x, y) { return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+
+// ---------- Layout-Helfer ----------
+function grid(x0, y0, x1, y1, n, o) {
+  o = o || {}; const w = x1 - x0, h = y1 - y0;
+  let rows = Math.max(1, Math.round(Math.sqrt(n * h / (w * 1.8))));
+  rows = Math.min(rows, Math.floor(h / 26) + 1, n);
+  while (w / Math.ceil(n / rows) < 17 && rows < Math.floor(h / 24) + 1) rows++;
+  const out = []; const ys = [];
+  for (let r = 0; r < rows; r++) {
+    const cnt = Math.floor(n / rows) + (r < n % rows ? 1 : 0);
+    if (!cnt) continue;
+    const dx = w / cnt, yy = rows === 1 ? (y0 + y1) / 2 : y0 + r * h / (rows - 1);
+    ys.push(yy);
+    for (let c = 0; c < cnt; c++) {
+      const jx = o.strict ? 0 : R(-dx * 0.18, dx * 0.18);
+      const x = Hype.clamp(x0 + (c + 0.5) * dx + (r % 2 ? dx * 0.22 : -dx * 0.22) + jx, x0 + 4, x1 - 4);
+      out.push({ x, y: yy + (o.strict ? 0 : R(-3, 3)), row: r });
+    }
+  }
+  out.rows = ys;
+  return out;
+}
+function tableLayout(n, tops) {
+  const nT = tops.length, perT = 19;
+  const nStand = Math.max(Math.round(n * 0.12), n - nT * perT);
+  const nSeat = n - nStand;
+  const slots = [];
+  for (let k = 0; k < nT; k++) {
+    const cnt = Math.floor(nSeat / nT) + (k < nSeat % nT ? 1 : 0);
+    const dx = 364 / Math.max(cnt, 1);
+    for (let i = 0; i < cnt; i++) slots.push({ x: 18 + (i + 0.5) * dx + R(-2, 2), y: tops[k] + 8, sit: true, row: k });
+  }
+  for (let k = 0; k < nT; k++) {
+    const cnt = Math.floor(nStand / nT) + (k < nStand % nT ? 1 : 0);
+    const dx = 364 / Math.max(cnt, 1);
+    for (let i = 0; i < cnt; i++) slots.push({ x: 18 + (i + 0.5) * dx + R(-dx * 0.3, dx * 0.3), y: tops[k] + 52 + R(-2, 2), sit: false, row: k });
+  }
+  return slots;
+}
+
+// ---------- Szenen ----------
+const SC = {};
+
+SC.sieg = {
+  name: 'Siegerehrung',
+  cap: 'Pokal überreicht, Spanien jubelt. Einer hat das mit dem Gehen noch nicht ganz verstanden.',
+  tag: 'Er hat den Pokal übergeben. Vor 40 Minuten.',
+  build(n) {
+    const deco = {
+      dots: Array.from({ length: 280 }, () => ({ x: R(0, W), y: R(98, 262), c: P(['#d7263d', '#ffcd3c', '#75aadb', '#fff', '#e8e8e8', '#1c2340', '#d7263d']), j: Math.random() < 0.4 ? R(1, 2.5) : 0 })),
+      conf: Array.from({ length: 70 }, () => ({ x: R(0, W), y: R(0, H), v: R(35, 80), p: R(0, 6), c: P(['#ffcd3c', '#d7263d', '#fff', '#f5c542']) })),
+    };
+    const people = grid(16, 332, 384, 628, n).map((sl) => {
+      const r = Math.random();
+      if (r < 0.55) return person({ ...sl, top: { type: 'jersey', color: '#d7263d', c2: '#ffcd3c' }, pants: '#1c2a5a', pose: Math.random() < 0.6 ? 'up' : 'down', anim: Math.random() < 0.6 ? 'jump' : 'bob', sp: R(2, 3.4) });
+      if (r < 0.75) return suitP({ ...sl, tie: { color: P(TIEC), len: -21 } });
+      if (r < 0.88) return person({ ...sl, top: { type: 'shirt', color: '#555c6b' }, item: 'camera', pose: 'hold', hat: Math.random() < 0.4 ? { type: 'cap', color: P(BRIGHT) } : null });
+      return person({ ...sl, top: { type: 'shirt', color: '#75aadb' }, scarf: '#ffffff', pose: 'up', anim: 'jump' });
+    });
+    return { people, props: [], deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = lg(0, 0, 0, H, [[0, '#071230'], [0.45, '#142a5c'], [1, '#0b1636']]); ctx.fillRect(0, 0, W, H);
+    for (const fx of [48, 352]) {
+      const g = ctx.createRadialGradient(fx, 80, 2, fx, 80, 95); g.addColorStop(0, 'rgba(255,250,220,.9)'); g.addColorStop(0.18, 'rgba(255,250,220,.3)'); g.addColorStop(1, 'rgba(255,250,220,0)');
+      ctx.fillStyle = g; ctx.fillRect(fx - 95, 0, 190, 190);
+      ctx.fillStyle = '#fffbe6'; rr(fx - 16, 72, 32, 15, 3); ctx.fill();
+    }
+    ctx.fillStyle = '#0d1c42'; ctx.fillRect(0, 96, W, 170);
+    for (const s of d.dots) { ctx.fillStyle = s.c; ctx.fillRect(s.x, s.y + Math.sin(t * 7 + s.x) * s.j, 3, 3); }
+    ctx.fillStyle = '#ffcd3c'; ctx.fillRect(0, 266, W, 30);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 266, W, 30); ctx.clip();
+    ctx.fillStyle = '#14254d'; ctx.font = `800 16px ${FONT}`; ctx.textAlign = 'left';
+    const msg = 'AUF WIEDERSEHEN · TSCHÜSS · ADIÓS · GOODBYE · DER AUSGANG IST LINKS · ';
+    const mw = ctx.measureText(msg).width; const off = -((t * 40) % mw);
+    ctx.fillText(msg + msg + msg, off, 287); ctx.restore();
+    ctx.fillStyle = lg(0, 296, 0, H, [[0, '#2a4a8e'], [1, '#14254d']]); ctx.fillRect(0, 296, W, H - 296);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+    for (let y = 330; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  },
+  fg(t, d) {
+    for (const c of d.conf) {
+      const y = (c.y + t * c.v) % H, x = c.x + Math.sin(t * 2 + c.p) * 12;
+      ctx.fillStyle = c.c; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + c.p); ctx.fillRect(-2.5, -1, 5, 2); ctx.restore();
+    }
+  },
+};
+
+SC.hochzeit = {
+  name: 'Hochzeit',
+  cap: 'Die Braut sagt Ja. Der Bräutigam sagt Ja. Er sagt nichts. Er bleibt einfach stehen.',
+  tag: 'Niemand weiß, wer ihn eingeladen hat.',
+  build(n) {
+    const deco = {
+      trees: Array.from({ length: 9 }, (_, i) => ({ x: i * 50 + R(-10, 10), y: R(205, 235), r: R(26, 40), c: P(['#4f9a55', '#5fae5f', '#3f8a48']) })),
+      flowers: Array.from({ length: 34 }, (_, i) => ({ a: Math.PI + (i / 33) * Math.PI, c: P(['#ff8fb8', '#ffffff', '#ffd1dc', '#ff5fa2']) })),
+    };
+    const people = [
+      person({ x: 188, y: 304, top: { type: 'dress', color: '#ffffff' }, veil: true, hat: { type: 'tiara' }, hair: { style: 'bun', color: P(HAIRC) }, item: 'flowers', pose: 'holdR', fixed: true }),
+      suitP({ x: 212, y: 304, top: { type: 'suit', color: '#20232b' }, pants: '#20232b', tie: { color: '#ffffff', len: -22 }, fixed: true }),
+    ];
+    grid(16, 330, 384, 628, Math.max(0, n - 2)).forEach((sl) => {
+      const r = Math.random();
+      let p;
+      if (r < 0.47) p = suitP({ ...sl });
+      else p = dressP({ ...sl, hat: Math.random() < 0.3 ? { type: 'fasc', color: P(DRESSC) } : null });
+      if (p.top.type === 'suit' && Math.random() < 0.2) p.hat = { type: 'fedora', color: P(['#3b3b3b', '#7a5c3a', '#c9b48a']) };
+      const it = Math.random();
+      if (it < 0.25) { p.item = 'glass'; p.pose = 'holdR'; } else if (it < 0.33) { p.item = 'balloon'; } else if (it < 0.4) { p.item = 'phone'; p.pose = 'holdR'; }
+      people.push(p);
+    });
+    return { people, props: [], deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = lg(0, 0, 0, 260, [[0, '#8fd0ff'], [1, '#fff1dc']]); ctx.fillRect(0, 0, W, 262);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ell(80 + Math.sin(t * 0.2) * 10, 110, 34, 11); ell(300, 90, 44, 12);
+    for (const tr of d.trees) { ctx.fillStyle = tr.c; circ(tr.x, tr.y, tr.r); ctx.fillStyle = 'rgba(0,0,0,.08)'; circ(tr.x + 8, tr.y + 6, tr.r * 0.7); }
+    ctx.fillStyle = lg(0, 250, 0, H, [[0, '#9ad884'], [1, '#56a64e']]); ctx.fillRect(0, 250, W, H - 250);
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; for (let x = -40; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 250); ctx.lineTo(x + 25, 250); ctx.lineTo(x + 70, H); ctx.lineTo(x + 30, H); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,200,220,.55)'; ctx.beginPath(); ctx.moveTo(186, 300); ctx.lineTo(214, 300); ctx.lineTo(235, H); ctx.lineTo(165, H); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(160, 302); ctx.lineTo(160, 200); ctx.arc(200, 200, 40, Math.PI, 0); ctx.lineTo(240, 302); ctx.stroke();
+    for (const f of d.flowers) { ctx.fillStyle = f.c; circ(200 + Math.cos(f.a) * 40, 200 + Math.sin(f.a) * 40, 4.2); }
+    for (let y = 205; y < 300; y += 12) { ctx.fillStyle = '#ff8fb8'; circ(160, y, 3.4); circ(240, y + 6, 3.4); ctx.fillStyle = '#4f9a55'; circ(163, y + 5, 2.4); circ(237, y + 1, 2.4); }
+  },
+};
+
+SC.mond = {
+  name: 'Mondlandung',
+  cap: 'Ein kleiner Schritt für einen Menschen. Er macht ihn nicht. Er bleibt einfach stehen.',
+  tag: 'Kein Helm. Kein Sauerstoff. Kein Abgang.',
+  build(n) {
+    const deco = {
+      stars: Array.from({ length: 120 }, () => ({ x: R(0, W), y: R(56, 250), r: R(0.5, 1.6), p: R(0, 6) })),
+      craters: Array.from({ length: 16 }, () => ({ x: R(0, W), y: R(270, 690), rx: R(14, 40), ry: 0 })).map((c) => ({ ...c, ry: c.rx * 0.3 })),
+    };
+    const people = grid(16, 330, 384, 628, n).map((sl) => {
+      const visor = P(['#d9a521', '#c9961a', '#2b3550', '#e6b93a']);
+      const p = person({ ...sl, top: { type: 'astro', color: '#f2f4f8' }, pants: '#e9edf5', hat: { type: 'helmet', color: visor }, anim: Math.random() < 0.55 ? 'float' : 'bob', sp: R(1, 1.8) });
+      if (Math.random() < 0.18) { p.item = 'flowers'; p.pose = 'holdR'; }
+      else if (Math.random() < 0.15) { p.pose = 'up'; }
+      return p;
+    });
+    const props = [
+      { prop: true, y: 322, occ: { x0: 20, x1: 102, y0: 240, y1: 322 }, draw() {
+        ctx.strokeStyle = '#8f8f97'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(34, 320); ctx.lineTo(44, 296); ctx.moveTo(90, 320); ctx.lineTo(80, 296); ctx.stroke();
+        ctx.fillStyle = '#e1b12c'; rr(36, 270, 52, 30, 3); ctx.fill();
+        ctx.strokeStyle = 'rgba(120,80,0,.5)'; ctx.lineWidth = 1; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(40 + i * 10, 272); ctx.lineTo(44 + i * 9, 298); ctx.stroke(); }
+        ctx.fillStyle = '#b9bcc6'; rr(44, 248, 36, 24, 4); ctx.fill(); ctx.fillStyle = '#2b3550'; ctx.fillRect(54, 254, 10, 8);
+        ctx.fillStyle = '#6b6b73'; ell(34, 321, 7, 2); ell(90, 321, 7, 2);
+      } },
+      { prop: true, y: 312, draw() {
+        ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(350, 312); ctx.lineTo(350, 248); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(351, 249, 34, 20); drawTrophy(368, 266, 0.85);
+      } },
+    ];
+    return { people, props, deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = '#04050d'; ctx.fillRect(0, 0, W, H);
+    for (const s of d.stars) { ctx.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(t * 2 + s.p)})`; ctx.fillRect(s.x, s.y, s.r, s.r); }
+    ctx.fillStyle = '#2f7de1'; circ(330, 125, 28); ctx.fillStyle = '#4caf50'; ell(322, 118, 10, 7); ell(340, 134, 7, 5);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ell(330, 110, 14, 3); ctx.fillStyle = 'rgba(0,0,20,.45)'; ctx.beginPath(); ctx.arc(330, 125, 28, -Math.PI / 2, Math.PI / 2); ctx.fill();
+    ctx.fillStyle = lg(0, 240, 0, H, [[0, '#a7a7b0'], [1, '#6e6e78']]);
+    ctx.beginPath(); ctx.moveTo(0, 262); ctx.quadraticCurveTo(200, 232, W, 262); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+    for (const c of d.craters) { ctx.fillStyle = 'rgba(60,60,70,.35)'; ell(c.x, c.y, c.rx, c.ry); ctx.fillStyle = 'rgba(255,255,255,.12)'; ell(c.x, c.y + c.ry * 0.5, c.rx * 0.9, c.ry * 0.4); }
+  },
+};
+
+SC.abiball = {
+  name: 'Abiball',
+  cap: 'Auf dem Banner steht „Wir sind dann mal weg“. Das gilt offenbar nicht für alle.',
+  tag: 'Er ist nicht mal im Jahrgang.',
+  build(n) {
+    const deco = { spots: Array.from({ length: 9 }, () => ({ a: R(0, TAU), r: R(60, 180), v: R(0.3, 0.8), c: P(['#ff4fa3', '#4dabf7', '#ffd43b', '#3ddc84', '#b197fc']) })) };
+    const people = grid(16, 300, 384, 628, n).map((sl) => {
+      const p = Math.random() < 0.5 ? dressP({ ...sl, top: { type: 'dress', color: P(DRESSC.concat(['#ffd43b', '#111111'])) } }) : suitP({ ...sl });
+      if (Math.random() < 0.15) p.hat = { type: 'party', color: P(BRIGHT) };
+      if (Math.random() < 0.15) { p.item = P(['glass', 'phone']); p.pose = 'holdR'; }
+      p.anim = Math.random() < 0.7 ? 'dance' : 'bob'; p.sp = R(2.2, 3.5);
+      return p;
+    });
+    return { people, props: [], deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = lg(0, 0, 0, H, [[0, '#12062a'], [1, '#2b0f4f']]); ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.6 + i * 1.05;
+      ctx.fillStyle = `rgba(${i % 2 ? '255,80,170' : '80,170,255'},.07)`;
+      ctx.beginPath(); ctx.moveTo(200, 95); ctx.lineTo(200 + Math.cos(a) * 520, 95 + Math.abs(Math.sin(a)) * 520 + 80); ctx.lineTo(200 + Math.cos(a + 0.18) * 520, 95 + Math.abs(Math.sin(a + 0.18)) * 520 + 80); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#ff4fa3'; rr(28, 128, 344, 32, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `800 16px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('ABI 2026 · WIR SIND DANN MAL WEG', 200, 150);
+    const cols = ['#ff4fa3', '#4dabf7', '#ffd43b', '#3ddc84'];
+    for (let j = 0; j < 14; j++) for (let i = 0; i < 10; i++) {
+      const y = 250 + j * 32; if (y > H) break;
+      ctx.fillStyle = cols[(i + j + Math.floor(t * 2.5)) % 4]; ctx.globalAlpha = 0.22; ctx.fillRect(i * 40 + 1, y + 1, 38, 30);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(200, 56); ctx.lineTo(200, 78); ctx.stroke();
+    ctx.fillStyle = '#c9c9d6'; circ(200, 96, 18);
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { if (i * i + j * j > 9) continue; ctx.fillStyle = (i + j + Math.floor(t * 6)) % 3 === 0 ? '#ffffff' : '#8d8da3'; ctx.fillRect(196 + i * 5, 92 + j * 5, 4, 4); }
+  },
+  fg(t, d) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const s of d.spots) { const a = s.a + t * s.v; ctx.fillStyle = s.c; ctx.globalAlpha = 0.1; ell(200 + Math.cos(a) * s.r, 470 + Math.sin(a * 1.3) * 140, 46, 20); }
+    ctx.restore();
+  },
+};
+
+SC.klasse = {
+  name: 'Klassenfoto',
+  cap: 'Klasse 4b, Schuljahr 26/27. 28 Kinder, zwei Lehrkräfte und ein Erwachsener, den niemand kennt.',
+  tag: '„Bitte alle lächeln.“ Einer schaut nur.',
+  build(n) {
+    const slots = grid(14, 262, 386, 628, n);
+    const people = slots.map((sl) => {
+      const adult = Math.random() < 0.16;
+      const p = adult ? (Math.random() < 0.5 ? suitP({ ...sl }) : person({ ...sl, top: { type: 'shirt', color: P(MUTED) }, glasses: true }))
+        : person({ ...sl, s: 0.92, top: { type: Math.random() < 0.2 ? 'dress' : 'shirt', color: P(BRIGHT) }, hair: { style: P(['short', 'pony', 'curly', 'bun', 'side', 'long', 'afro']), color: P(HAIRC) } });
+      if (!adult && Math.random() < 0.18) p.hat = { type: 'cap', color: P(BRIGHT) };
+      if (!adult && Math.random() < 0.1) p.pose = 'up';
+      p.anim = 'bob'; p.sp = R(1, 2);
+      return p;
+    });
+    return { people, props: [], deco: { rows: slots.rows } };
+  },
+  bg(t, d) {
+    ctx.fillStyle = '#efe3c8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#8b5a2b'; rr(62, 70, 276, 120, 6); ctx.fill(); ctx.fillStyle = '#2f5a3e'; ctx.fillRect(70, 78, 260, 104);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.textAlign = 'center';
+    ctx.font = `800 24px ${FONT}`; ctx.fillText('Klasse 4b', 200, 116);
+    ctx.font = `500 16px ${FONT}`; ctx.fillText('Fotograf kommt um 9:30', 200, 144); ctx.fillText('Bitte nur Klasse 4b!', 200, 166);
+    ctx.fillStyle = '#fff'; circ(362, 104, 17); ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(362, 104, 17, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(362, 104); ctx.lineTo(362 + Math.cos(t * 0.5) * 11, 104 + Math.sin(t * 0.5) * 11); ctx.moveTo(362, 104); ctx.lineTo(362, 94); ctx.stroke();
+    ctx.fillStyle = '#d8cdb2'; ctx.fillRect(0, 215, W, H - 215);
+    for (const y of d.rows) { ctx.fillStyle = '#b07a45'; ctx.fillRect(0, y - 3, W, 13); ctx.fillStyle = '#8a5a2e'; ctx.fillRect(0, y + 10, W, 3); }
+  },
+};
+
+SC.italiener = {
+  name: 'Abendmahl beim Italiener',
+  cap: '„Einer von euch wird heute nicht gehen.“ Er meint sich selbst. Und den Nachtisch.',
+  tag: 'Rechnung bezahlt. Er bestellt Espresso.',
+  sitTarget: true,
+  build(n) {
+    const tops = [292, 380, 468, 556];
+    const slots = tableLayout(n, tops);
+    const people = slots.map((sl) => {
+      let p;
+      if (!sl.sit && Math.random() < 0.6) p = person({ ...sl, top: { type: 'apron', color: '#1d1d1d' }, pants: '#1d1d1d', item: 'plate', pose: 'holdR', hair: { style: P(['short', 'side', 'bald', 'bun']), color: P(HAIRC) } });
+      else p = Math.random() < 0.45 ? suitP({ ...sl }) : Math.random() < 0.5 ? dressP({ ...sl }) : person({ ...sl });
+      if (sl.sit && Math.random() < 0.35) { p.item = P(['wine', 'wine', 'glass']); p.pose = 'holdR'; }
+      if (sl.sit && Math.random() < 0.08) p.hat = { type: 'chef', color: '#fff' };
+      return p;
+    });
+    const props = tops.map((ty) => {
+      const items = Array.from({ length: 9 }, () => ({ x: R(24, 376), k: P(['pizza', 'pizza', 'wine', 'candle', 'pasta']) }));
+      return { prop: true, y: ty + 9, draw() {
+        for (let i = 0; i < 48; i++) for (let j = 0; j < 4; j++) { ctx.fillStyle = (i + j) % 2 ? '#d63a3a' : '#fbf6ee'; ctx.fillRect(8 + i * 8, ty - 6 + j * 8, 8, 8); }
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(8, ty + 26, 384, 4);
+        for (const it of items) {
+          if (it.k === 'pizza') { ctx.fillStyle = '#fff'; ell(it.x, ty - 2, 11, 3.4); ctx.fillStyle = '#e9a23b'; ell(it.x, ty - 3, 9, 2.6); ctx.fillStyle = '#c0392b'; circ(it.x - 3, ty - 3, 1.2); circ(it.x + 3, ty - 2.5, 1.2); }
+          else if (it.k === 'wine') { ctx.fillStyle = '#1f4d2b'; ctx.fillRect(it.x - 2.5, ty - 15, 5, 13); ctx.fillRect(it.x - 1, ty - 20, 2, 6); }
+          else if (it.k === 'candle') { ctx.fillStyle = '#fff'; ctx.fillRect(it.x - 1.5, ty - 12, 3, 10); ctx.fillStyle = '#ffd43b'; ell(it.x, ty - 14, 1.6, 2.6); }
+          else { ctx.fillStyle = '#fff'; ell(it.x, ty - 2, 8, 2.6); ctx.fillStyle = '#f4d58d'; ell(it.x, ty - 3.5, 5, 2.4); }
+        }
+      } };
+    });
+    return { people, props, deco: {} };
+  },
+  bg(t) {
+    ctx.fillStyle = lg(0, 0, 0, 260, [[0, '#d9804f'], [1, '#b85c35']]); ctx.fillRect(0, 0, W, 262);
+    for (const wx of [30, 300]) { ctx.fillStyle = '#7a4a2a'; rr(wx - 4, 86, 78, 122, 36); ctx.fill(); ctx.fillStyle = '#1b2850'; rr(wx, 90, 70, 114, 33); ctx.fill(); ctx.fillStyle = '#fff6c8'; circ(wx + 46, 120, 7); }
+    ctx.fillStyle = '#7a4a2a'; ctx.fillRect(150, 100, 100, 72); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(156, 106, 88, 60);
+    ctx.fillStyle = '#6b6b73'; ctx.beginPath(); ctx.moveTo(165, 166); ctx.lineTo(200, 120); ctx.lineTo(235, 166); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ell(200 + Math.sin(t) * 3, 114, 8, 4);
+    ctx.fillStyle = '#5a321f'; ctx.fillRect(0, 252, W, H - 252);
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 252); ctx.lineTo(x, H); ctx.stroke(); }
+    ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 66); ctx.quadraticCurveTo(200, 104, W, 66); ctx.stroke();
+    for (let i = 0; i <= 16; i++) {
+      const x = i * 25, u = x / W, y = 66 + 4 * u * (1 - u) * 19;
+      ctx.fillStyle = `rgba(255,214,110,${0.75 + 0.25 * Math.sin(t * 3 + i)})`; circ(x, y + 4, 3.4);
+    }
+  },
+};
+
+SC.zebra = {
+  name: 'Zebrastreifen-Albumcover',
+  cap: 'Das legendäre Albumcover „Überweg“. Alle gehen über die Straße. Einer bleibt mittendrauf stehen.',
+  tag: 'Grün heißt gehen. Er sieht das anders.',
+  build(n) {
+    const bands = [352, 472, 592], islands = [268, 412, 532];
+    const deco = {
+      blds: Array.from({ length: 8 }, (_, i) => ({ x: i * 52 - 6, w: R(44, 58), h: R(90, 160), c: P(['#c96f4a', '#e0b469', '#8fa8c8', '#b5655d', '#d9c3a5', '#7f9c8a']) })),
+      trees: Array.from({ length: 6 }, (_, i) => ({ x: 30 + i * 68 + R(-8, 8), r: R(16, 22) })),
+    };
+    const nWalk = Math.round(n * 0.68), nStand = n - nWalk;
+    const people = [];
+    for (let i = 0; i < nWalk; i++) {
+      const b = i % 3, dir = Math.random() < 0.5 ? 1 : -1;
+      const p = Math.random() < 0.4 ? suitP({}) : Math.random() < 0.5 ? dressP({}) : person({});
+      p.x = R(0, W); p.y = bands[b]; p.anim = 'walk'; p.vx = dir * R(14, 30); p.flip = dir < 0; p.pose = 'down';
+      if (Math.random() < 0.15) { p.item = 'phone'; p.pose = 'holdR'; }
+      people.push(p);
+    }
+    for (let i = 0; i < nStand; i++) {
+      const b = i % 3;
+      const p = Math.random() < 0.4 ? suitP({}) : person({});
+      p.x = R(14, 386); p.y = islands[b] + R(-2, 2);
+      if (Math.random() < 0.3) { p.item = P(['camera', 'phone']); p.pose = 'hold'; }
+      people.push(p);
+    }
+    return { people, props: [], deco, bands };
+  },
+  bg(t, d) {
+    ctx.fillStyle = lg(0, 0, 0, 240, [[0, '#7cc4ff'], [1, '#d9f0ff']]); ctx.fillRect(0, 0, W, 240);
+    for (const b of d.blds) {
+      ctx.fillStyle = b.c; ctx.fillRect(b.x, 236 - b.h, b.w, b.h);
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let yy = 236 - b.h + 10; yy < 220; yy += 20) for (let xx = b.x + 7; xx < b.x + b.w - 8; xx += 13) ctx.fillRect(xx, yy, 7, 10);
+    }
+    for (const tr of d.trees) { ctx.fillStyle = '#6b4a2a'; ctx.fillRect(tr.x - 2, 220, 4, 22); ctx.fillStyle = '#3f8a48'; circ(tr.x, 212, tr.r); }
+    ctx.fillStyle = '#c9c4bb'; ctx.fillRect(0, 240, W, 36);
+    ctx.fillStyle = '#34373e'; ctx.fillRect(0, 276, W, H - 276);
+    for (const y of [412, 532]) { ctx.fillStyle = '#b9b4ab'; ctx.fillRect(0, y - 26, W, 32); ctx.fillStyle = '#8f8a82'; ctx.fillRect(0, y + 6, W, 3); }
+    for (const y of [352, 472, 592]) { ctx.fillStyle = '#f4f4f0'; for (let x = 0; x < W; x += 26) ctx.fillRect(x + 2, y - 32, 13, 38); }
+    ctx.fillStyle = '#ffd43b'; for (let x = 0; x < W; x += 40) { ctx.fillRect(x, 300, 20, 3); }
+  },
+  fg() {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeRect(5, 61, W - 10, 578);
+    ctx.fillStyle = '#fff'; rr(222, 70, 166, 30, 4); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('ÜBERWEG · LP 2026', 305, 91);
+  },
+};
+
+SC.kaffee = {
+  name: 'Kaffeeklatsch',
+  cap: 'Sonntag, 15 Uhr. Tante Gisela fragt, wer den Herrn mit dem Pokal mitgebracht hat.',
+  tag: 'Er hat schon das dritte Stück Torte.',
+  build(n) {
+    const deco = { fl: [] };
+    for (let y = 70; y < 230; y += 26) for (let x = (y / 26) % 2 ? 13 : 0; x < W; x += 26) deco.fl.push({ x, y });
+    const tables = [{ x: R(70, 130), y: R(420, 460) }, { x: R(270, 330), y: R(420, 460) }, { x: R(150, 250), y: R(560, 600) }];
+    const people = grid(16, 330, 384, 628, n).map((sl) => {
+      const old = Math.random() < 0.7;
+      const p = person({ ...sl, top: { type: Math.random() < 0.35 ? 'dress' : 'shirt', color: P(MUTED) }, glasses: Math.random() < 0.45,
+        hair: { style: P(['curly', 'curly', 'bun', 'short', 'bald', 'side']), color: old ? P(GREYHAIR) : P(HAIRC) } });
+      const r = Math.random();
+      if (r < 0.6) { p.item = 'cup'; p.pose = Math.random() < 0.5 ? 'hold' : 'holdR'; } else if (r < 0.78) { p.item = 'cake'; p.pose = 'holdR'; }
+      return p;
+    });
+    const props = tables.map((tb) => ({ prop: true, y: tb.y, occ: { x0: tb.x - 36, x1: tb.x + 36, y0: tb.y - 30, y1: tb.y }, draw() {
+      ctx.fillStyle = '#fff'; rr(tb.x - 32, tb.y - 22, 64, 22, 4); ctx.fill();
+      ctx.fillStyle = '#efe9e0'; for (let i = 0; i < 8; i++) circ(tb.x - 28 + i * 8, tb.y, 4);
+      ctx.fillStyle = '#fbfbf7'; ell(tb.x, tb.y - 22, 36, 9);
+      ctx.fillStyle = '#8b4a2b'; ctx.fillRect(tb.x - 10, tb.y - 36, 20, 12); ctx.fillStyle = '#f7c6d9'; ctx.fillRect(tb.x - 10, tb.y - 38, 20, 4);
+      ctx.fillStyle = '#e3242b'; for (let i = 0; i < 4; i++) circ(tb.x - 7 + i * 4.7, tb.y - 39, 1.4);
+      ctx.fillStyle = '#fff'; rr(tb.x + 16, tb.y - 30, 7, 6, 1.5); ctx.fill(); rr(tb.x - 24, tb.y - 30, 7, 6, 1.5); ctx.fill();
+    } }));
+    return { people, props, deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = '#f6d0cf'; ctx.fillRect(0, 0, W, 240);
+    for (const f of d.fl) { ctx.fillStyle = '#e89aa5'; circ(f.x - 3, f.y, 2.6); circ(f.x + 3, f.y, 2.6); circ(f.x, f.y - 3, 2.6); circ(f.x, f.y + 3, 2.6); ctx.fillStyle = '#fff3a0'; circ(f.x, f.y, 1.6); }
+    ctx.fillStyle = '#7a4a2a'; ctx.fillRect(50, 92, 76, 60); ctx.fillStyle = '#a8d8a0'; ctx.fillRect(56, 98, 64, 48); ctx.fillStyle = '#5c8f4f'; ctx.beginPath(); ctx.moveTo(56, 146); ctx.lineTo(80, 116); ctx.lineTo(100, 136); ctx.lineTo(120, 120); ctx.lineTo(120, 146); ctx.fill();
+    const cx = 320; ctx.fillStyle = '#6b3f22'; ctx.beginPath(); ctx.moveTo(cx - 26, 110); ctx.lineTo(cx, 84); ctx.lineTo(cx + 26, 110); ctx.fill(); ctx.fillRect(cx - 20, 110, 40, 40);
+    ctx.fillStyle = '#fff'; circ(cx, 128, 11); ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, 128); ctx.lineTo(cx, 120); ctx.moveTo(cx, 128); ctx.lineTo(cx + 6, 128); ctx.stroke();
+    const sw = Math.sin(t * 3) * 0.35; ctx.strokeStyle = '#c9971c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, 150); ctx.lineTo(cx + Math.sin(sw) * 30, 150 + Math.cos(sw) * 30); ctx.stroke(); ctx.fillStyle = '#c9971c'; circ(cx + Math.sin(sw) * 30, 150 + Math.cos(sw) * 30, 4);
+    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(0, 230, W, 62); ctx.fillStyle = '#6e452c'; for (let x = 0; x < W; x += 50) ctx.fillRect(x, 230, 3, 62);
+    ctx.fillStyle = '#7b2d3b'; ctx.fillRect(0, 292, W, H - 292);
+    ctx.strokeStyle = 'rgba(255,215,150,.35)'; ctx.lineWidth = 3; ctx.strokeRect(14, 306, W - 28, 330);
+  },
+};
+
+SC.markt = {
+  name: 'Weihnachtsmarkt',
+  cap: 'Glühwein, Lebkuchen, Lichterketten. Und ein Mann, der den Ausgang seit Juli sucht.',
+  tag: 'Er trinkt keinen Glühwein. Er steht nur.',
+  build(n) {
+    const deco = {
+      stars: Array.from({ length: 60 }, () => ({ x: R(0, W), y: R(56, 140), p: R(0, 6) })),
+      snow: Array.from({ length: 80 }, () => ({ x: R(0, W), y: R(0, H), v: R(18, 40), r: R(1, 2.4), p: R(0, 6) })),
+      stalls: [{ x: 4, n: 'Glühwein' }, { x: 102, n: 'Lebkuchen' }, { x: 302, n: 'Waffeln' }],
+    };
+    const people = grid(16, 320, 384, 628, n).map((sl) => {
+      const p = person({ ...sl, top: { type: 'coat', color: P(COATC) } });
+      if (Math.random() < 0.5) p.hat = { type: 'beanie', color: P(['#c0392b', '#2f4f7a', '#ffffff', '#3b5d3b', '#8e5c9e', '#d98e04', YEL]) };
+      if (Math.random() < 0.4) p.scarf = P(['#e3242b', '#ffffff', '#2e9e5b', '#3b6fd8', '#f29b38']);
+      if (Math.random() < 0.4) { p.item = 'mulled'; p.pose = Math.random() < 0.5 ? 'hold' : 'holdR'; }
+      return p;
+    });
+    return { people, props: [], deco };
+  },
+  bg(t, d) {
+    ctx.fillStyle = lg(0, 0, 0, 280, [[0, '#0b1230'], [1, '#24315e']]); ctx.fillRect(0, 0, W, 280);
+    for (const s of d.stars) { ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(t * 2 + s.p)})`; ctx.fillRect(s.x, s.y, 1.5, 1.5); }
+    ctx.fillStyle = '#1f5a34'; for (let i = 0; i < 4; i++) { const w = 26 + i * 16, y = 120 + i * 36; ctx.beginPath(); ctx.moveTo(250 - w, y + 44); ctx.lineTo(250, y); ctx.lineTo(250 + w, y + 44); ctx.fill(); }
+    ctx.fillStyle = '#5a3218'; ctx.fillRect(244, 264, 12, 20);
+    for (let i = 0; i < 16; i++) { ctx.fillStyle = ['#ffd43b', '#ff5f5f', '#7cd0ff'][i % 3]; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4 + i); circ(250 + Math.sin(i * 2.3) * (10 + i * 3.2), 140 + i * 8.5, 2.2); }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#ffd43b'; circ(250, 118, 5);
+    for (const st of d.stalls) {
+      const x = st.x;
+      ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x + 4, 188, 88, 90);
+      ctx.fillStyle = '#5a3218'; ctx.beginPath(); ctx.moveTo(x - 4, 192); ctx.lineTo(x + 48, 156); ctx.lineTo(x + 100, 192); ctx.fill();
+      ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.moveTo(x - 4, 192); ctx.lineTo(x + 48, 156); ctx.lineTo(x + 100, 192); ctx.lineTo(x + 92, 186); ctx.lineTo(x + 48, 162); ctx.lineTo(x + 4, 186); ctx.fill();
+      ctx.fillStyle = '#ffe6a6'; ctx.fillRect(x + 12, 212, 72, 34); ctx.fillStyle = '#5a3218'; ctx.fillRect(x + 8, 244, 80, 8);
+      ctx.fillStyle = '#c0392b'; rr(x + 8, 192, 80, 20, 3); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(st.n, x + 48, 207);
+      for (let i = 0; i < 9; i++) { ctx.fillStyle = (i + Math.floor(t * 3)) % 2 ? '#ffd43b' : '#ff9f43'; circ(x + i * 12, 192 - i * 4.1 + (i > 4 ? (i - 4) * 8.2 : 0), 1.8); }
+    }
+    ctx.fillStyle = lg(0, 278, 0, H, [[0, '#c3cfe2'], [1, '#e4ebf5']]); ctx.fillRect(0, 278, W, H - 278);
+  },
+  fg(t, d) {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const s of d.snow) { circ(s.x + Math.sin(t + s.p) * 8, (s.y + t * s.v) % H, s.r); }
+  },
+};
+
+SC.bierzelt = {
+  name: 'Bierzelt',
+  cap: 'O’zapft is. Alle schunkeln, alle singen. Einer steht da wie bestellt und nicht abgeholt.',
+  tag: 'Er schunkelt nicht. Er bleibt.',
+  sitTarget: true,
+  build(n) {
+    const tops = [300, 386, 472, 558];
+    const slots = tableLayout(n, tops);
+    const people = slots.map((sl) => {
+      const p = Math.random() < 0.5
+        ? person({ ...sl, top: { type: 'tracht', color: '#fbfbf5' }, pants: '#6b4a2a', hat: Math.random() < 0.3 ? { type: 'tracht', color: '#3b5d3b' } : null })
+        : person({ ...sl, top: { type: 'dirndl', color: P(['#2f6fb5', '#c0392b', '#3b5d3b', '#8e5c9e', '#d98e04']), c2: P(['#fff', '#f9d5e5', '#cde7ff']) }, hair: { style: P(['bun', 'pony', 'long']), color: P(HAIRC) } });
+      const r = Math.random();
+      if (r < 0.55) { p.item = 'beer'; p.pose = Math.random() < 0.4 ? 'up' : 'holdR'; }
+      p.anim = sl.sit ? 'sway' : 'bob'; p.ph = sl.row * 1.6;
+      return p;
+    });
+    const props = tops.map((ty) => {
+      const mugs = Array.from({ length: 10 }, () => R(20, 380));
+      return { prop: true, y: ty + 9, draw() {
+        ctx.fillStyle = '#b07a45'; ctx.fillRect(8, ty - 6, 384, 26); ctx.fillStyle = '#8a5a2e'; ctx.fillRect(8, ty + 4, 384, 2); ctx.fillRect(8, ty + 20, 384, 6);
+        for (const mx of mugs) { ctx.fillStyle = '#f4b82e'; ctx.fillRect(mx - 4, ty - 15, 8, 10); ctx.fillStyle = '#fffaf0'; ctx.fillRect(mx - 4.5, ty - 17, 9, 3); }
+      } };
+    });
+    return { people, props, deco: {} };
+  },
+  bg(t) {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 200);
+    ctx.fillStyle = '#2f6fb5';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 18; i++) {
+      if ((i + j) % 2) continue; const x = i * 24 - 12, y = 52 + j * 20;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y + 10); ctx.lineTo(x, y + 20); ctx.lineTo(x - 12, y + 10); ctx.fill();
+    }
+    ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = 5; ctx.beginPath();
+    for (let x = 0; x <= W; x += 10) ctx.lineTo(x, 202 + Math.sin(x / 22) * 6); ctx.stroke();
+    ctx.fillStyle = '#d9b27a'; ctx.fillRect(0, 210, W, 80);
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(110, 228, 180, 62); ctx.fillStyle = '#6b4a2a'; ctx.fillRect(110, 226, 180, 6);
+    for (let i = 0; i < 4; i++) {
+      const x = 135 + i * 44, b = Math.sin(t * 5 + i) * 2;
+      ctx.fillStyle = '#2b2f3a'; ctx.fillRect(x - 5, 252 + b, 10, 18); ctx.fillStyle = '#eec19c'; circ(x, 246 + b, 5);
+      ctx.strokeStyle = '#ffcf33'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + 6, 258 + b, 5, 0, TAU); ctx.stroke();
+    }
+    ctx.fillStyle = '#a07850'; ctx.fillRect(0, 290, W, H - 290);
+  },
+};
+
+const KEYS = Object.keys(SC);
+
+// ---------- Decoys / Ziel ----------
+const QUIPS = {
+  redtie: ['Ich trag die Krawatte nur ironisch.', 'Rote Krawatte, falscher Mann.', 'Ich bin Versicherungsmakler!', 'Ich hab mich nur verkleidet.'],
+  blond: ['Ich bin nur blond.', 'Naturblond, danke.', 'Föhn kaputt, sorry.'],
+  yellowhat: ['Das ist eine Mütze!', 'HUT. Kein Haar. HUT.'],
+  cup: ['Das ist Filterkaffee.', 'Mein Pokal ist aus Porzellan.', 'Finger weg vom Kaffee.'],
+  beer: ['Das ist ein Bierkrug, du Banause.', 'Prost, aber nein.'],
+  swoop: ['Grau meliert, bitte.', 'Ich bin sein Friseur.', 'Falsche Farbe, Kollege.'],
+  blondtie: ['Grauer Anzug, Kollege.', 'Fast. Aber nur fast.'],
+  any: ['Ich bin’s nicht!', 'Falscher Mann.', 'Ich geh gleich, versprochen.', 'Ich bin nur Gast.', 'Hä?', 'Ich wollte eh gerade gehen.', 'Ich bin hier eingeladen!', 'Schau genauer hin.'],
+};
+function applyDecoys(people, L) {
+  const types = ['redtie', 'redtie', 'blond', 'cup'];
+  if (L >= 2) types.push('yellowhat', 'redtie');
+  if (L >= 4) types.push('swoop', 'blondtie');
+  const k = Math.round(people.length * Math.min(0.5, 0.16 + L * 0.035));
+  const cand = Hype.shuffle(people.filter((p) => !p.fixed));
+  for (let i = 0; i < k && i < cand.length; i++) {
+    const p = cand[i], ty = P(types);
+    switch (ty) {
+      case 'redtie': { const c = P(DARK); p.top = { type: 'suit', color: c }; p.pants = c; p.tie = { color: '#e3242b', len: P([-21, -12, -9]) }; p.decoy = 'redtie'; break; }
+      case 'blond': p.hair = { style: P(['short', 'side', 'long', 'curly']), color: P(['#f2c94c', '#ffd84d', '#e8b830']) }; if (!(p.hat && p.hat.type === 'helmet')) p.hat = null;
+        if (Math.random() < 0.6) { const c = P(DARK); p.top = { type: 'suit', color: c }; p.pants = c; p.tie = { color: P(['#3b6fd8', '#2e9e5b', '#7a3fd0', '#151515']), len: -21 }; }
+        p.decoy = 'blond'; break;
+      case 'cup': p.item = P(['goldcup', 'goldcup', 'beer']); p.pose = Math.random() < 0.6 ? 'hold' : 'holdR'; p.decoy = p.item === 'beer' ? 'beer' : 'cup'; break;
+      case 'yellowhat': { const c = P(DARK); p.hat = { type: P(['cap', 'beanie', 'fedora']), color: YEL }; p.top = { type: 'suit', color: c }; p.pants = c; p.tie = { color: '#e3242b', len: -12 }; p.decoy = 'yellowhat'; break; }
+      case 'swoop': { const c = P(DARK); p.hair = { style: 'swoop', color: P(['#a8a8a8', '#6e4527', '#2a1d14', '#c94f2a']) }; p.hat = null; p.top = { type: 'suit', color: c }; p.pants = c; p.tie = { color: '#e3242b', len: -8 }; p.decoy = 'swoop'; break; }
+      case 'blondtie': { const c = P(['#8a8f99', '#b59b75', '#5a7bb0', '#7a9a6a']); p.hair = { style: 'side', color: '#f2c94c' }; p.hat = null; p.top = { type: 'suit', color: c }; p.pants = c; p.tie = { color: '#e3242b', len: -8 }; p.decoy = 'blondtie'; break; }
+    }
+  }
+}
+function makeTarget(o) {
+  const trophy = Math.random() < 0.78;
+  return person(Object.assign({
+    s: 1, skin: TRUMP_SKIN, hair: { style: 'swoop', color: YEL }, hat: null,
+    top: { type: 'suit', color: '#1c2340' }, pants: '#1c2340', tie: { color: '#e3242b', len: -6 },
+    item: trophy ? 'trophy' : null, pose: trophy ? 'hold' : P(['down', 'cross']), anim: 'bob', sp: 1.2,
+    isTarget: true, glasses: false, scarf: null, veil: false,
+  }, o));
+}
+function placeTarget(built, def) {
+  const ppl = built.people;
+  const props = built.props || [];
+  const ok = (p) => !p.fixed && p.x > 26 && p.x < 374 && p.y > 125 && (def.sitTarget || !p.sit) && !p.vx &&
+    !props.some((pr) => pr.occ && pr.y > p.y && p.x > pr.occ.x0 - 8 && p.x < pr.occ.x1 + 8 && p.y - 20 < pr.occ.y1 && p.y > pr.occ.y0 - 10);
+  let cands = ppl.filter(ok);
+  if (built.bands) cands = cands.concat([{ band: true }]);
+  let pick = P(cands.length ? cands : ppl);
+  let tg;
+  if (pick.band) {
+    tg = makeTarget({ x: R(40, 360), y: P(built.bands) + 0.5 });
+    ppl.push(tg);
+  } else {
+    const i = ppl.indexOf(pick);
+    tg = makeTarget({ x: pick.x, y: pick.y + 0.5, sit: pick.sit, row: pick.row, anim: 'bob' });
+    ppl[i] = tg;
+  }
+  for (const q of ppl) {
+    if (q === tg || q.vx) continue;
+    const ddx = q.x - tg.x;
+    if (q.y >= tg.y - 6 && Math.abs(ddx) < 17 && q.y - 52 * q.s < tg.y - 14) q.x += (ddx < 0 ? -1 : 1) * (18 - Math.abs(ddx));
+  }
+  return tg;
+}
+
+// ---------- Texte ----------
+const OFF_LINES = ['Bitte hier entlang.', 'Der Ausgang ist da drüben.', 'Die Feier ist für die anderen.', 'Ihr Wagen wartet, Sir.', 'Danke, das reicht jetzt.', 'Sir. Bitte.'];
+const HIS_LINES = ['Ich bleib nur noch kurz!', 'Die lieben mich hier!', 'Großartige Bühne. Die beste.', 'Ich war eh schon weg.', 'Ich komm wieder!', 'Niemand steht besser als ich.', 'Fake Ausgang!'];
+const WAVE_LINES = ['Huhu!', 'Hier bin ich!', 'Tolle Leute hier!'];
+
+function verdictFor(n) {
+  if (n === 0) return 'Null Szenen. Er stand direkt vor dir, mit Pokal und einer Krawatte bis zu den Knien. Er bleibt jetzt für immer. Danke dafür.';
+  if (n <= 2) return 'Ein Anfang. Du hast ihn kurz von der Bühne bekommen. Er hat sich direkt auf die nächste gestellt.';
+  if (n <= 5) return 'Solide Ordner-Arbeit. Der FIFA-Präsident nickt dir anerkennend zu und zeigt diskret Richtung Ausgang.';
+  if (n <= 8) return 'Du findest ihn schneller als er den Ausgang. Zugegeben, eine niedrige Latte. Aber du springst elegant drüber.';
+  if (n <= 12) return 'Profi! Du hast ihn von Hochzeiten, Klassenfotos und vom Mond begleitet. Verabschiedet hat er sich nirgends.';
+  return 'Legendär. Die Weltgeschichte ist wieder frei. Vorerst. Dreh dich lieber nicht um.';
+}
+
+// ---------- Zustand ----------
+let S = null;
+let T = 0, last = performance.now();
+const preview = makeTarget({ x: 200, y: 0, s: 2.1, item: 'trophy', pose: 'hold', flip: false });
+
+function newState(demo) {
+  return { demo, phase: demo ? 'idle' : 'card', level: 0, score: 0, wrong: 0, order: sceneOrder(), fx: [], bubbles: [], shake: 0, flash: 0, cardT: 0, timeLeft: 0, timeMax: 0, tick: 3, hint: false, totalTime: 0 };
+}
+function sceneOrder(prevLast) {
+  if (!prevLast) return ['sieg'].concat(Hype.shuffle(KEYS.filter((k) => k !== 'sieg')));
+  let o = Hype.shuffle(KEYS); if (o[0] === prevLast) o.push(o.shift()); return o;
+}
+function loadScene() {
+  const L = S.level, idx = L % KEYS.length;
+  if (idx === 0 && L > 0) S.order = sceneOrder(S.order[S.order.length - 1]);
+  const key = S.order[idx], def = SC[key];
+  const n = Math.min(112, 26 + L * 8);
+  const built = def.build(n);
+  applyDecoys(built.people, L);
+  S.target = placeTarget(built, def);
+  S.def = def; S.deco = built.deco || {}; S.people = built.people; S.props = built.props || [];
+  S.list = S.people.concat(S.props).sort((a, b) => a.y - b.y);
+  S.timeMax = Math.max(8, 21 - L * 1.3); S.timeLeft = S.timeMax;
+  S.cardT = 0; S.tick = 3; S.bubbles = []; S.hint = false; S.esc = null;
+  if (!S.demo) { S.phase = 'card'; updateHud(); }
+}
+function start() {
+  S = newState(false);
+  loadScene();
+  Hype.sfx('jump');
+}
+function updateHud() {
+  hudScene.textContent = '✓ ' + S.score;
+  if (S.phase === 'play') { hudTime.textContent = Math.max(0, S.timeLeft).toFixed(1) + ' s'; hudTime.classList.toggle('low', S.timeLeft < 3.5); }
+  else { hudTime.textContent = Math.max(0, S.timeMax).toFixed(0) + ' s'; hudTime.classList.remove('low'); }
+}
+
+// ---------- Eingabe ----------
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => {
+  if (!S || S.demo) return;
+  e.preventDefault();
+  const pt = Hype.toCanvas(cv, e.clientX, e.clientY);
+  if (S.phase === 'card') { if (S.cardT > 0.35) beginPlay(); return; }
+  if (S.phase !== 'play') return;
+  if (pt.y < 56 || pt.y > 640) return;
+  const tb = pBox(S.target, 7);
+  if (inBox(tb, pt.x, pt.y)) { found(); return; }
+  wrongTap(pt);
+});
+addEventListener('keydown', (e) => {
+  if (S && !S.demo && S.phase === 'card' && (e.key === ' ' || e.key === 'Enter') && S.cardT > 0.35) beginPlay();
+});
+function beginPlay() { S.phase = 'play'; S.cardT = 0; Hype.sfx('blip'); updateHud(); }
+
+function wrongTap(pt) {
+  S.wrong++;
+  S.timeLeft -= 2.5;
+  S.shake = 0.28; S.flash = 0.25;
+  Hype.sfx('bad'); Hype.vibrate([25, 30, 25]);
+  S.fx.push({ k: 'x', x: pt.x, y: pt.y, t: 0, life: 0.6 });
+  S.fx.push({ k: 'txt', x: pt.x, y: pt.y - 16, t: 0, life: 0.9, text: '−2,5 s', c: '#ff2e4d' });
+  let hit = null;
+  for (let i = S.list.length - 1; i >= 0; i--) { const q = S.list[i]; if (q.prop || q === S.target) continue; if (inBox(pBox(q, 2), pt.x, pt.y)) { hit = q; break; } }
+  if (hit) {
+    const pool = hit.decoy ? QUIPS[hit.decoy] : QUIPS.any;
+    S.bubbles = [{ who: hit, text: P(pool), t: 0, life: 1.3 }];
+  }
+}
+function found() {
+  S.phase = 'found'; S.foundT = 0; S.score++;
+  S.totalTime += S.timeMax - S.timeLeft;
+  const tg = S.target, side = tg.x < 200 ? -1 : 1;
+  S.esc = { side, ox: side < 0 ? -26 : W + 26, startX: tg.x, offLine: P(OFF_LINES), hisLine: P(HIS_LINES) };
+  S.official = person({ x: S.esc.ox, y: tg.y + 1, s: 1, skin: P(SKIN), hair: { style: 'short', color: '#2a1d14' }, top: { type: 'suit', color: '#5a6170' }, pants: '#5a6170',
+    tie: { color: '#3b6fd8', len: -21 }, item: 'clipboard', pose: 'holdR', anim: 'walk', glasses: true, flip: side > 0, hat: null, scarf: null, veil: false });
+  S.bubbles = [];
+  for (let i = 0; i < 40; i++) {
+    const a = R(0, TAU), v = R(80, 260);
+    S.fx.push({ k: 'p', x: tg.x, y: tg.y - 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: 0, life: R(0.6, 1.1), c: P(['#ffd43b', '#ff2e4d', '#fff', '#3ddc84', '#4dabf7']) });
+  }
+  S.fx.push({ k: 'txt', x: tg.x, y: tg.y - 70, t: 0, life: 1.1, text: 'GEFUNDEN!', c: '#ffd43b', big: true });
+  Hype.sfx('coin'); setTimeout(() => Hype.sfx('good'), 130); Hype.vibrate(40);
+  updateHud();
+}
+function timeUp() {
+  S.phase = 'over'; S.overT = 0; S.timeLeft = 0;
+  S.bubbles = [{ who: S.target, text: 'Ich bleib einfach hier.', t: 0, life: 99 }];
+  Hype.sfx('lose'); Hype.vibrate([60, 40, 120]);
+  updateHud();
+}
+function finish() {
+  S.phase = 'done';
+  const sc = S.score;
+  Hype.end({
+    score: sc, unit: sc === 1 ? 'Szene' : 'Szenen', verdict: verdictFor(sc),
+    shareText: `Ich hab ihn ${sc}× von der Bühne begleitet. Er ist trotzdem noch da. „Er geht einfach nicht“ – schaffst du mehr?`,
+  });
+}
+
+// ---------- Update ----------
+function update(dt) {
+  if (S.people) for (const p of S.people) {
+    if (p.vx) { p.x += p.vx * dt; if (p.x > W + 20) p.x = -20; if (p.x < -20) p.x = W + 20; }
+  }
+  S.shake = Math.max(0, S.shake - dt); S.flash = Math.max(0, S.flash - dt);
+  for (const f of S.fx) { f.t += dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 420 * dt; } }
+  S.fx = S.fx.filter((f) => f.t < f.life);
+  for (const b of S.bubbles) b.t += dt;
+  S.bubbles = S.bubbles.filter((b) => b.t < b.life);
+
+  if (S.phase === 'card') {
+    S.cardT += dt;
+    if (S.cardT > (S.level === 0 ? 2.6 : 1.9)) beginPlay();
+  } else if (S.phase === 'play') {
+    S.timeLeft -= dt;
+    if (!S.hint && S.timeLeft < 3.5) { S.hint = true; S.bubbles = [{ who: S.target, text: P(WAVE_LINES), t: 0, life: 1.1 }]; }
+    if (S.timeLeft < S.tick && S.timeLeft > 0) { Hype.tone(S.tick === 1 ? 1180 : 880, 0.05, 'square', 0.05); S.tick--; }
+    if (S.timeLeft <= 0) timeUp();
+    updateHud();
+  } else if (S.phase === 'found') {
+    S.foundT += dt;
+    const f = S.foundT, e = S.esc, tg = S.target, of = S.official;
+    if (f > 0.5 && f <= 1.2) { const u = (f - 0.5) / 0.7; of.x = e.ox + (tg.x - e.side * 16 - e.ox) * u; }
+    else if (f > 1.2 && f <= 1.75) { of.x = tg.x - e.side * 16; if (!e.said) { e.said = 1; S.bubbles = [{ who: of, text: e.offLine, t: 0, life: 0.9 }]; Hype.tone(520, 0.08, 'triangle', 0.06); } }
+    else if (f > 1.75) {
+      if (!e.said2) { e.said2 = 1; S.bubbles = [{ who: tg, text: e.hisLine, t: 0, life: 1.4 }]; tg.sit = false; Hype.tone(300, 0.15, 'sawtooth', 0.04, 220); }
+      const v = e.side * 250 * dt; of.x += v; tg.x += v;
+    }
+    if (f > 3.0) { S.level++; loadScene(); }
+  } else if (S.phase === 'over') {
+    S.overT += dt;
+    if (S.overT > 2.4) finish();
+  } else if (S.phase === 'idle') {
+    // Demo im Hintergrund
+  }
+}
+
+// ---------- Render ----------
+function drawBubble(x, y, text) {
+  ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left';
+  const lines = wrap(text, 170);
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20, h = lines.length * 19 + 12;
+  let bx = Hype.clamp(x - w / 2, 6, W - w - 6), by = y - h - 12;
+  let down = false;
+  if (by < 60) { by = y + 70; down = true; }
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; rr(bx + 2, by + 3, w, h, 10); ctx.fill();
+  ctx.fillStyle = '#fff'; rr(bx, by, w, h, 10); ctx.fill();
+  ctx.beginPath();
+  const tx = Hype.clamp(x, bx + 12, bx + w - 12);
+  if (!down) { ctx.moveTo(tx - 6, by + h); ctx.lineTo(tx + 6, by + h); ctx.lineTo(x, y - 2); }
+  else { ctx.moveTo(tx - 6, by); ctx.lineTo(tx + 6, by); ctx.lineTo(x, by - 10); }
+  ctx.fill();
+  ctx.fillStyle = '#141420';
+  lines.forEach((l, i) => ctx.fillText(l, bx + 10, by + 21 + i * 19));
+}
+function spotlight(x, y, r, a) {
+  ctx.fillStyle = `rgba(4,5,14,${a})`;
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(x, y, r, 0, TAU, true); ctx.fill();
+  ctx.strokeStyle = `rgba(255,212,59,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+}
+
+function renderScene(t) {
+  const d = S.def, tg = S.target;
+  const special = S.phase === 'found' || S.phase === 'over';
+  d.bg(t, S.deco);
+  for (const q of S.list) {
+    if (q.prop) { q.draw(t); continue; }
+    if (special && q === tg) continue;
+    drawPerson(q, t, q === tg && S.hint ? { pose: 'wave' } : null);
+  }
+  if (d.fg) d.fg(t, S.deco);
+  if (S.phase === 'found') {
+    const f = S.foundT, a = Math.min(0.72, f * 2.4);
+    const r = Math.max(46, 150 - f * 260);
+    spotlight(tg.x, tg.y - 26, r, a);
+    drawPerson(tg, t, f > 1.75 ? { anim: 'walk', pose: tg.item ? 'hold' : 'down', sit: false } : { pose: 'up' });
+    drawPerson(S.official, t, f > 0.5 && f <= 1.2 || f > 1.75 ? { anim: 'walk' } : { anim: 'bob' });
+    if (f < 0.55) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(tg.x, tg.y - 26, 20 + f * 60, 0, TAU); ctx.globalAlpha = 1 - f / 0.55; ctx.stroke(); ctx.globalAlpha = 1; }
+  } else if (S.phase === 'over') {
+    const a = Math.min(0.75, S.overT * 2);
+    spotlight(tg.x, tg.y - 26, Math.max(44, 180 - S.overT * 300), a);
+    drawPerson(tg, t, { pose: 'wave' });
+  }
+}
+
+function renderHudBars() {
+  ctx.fillStyle = 'rgba(6,7,16,.0)';
+  if (S && !S.demo && (S.phase === 'play' || S.phase === 'found' || S.phase === 'over')) {
+    const u = Hype.clamp(S.timeLeft / S.timeMax, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(12, 44, W - 24, 10, 5); ctx.fill();
+    ctx.fillStyle = u < 0.3 ? (Math.floor(T * 8) % 2 ? '#ff2e4d' : '#ff7a8c') : '#ffd43b';
+    if (u > 0) { rr(12, 44, (W - 24) * u, 10, 5); ctx.fill(); }
+  }
+  // Untere Leiste
+  ctx.fillStyle = 'rgba(8,9,18,.92)'; ctx.fillRect(0, 640, W, 60);
+  ctx.fillStyle = '#ff2e4d'; ctx.fillRect(0, 640, W, 3);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd43b'; ctx.font = `700 15px ${MONO}`;
+  const lvl = S && !S.demo ? 'SZENE ' + (S.level + 1) + ' · ' : '';
+  ctx.fillText((lvl + S.def.name).toUpperCase().slice(0, 40), 12, 664);
+  ctx.fillStyle = '#d8d6e6'; ctx.font = `500 15px ${FONT}`;
+  ctx.fillText(S.def.tag, 12, 687);
+}
+
+function renderCard(t) {
+  const d = S.def, a = Math.min(1, S.cardT * 6);
+  ctx.fillStyle = `rgba(8,9,20,${0.93 * a})`; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = a; ctx.textAlign = 'center';
+  ctx.fillStyle = '#ff2e4d'; rr(150, 92, 100, 26, 6); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${MONO}`; ctx.fillText('SZENE ' + (S.level + 1), 200, 110);
+  fitFont(d.name, 800, 36, 370); ctx.fillStyle = '#fff'; ctx.fillText(d.name, 200, 160);
+  ctx.font = `500 17px ${FONT}`; ctx.fillStyle = '#c9c7da';
+  wrap(d.cap, 340).forEach((l, i) => ctx.fillText(l, 200, 196 + i * 23));
+  // Steckbrief
+  ctx.save(); ctx.translate(200, 450); ctx.rotate(-0.03);
+  ctx.fillStyle = '#f3e2b5'; rr(-84, -122, 168, 218, 6); ctx.fill();
+  ctx.strokeStyle = '#c9a76a'; ctx.lineWidth = 2; ctx.strokeRect(-76, -114, 152, 202);
+  ctx.fillStyle = '#5a3a1a'; ctx.font = `800 22px ${FONT}`; ctx.fillText('GESUCHT', 0, -88);
+  ctx.restore();
+  preview.x = 200; preview.y = 512; drawPerson(preview, t);
+  ctx.save(); ctx.translate(200, 450); ctx.rotate(-0.03);
+  ctx.fillStyle = '#5a3a1a'; ctx.font = `700 15px ${FONT}`; ctx.fillText('Geht nicht. Bleibt.', 0, 86);
+  ctx.restore();
+  ctx.font = `500 15px ${FONT}`; ctx.fillStyle = '#c9c7da';
+  ctx.fillText('Gelbe Föhnwelle · dunkler Anzug', 200, 574);
+  ctx.fillText('Krawatte bis zum Knie · oft mit Pokal', 200, 596);
+  const tLim = S.level === 0 ? 2.6 : 1.9;
+  ctx.fillStyle = '#ffd43b'; ctx.font = `700 15px ${MONO}`;
+  ctx.fillText(S.level === 0 ? 'Tippen zum Start' : 'Er ist wieder da.', 200, 622);
+  ctx.fillStyle = 'rgba(255,255,255,.15)'; rr(120, 632, 160, 5, 2.5); ctx.fill();
+  ctx.fillStyle = '#ffd43b'; rr(120, 632, 160 * Math.min(1, S.cardT / tLim), 5, 2.5); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function renderFx() {
+  for (const f of S.fx) {
+    const u = f.t / f.life;
+    if (f.k === 'p') { ctx.globalAlpha = 1 - u; ctx.fillStyle = f.c; ctx.fillRect(f.x - 2.5, f.y - 2.5, 5, 5); }
+    else if (f.k === 'x') {
+      ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#ff2e4d'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      const r = 10 + u * 6; ctx.beginPath(); ctx.moveTo(f.x - r, f.y - r); ctx.lineTo(f.x + r, f.y + r); ctx.moveTo(f.x + r, f.y - r); ctx.lineTo(f.x - r, f.y + r); ctx.stroke();
+    } else if (f.k === 'txt') {
+      ctx.globalAlpha = 1 - u * u; ctx.textAlign = 'center';
+      ctx.font = f.big ? `800 ${30 + (1 - u) * 6}px ${FONT}` : `800 20px ${FONT}`;
+      const x = Hype.clamp(f.x, 70, W - 70), y = Math.max(80, f.y - u * 30);
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(f.text, x, y);
+      ctx.fillStyle = f.c; ctx.fillText(f.text, x, y);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function render() {
+  if (!S) return;
+  ctx.save();
+  if (S.shake > 0) ctx.translate(R(-1, 1) * S.shake * 22, R(-1, 1) * S.shake * 22);
+  renderScene(T);
+  for (const b of S.bubbles) {
+    const p = b.who; drawBubble(Hype.clamp(p.x, 10, W - 10), p.y - 56 * p.s, b.text);
+  }
+  renderFx();
+  ctx.restore();
+  if (S.flash > 0) { ctx.fillStyle = `rgba(255,46,77,${S.flash * 0.9})`; ctx.fillRect(0, 0, W, H); }
+  renderHudBars();
+  if (S.phase === 'card') renderCard(T);
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  if (S) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+// Demo-Szene hinter dem Start-Overlay
+S = newState(true); loadScene();
+requestAnimationFrame(frame);
+
+Hype.init({
+  slug: 'er-geht-nicht',
+  title: 'Er geht einfach nicht',
+  date: '19.07.2026',
+  news: 'WM-Finale, Spanien gewinnt 1:0 gegen Argentinien. Trump überreicht den Pokal – und bleibt dann einfach auf der Bühne stehen, mitten im Jubel. Laut Berichten musste ihn der FIFA-Präsident hinausbegleiten. Seitdem montiert ihn das Internet in jedes Bild.',
+  howto: [
+    '🔎 Finde ihn im Gewimmel: <b>gelbe Föhnwelle, dunkler Anzug, Krawatte bis zum Knie</b>, oft mit Pokal',
+    '👆 Antippen – dann wird er hinausbegleitet. Und taucht in der nächsten Szene wieder auf.',
+    '⚠️ Vorsicht vor Doppelgängern. Falsch getippt = −2,5 Sekunden',
+    '⏱️ Jede Szene: mehr Leute, weniger Zeit',
+  ],
+  startLabel: 'Ordner-Weste anziehen',
+  onStart: start,
+});
+</script>
+</body>
+</html>

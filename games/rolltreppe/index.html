@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Rolltreppen-Diplomatie</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #120a2e; }
+  #c { touch-action: none; }
+  .hype-hud > * { background: rgba(18,10,46,.8); }
+  #hudStage { color: #ffd43b; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudSteps">0 Stufen</span><span id="hudStage">Etappe 1</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+'use strict';
+(() => {
+const W = 400, H = 700;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const $steps = document.getElementById('hudSteps');
+const $stage = document.getElementById('hudStage');
+const { clamp, rand, pick, shuffle } = Hype;
+const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
+const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
+const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+
+// ---------- Geometrie der Rolltreppe ----------
+const SLOPE = 0.6, TREAD = 56, RISE = TREAD * SLOPE, STEPD = Math.hypot(TREAD, RISE);
+const DX = TREAD / STEPD, DY = -RISE / STEPD;          // Einheitsvektor "aufwärts"
+const P0 = { x: 186, y: 488 };                          // Standpunkt des Gipfel-Duos
+const LIMIT = 1.05;                                     // Kippwinkel (rad) = Absturz
+const lineY = (x) => P0.y - (x - P0.x) * SLOPE;
+const xL = (k) => P0.x - TREAD / 2 + k * TREAD;
+const yK = (k) => P0.y - k * RISE;
+const colOf = (x) => Math.floor((x - xL(0)) / TREAD);
+const floorAt = (x) => yK(colOf(x));
+
+// ---------- Figuren (gutmütige Karikaturen) ----------
+const TR = { suit: '#22346b', suit2: '#1a2853', pants: '#1a2853', skin: '#f5b483', skin2: '#e09a68', hair: '#ffd23f', tie: '#e3262f', tieLen: 1.1, w: 32, hr: 15, hairType: 'swoosh' };
+const XI = { suit: '#2b2d35', suit2: '#1f2127', pants: '#1f2127', skin: '#f0cda4', skin2: '#d9b088', hair: '#17171b', tie: '#2f56a8', tieLen: 0.6, w: 29, hr: 14, hairType: 'neat' };
+const GU = { suit: '#646d7c', suit2: '#525a67', pants: '#474e5a', skin: '#f3d3ba', skin2: '#dcb59a', hair: '#d9c8a4', tie: '#8fa3bd', tieLen: 0.55, w: 26, hr: 13, hairType: 'fringe' };
+const KEYS = ['head', 'neck', 'hip', 'lh', 'rh', 'lf', 'rf'];
+const STICKS = [['head', 'neck'], ['neck', 'hip'], ['neck', 'lh'], ['neck', 'rh'], ['hip', 'lf'], ['hip', 'rf'], ['head', 'hip']];
+
+// ---------- Texte ----------
+const HEADLINES = [
+  'Historischer Durchbruch: Stufe {n} erreicht',
+  'Gipfel einigt sich auf gemeinsame Fahrtrichtung: aufwärts',
+  'Stufe {n}: Alle Seiten loben „konstruktives Stehen“',
+  'Experten deuten Ärmelgriff als „Zeichen tiefer Verbundenheit“',
+  'Handlauf-Abkommen steht: Rechts stehen, links nicht drängeln',
+  'Fahrstuhl-Lobby nach Stufe {n} zutiefst besorgt',
+  'Abschlusskommuniqué passt komplett auf eine Stufe',
+  'Märkte reagieren erleichtert: Rolltreppe läuft noch',
+  'UN-Rolltreppe bittet um Stellungnahme',
+  'Zollstreit vertagt – erst mal oben ankommen',
+  'Delegation lehnt Treppenhaus als „Plan B“ ab',
+  'Clip von Stufe {n} schon viral: „Trump vs. Rolltreppen, Teil 3“',
+  'Sicherheitsrat tagt: Wer hat den Not-Aus gedrückt?',
+  'Neuer Rekord: {n} Stufen ohne diplomatischen Zwischenfall',
+  'Analysten: Oben ist jetzt offiziell „das neue Unten“',
+];
+const FALL_HEADS = [
+  'Delegation erreicht nächste Ebene – horizontal',
+  'Pressestelle: „Das war Absicht. Wir haben Bodenhaftung demonstriert.“',
+  'Rolltreppe bestreitet jede Beteiligung',
+  'Gipfel endet vorzeitig, Clip läuft trotzdem in Dauerschleife',
+  'Treppenhaus-Lobby wittert ihre Chance',
+];
+const CLOSE = ['Knapp! Diplomatisch gerettet.', 'Puh. Fast ein Zwischenfall.', 'Haltung bewahrt. Irgendwie.', 'Gerade noch die Kurve gekriegt.'];
+const POSTERS = ['GIPFEL\n2026', 'WIN-WIN-\nWIN', 'RECHTS\nSTEHEN', 'NOT-AUS:\nBITTE NICHT', 'DEALS\nNACH OBEN ↑', 'FREUNDSCHAFT\n(BETA)', 'LÄCHELN,\nKAMERA!', 'HARMONIE\nIN ARBEIT', 'TREPPE DES\nFRIEDENS'];
+const TRUSS_TEXT = 'FREUNDSCHAFTSTREPPE  ✦  BITTE RECHTS STEHEN  ✦  NICHT SABOTIEREN  ✦  ';
+
+const EV = {
+  sabotage: { title: 'SABOTAGE!', sub: 'Die Rolltreppe stoppt. Wie damals bei der UN.', color: '#ff2e4d', dur: 2.7, cause: 'der Sabotage-Stopp' },
+  turbo: { title: 'TURBO-DIPLOMATIE', sub: 'Jemand hat auf „schneller“ gedrückt.', color: '#ffd43b', dur: 3.4, cause: 'die Turbo-Diplomatie' },
+  wobble: { title: 'WACKELSTUFE', sub: 'Diese Stufe wurde nie ratifiziert.', color: '#4dabf7', dur: 4.2, cause: 'eine nicht ratifizierte Wackelstufe' },
+  guest: { title: 'STAATSGAST!', sub: 'Jemand greift nach dem Ärmel …', color: '#c77dff', dur: 5.2, cause: 'ein sehr anhänglicher Staatsgast' },
+  press: { title: 'KAMERATEAM!', sub: 'Lächeln. Und bloß nicht wackeln.', color: '#ffffff', dur: 3.0, cause: 'das Blitzlichtgewitter' },
+};
+
+// ---------- Skyline (einmal vorrendern) ----------
+const SKYW = 660, SKYH = 270;
+const skyCv = document.createElement('canvas');
+skyCv.width = SKYW * 2; skyCv.height = SKYH * 2;
+(() => {
+  const c = skyCv.getContext('2d'); c.scale(2, 2);
+  let s = 7; const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  let x = 0;
+  while (x < SKYW - 20) {
+    const w = 30 + rnd() * 44, h = 70 + rnd() * 190;
+    c.fillStyle = rnd() < 0.5 ? '#24174e' : '#2c1d5a';
+    c.fillRect(x, SKYH - h, w, h);
+    if (rnd() < 0.35) { c.fillRect(x + w / 2 - 1, SKYH - h - 20, 2, 20); c.fillStyle = '#ff4d6d'; c.fillRect(x + w / 2 - 2, SKYH - h - 22, 4, 3); }
+    for (let yy = SKYH - h + 8; yy < SKYH - 6; yy += 11) for (let xx = x + 5; xx < x + w - 6; xx += 8) {
+      if (rnd() < 0.38) { c.fillStyle = rnd() < 0.8 ? 'rgba(255,214,110,.55)' : 'rgba(120,220,255,.6)'; c.fillRect(xx, yy, 4, 5); }
+    }
+    x += w + 3 + rnd() * 10;
+  }
+})();
+
+// ---------- Zustand ----------
+let S = null, runId = 0;
+function makeState() {
+  return {
+    phase: 'idle', t: 0, th: rand(-0.05, 0.05), om: 0, inp: 0,
+    dist: 0, spd: 0, mult: 1, sc: 0, stage: 1,
+    ev: null, evCount: 0, nextEv: 4.5, lastEv: null,
+    banner: null, ticker: { text: 'Gipfel in Shenzhen: Delegation betritt Rolltreppe. Alle Seiten „vorsichtig optimistisch“.', t: 9 },
+    pops: [], parts: [],
+    shake: 0, flash: 0, blind: 0, wob: 0, crew: 0,
+    guest: null, bodies: null, links: [], bAcc: 0, fallT: 0, camK: 0, cause: '',
+    heads: shuffle(HEADLINES), headIdx: 0, noise: rand(0, 100),
+    mus: 0.4, musI: 0, hint: 4.5, ended: false, closeCalls: 0, danger: false, lastImpact: 0,
+    hudN: -1, hudS: -1,
+  };
+}
+
+// ---------- Eingabe ----------
+let keyL = false, keyR = false, lastPtr = 'none';
+const ptrs = new Map();
+const isL = (k) => k === 'ArrowLeft' || k === 'a' || k === 'A';
+const isR = (k) => k === 'ArrowRight' || k === 'd' || k === 'D';
+addEventListener('keydown', (e) => {
+  if (isL(e.key)) keyL = true;
+  if (isR(e.key)) keyR = true;
+  if (S && S.phase === 'play' && (e.key === ' ' || e.key.indexOf('Arrow') === 0)) e.preventDefault();
+});
+addEventListener('keyup', (e) => { if (isL(e.key)) keyL = false; if (isR(e.key)) keyR = false; });
+addEventListener('blur', () => { keyL = keyR = false; ptrs.clear(); });
+// Maus: relativ zur Position beim Rundenstart, erst ab der ersten Bewegung in der Runde
+let mouseX0 = null, mouseLean = 0;
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    lastPtr = 'mouse';
+    if (S && S.phase === 'play') {
+      if (mouseX0 === null) mouseX0 = e.clientX;
+      const d = (e.clientX - mouseX0) / Math.max(160, innerWidth * 0.25);
+      mouseLean = Math.abs(d) < 0.08 ? 0 : clamp(d, -1, 1);
+    }
+  }
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e.clientX);
+});
+addEventListener('pointerdown', (e) => {
+  lastPtr = e.pointerType;
+  if (!S || S.phase !== 'play') return;
+  if (e.target && e.target.closest && e.target.closest('a,button')) return;
+  ptrs.set(e.pointerId, e.clientX);
+});
+const ptrEnd = (e) => { ptrs.delete(e.pointerId); };
+addEventListener('pointerup', ptrEnd);
+addEventListener('pointercancel', ptrEnd);
+addEventListener('contextmenu', (e) => { if (S && S.phase === 'play') e.preventDefault(); });
+
+function readInput() {
+  if (ptrs.size) { let d = 0; ptrs.forEach((x) => { d += x < innerWidth / 2 ? -1 : 1; }); return clamp(d, -1, 1); }
+  if (keyL || keyR) return (keyR ? 1 : 0) - (keyL ? 1 : 0);
+  if (Hype.hasGyro) return clamp(Hype.tilt.x * 1.2, -1, 1);
+  if (lastPtr === 'mouse') return mouseLean;
+  return 0;
+}
+function hintText() {
+  if (Hype.hasGyro) return '📱 Handy neigen – gegensteuern!';
+  if (isTouch) return '◀ links halten  ·  rechts halten ▶';
+  return '← → / A D  oder Maus nach links/rechts';
+}
+
+// ---------- Helfer ----------
+const lerpPt = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+const flailPt = (n, phi, R) => ({ x: n.x + Math.sin(phi) * R, y: n.y - Math.cos(phi) * R });
+const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+const easeBack = (k) => { k = clamp(k, 0, 1); const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function xf(pts, th, ox, oy, flip) {
+  const c = Math.cos(th), s = Math.sin(th), o = {};
+  for (const k in pts) { const p = pts[k]; const x = flip ? -p.x : p.x; o[k] = { x: ox + x * c - p.y * s, y: oy + x * s + p.y * c }; }
+  return o;
+}
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+function pop(text, x, y, color = '#fff', size = 20, dur = 1.5) { S.pops.push({ text, x, y, color, size, dur, t: 0 }); }
+function setTicker(text) { S.ticker = { text, t: 0 }; }
+function confetti(x, y, n) {
+  const cols = ['#ffd43b', '#ff2e4d', '#4dabf7', '#3ddc84', '#c77dff', '#fff'];
+  for (let i = 0; i < n; i++) S.parts.push({ kind: 'conf', x, y, vx: rand(-160, 160), vy: rand(-260, -60), g: 420, r: rand(0, 6), vr: rand(-8, 8), life: rand(0.9, 1.6), t: 0, c: pick(cols) });
+}
+
+// ---------- Posen ----------
+function pairPose(th, t, wob) {
+  const f = clamp((Math.abs(th) - 0.2) / 0.45, 0, 1);
+  const sg = th >= 0 ? 1 : -1;
+  const bob = Math.sin(t * 9) * 0.6;
+  const tx = 10, xx = -17;
+  const tr = { lf: { x: tx - 8 - f * 5, y: 0 }, rf: { x: tx + 8 + f * 5, y: 0 }, hip: { x: tx, y: -70 + bob }, neck: { x: tx + 1, y: -124 + bob }, head: { x: tx + 3, y: -141 + bob }, lh: { x: tx - 13, y: -80 } };
+  const xi = { lf: { x: xx - 7 - f * 4, y: 0 }, rf: { x: xx + 7 + f * 4, y: 0 }, hip: { x: xx, y: -64 + bob }, neck: { x: xx + 1, y: -116 + bob }, head: { x: xx + 2, y: -132 + bob } };
+  const calmR = { x: tx + 27, y: -110 + Math.sin(t * 3) * 3 };
+  tr.rh = lerpPt(calmR, flailPt(tr.neck, -sg * (0.85 + 0.65 * Math.sin(t * 15)), 46), f);
+  xi.lh = lerpPt({ x: xx - 9, y: -70 }, flailPt(xi.neck, -sg * (1.1 + 0.6 * Math.sin(t * 17 + 1.3)), 42), f);
+  xi.rh = { x: tx - 6, y: -101 + bob * 0.5 };          // Xi hält den Ärmel
+  const ox = P0.x, oy = P0.y + wob;
+  return [
+    { st: XI, p: xf(xi, th, ox, oy), mood: f, ox, oy, grab: true },
+    { st: TR, p: xf(tr, th, ox, oy), mood: f, thumb: f < 0.25, ox, oy },
+  ];
+}
+function guestPose(pair) {
+  const g = S.guest, side = g.side;
+  const e = easeOut(g.p);
+  const tgtX = P0.x + side * TREAD - side * 4, tgtY = P0.y - side * RISE;
+  const far = 3.5 * (1 - e);
+  const ox = tgtX + side * far * TREAD, oy = tgtY - side * far * RISE;
+  const lean = g.attached ? side * 0.2 : 0;
+  const walk = g.attached ? 0 : Math.sin(S.t * 14) * 7;
+  const gp = { lf: { x: -7 + walk, y: 0 }, rf: { x: 7 - walk, y: 0 }, hip: { x: 0, y: -58 }, neck: { x: 1, y: -106 }, head: { x: 2, y: -121 }, lh: { x: -9, y: -64 } };
+  const flip = side > 0;
+  const p = xf(gp, lean, ox, oy, flip);
+  const arm = side < 0 ? lerpPt(pair[0].p.neck, pair[0].p.lh, 0.6) : lerpPt(pair[1].p.neck, pair[1].p.rh, 0.55);
+  const sh = p.neck;
+  const d = Math.hypot(arm.x - sh.x, arm.y - sh.y) || 1;
+  const reach = g.attached || g.p > 0.85 ? Math.min(d, 75) : 30;
+  p.rh = { x: sh.x + (arm.x - sh.x) / d * reach, y: sh.y + (arm.y - sh.y) / d * reach };
+  return { st: GU, p, mood: g.attached ? 0.3 : 0, flip, ox, oy };
+}
+
+// ---------- Zeichnen: Figuren ----------
+function seg(a, b, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+function dot(p, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); }
+function drawFigure(F) {
+  const p = F.p, st = F.st, fwd = F.flip ? -1 : 1;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const sh = lerpPt(p.neck, p.hip, 0.12);
+  seg(sh, p.lh, 9, st.suit2); dot(p.lh, 4.6, st.skin2);
+  seg(p.hip, p.lf, 12, st.pants); seg(p.hip, p.rf, 12, st.pants);
+  for (const f of [p.lf, p.rf]) { ctx.fillStyle = '#111116'; ctx.beginPath(); ctx.ellipse(f.x + fwd * 4, f.y - 2, 8, 4.5, 0, 0, 7); ctx.fill(); }
+  seg(p.neck, p.hip, st.w, st.suit);
+  const ux = p.hip.x - p.neck.x, uy = p.hip.y - p.neck.y, len = Math.hypot(ux, uy) || 1;
+  const nx = ux / len, ny = uy / len, qx = -ny, qy = nx;
+  const fx = -qx * fwd * st.w * 0.26, fy = -qy * fwd * st.w * 0.26;
+  const cx = p.neck.x + fx, cy = p.neck.y + fy;
+  ctx.fillStyle = '#f4f2ee'; ctx.beginPath();
+  ctx.moveTo(cx + qx * 6, cy + qy * 6); ctx.lineTo(cx - qx * 6, cy - qy * 6); ctx.lineTo(cx + nx * 15, cy + ny * 15); ctx.closePath(); ctx.fill();
+  const tl = len * st.tieLen, ax = cx + nx * 3, ay = cy + ny * 3;
+  ctx.fillStyle = st.tie; ctx.beginPath();
+  ctx.moveTo(ax + qx * 2.6, ay + qy * 2.6); ctx.lineTo(ax - qx * 2.6, ay - qy * 2.6);
+  ctx.lineTo(ax + nx * tl - qx * 4.2, ay + ny * tl - qy * 4.2); ctx.lineTo(ax + nx * (tl + 6), ay + ny * (tl + 6));
+  ctx.lineTo(ax + nx * tl + qx * 4.2, ay + ny * tl + qy * 4.2); ctx.closePath(); ctx.fill();
+  seg(sh, p.rh, 9, st.suit); dot(p.rh, 4.8, st.skin);
+  if (F.thumb) { ctx.lineCap = 'round'; seg({ x: p.rh.x, y: p.rh.y - 2 }, { x: p.rh.x + fwd * 1.5, y: p.rh.y - 10 }, 3.4, st.skin); }
+  drawHead(p.head, p.neck, st, F.flip, F.mood);
+}
+function drawHead(h, n, st, flip, mood) {
+  const ang = Math.atan2(h.y - n.y, h.x - n.x) + Math.PI / 2;
+  const r = st.hr;
+  ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(ang); if (flip) ctx.scale(-1, 1);
+  ctx.fillStyle = st.skin; ctx.fillRect(-4, r * 0.5, 8, r * 0.8);
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 0.96, r, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(r * 0.93, r * 0.08, r * 0.22, r * 0.17, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = st.skin2; ctx.beginPath(); ctx.ellipse(-r * 0.2, r * 0.08, r * 0.17, r * 0.25, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = st.hair;
+  if (st.hairType === 'swoosh') {
+    ctx.beginPath(); ctx.ellipse(-r * 0.1, -r * 0.55, r * 1.08, r * 0.6, -0.12, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-r * 1.05, -r * 0.25);
+    ctx.quadraticCurveTo(-r * 0.2, -r * 1.7, r * 1.4, -r * 0.62);
+    ctx.quadraticCurveTo(r * 0.5, -r * 0.72, -r * 0.4, -r * 0.15); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r * 0.85, -r * 0.05, r * 0.3, r * 0.42, 0.3, 0, 7); ctx.fill();
+  } else if (st.hairType === 'neat') {
+    ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 1.02, Math.PI * 0.98, Math.PI * 1.98); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-r * 0.98, -r * 0.2, r * 0.45, r * 0.55);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 0.8, Math.PI * 1.25, Math.PI * 1.6); ctx.stroke();
+  } else {
+    ctx.strokeStyle = st.hair; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.95, Math.PI * 0.72, Math.PI * 1.18); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(r * 0.1, -r * 0.7, r * 0.3, r * 0.12, -0.3, 0, 7); ctx.fill();
+  }
+  const ex = r * 0.42, ey = -r * 0.1;
+  if (mood >= 2) {
+    ctx.strokeStyle = '#1a1a22'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(ex - 3, ey - 3); ctx.lineTo(ex + 3, ey + 3); ctx.moveTo(ex + 3, ey - 3); ctx.lineTo(ex - 3, ey + 3); ctx.stroke();
+  } else if (mood > 0.5) {
+    dot({ x: ex, y: ey }, 3.4, '#fff'); dot({ x: ex + 0.8, y: ey }, 1.7, '#1a1a22');
+  } else {
+    dot({ x: ex, y: ey }, 1.9, '#1a1a22');
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 3, ey - 5); ctx.lineTo(ex + 3, ey - 5.5); ctx.stroke();
+  }
+  if (mood > 0.5) { ctx.fillStyle = '#5a2a2a'; ctx.beginPath(); ctx.ellipse(r * 0.58, r * 0.5, 2.6, 3.4, 0, 0, 7); ctx.fill(); }
+  else { ctx.strokeStyle = 'rgba(80,30,30,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(r * 0.36, r * 0.5); ctx.quadraticCurveTo(r * 0.58, r * 0.6, r * 0.8, r * 0.42); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ---------- Zeichnen: Welt ----------
+function drawBg() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#120a33'); g.addColorStop(0.5, '#2b145c'); g.addColorStop(1, '#4a1d5e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const r1 = ctx.createRadialGradient(330, 140, 0, 330, 140, 220);
+  r1.addColorStop(0, 'rgba(255,90,140,.22)'); r1.addColorStop(1, 'rgba(255,90,140,0)');
+  ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
+  const r2 = ctx.createRadialGradient(60, 260, 0, 60, 260, 200);
+  r2.addColorStop(0, 'rgba(90,180,255,.16)'); r2.addColorStop(1, 'rgba(90,180,255,0)');
+  ctx.fillStyle = r2; ctx.fillRect(0, 0, W, H);
+  const ox = -((S.sc * 0.05) % SKYW);
+  ctx.drawImage(skyCv, ox, 122, SKYW, SKYH);
+  ctx.drawImage(skyCv, ox + SKYW, 122, SKYW, SKYH);
+  // Glasfassade
+  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 2;
+  const fo = -((S.sc * 0.22) % 80);
+  for (let x = fo; x < W + 80; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(W, 60); ctx.stroke();
+}
+function poster(x, y, text, i) {
+  const w = 126, h = 56;
+  const cols = ['#ff2e4d', '#ffd43b', '#4dabf7', '#c77dff', '#3ddc84'];
+  const c = cols[((i % 5) + 5) % 5];
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 3, y + 4, w, h, 6); ctx.fill();
+  ctx.fillStyle = '#1b1240'; rr(x, y, w, h, 6); ctx.fill();
+  ctx.strokeStyle = c; ctx.lineWidth = 2; rr(x + 4, y + 4, w - 8, h - 8, 4); ctx.stroke();
+  ctx.fillStyle = c; ctx.font = '800 14px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ls = text.split('\n');
+  ls.forEach((l, k) => ctx.fillText(l, x + w / 2, y + h / 2 + (k - (ls.length - 1) / 2) * 15));
+}
+function drawWall() {
+  const sp = 180, base = Math.floor(S.sc / sp);
+  for (let j = -3; j <= 4; j++) {
+    const i = base + j, u = i * sp - S.sc;
+    const cx = P0.x + u * DX;
+    const x = cx - 63, y = lineY(cx) - 240;
+    if (x > W + 10 || x < -130) continue;
+    poster(x, y, POSTERS[((i % POSTERS.length) + POSTERS.length) % POSTERS.length], i);
+  }
+}
+function drawGlass() {
+  // Glasbalustrade (fest im Gebäude -> scrollt)
+  ctx.fillStyle = 'rgba(170,215,255,.10)';
+  ctx.beginPath(); ctx.moveTo(-10, lineY(-10) - 14); ctx.lineTo(W + 10, lineY(W + 10) - 14);
+  ctx.lineTo(W + 10, lineY(W + 10) - 98); ctx.lineTo(-10, lineY(-10) - 98); ctx.closePath(); ctx.fill();
+  const sp = 120, off = S.sc % sp;
+  ctx.lineWidth = 2;
+  for (let j = -4; j <= 5; j++) {
+    const u = j * sp - off, x = P0.x + u * DX;
+    if (x < -60 || x > W + 60) continue;
+    ctx.strokeStyle = 'rgba(200,230,255,.22)';
+    ctx.beginPath(); ctx.moveTo(x, lineY(x) - 14); ctx.lineTo(x, lineY(x) - 98); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(x + 22, lineY(x + 22) - 20); ctx.lineTo(x + 52, lineY(x + 52) - 90); ctx.stroke();
+    ctx.lineWidth = 2;
+  }
+  ctx.strokeStyle = '#121218'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-10, lineY(-10) - 101); ctx.lineTo(W + 10, lineY(W + 10) - 101); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-10, lineY(-10) - 103); ctx.lineTo(W + 10, lineY(W + 10) - 103); ctx.stroke();
+}
+function drawSteps(shift) {
+  ctx.save(); ctx.translate(shift * DX, shift * DY);
+  ctx.beginPath(); ctx.moveTo(xL(-8), yK(-8));
+  for (let k = -8; k <= 7; k++) { ctx.lineTo(xL(k) + TREAD, yK(k)); ctx.lineTo(xL(k) + TREAD, yK(k + 1)); }
+  ctx.lineTo(xL(8), lineY(xL(8)) + 32); ctx.lineTo(xL(-8), lineY(xL(-8)) + 32); ctx.closePath();
+  ctx.fillStyle = '#434958'; ctx.fill();
+  for (let k = -8; k <= 7; k++) {
+    const x = xL(k), y = yK(k);
+    let oy = 0;
+    if (k === 0 && S.wob) oy = S.wob;
+    ctx.fillStyle = '#6d7589'; ctx.fillRect(x, y + oy, TREAD, 4);
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(x, y + oy, 8, 4);
+    ctx.fillStyle = '#2d313d'; ctx.fillRect(x + TREAD - 3, yK(k + 1), 3, RISE);
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    for (let gx = 12; gx < TREAD - 4; gx += 8) ctx.fillRect(x + gx, y + 5 + oy, 2, 10);
+    if (k === 0 && S.ev && S.ev.type === 'wobble' && S.ev.t > 0.5) { ctx.strokeStyle = 'rgba(77,171,247,.8)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + oy - 1, TREAD - 2, 18); }
+  }
+  ctx.restore();
+}
+let trussTextW = 0;
+function drawTruss() {
+  const t0 = 22, t1 = 104;
+  ctx.beginPath(); ctx.moveTo(-10, lineY(-10) + t0); ctx.lineTo(W + 10, lineY(W + 10) + t0);
+  ctx.lineTo(W + 10, lineY(W + 10) + t1); ctx.lineTo(-10, lineY(-10) + t1); ctx.closePath();
+  const nx = SLOPE / Math.hypot(1, SLOPE), ny = 1 / Math.hypot(1, SLOPE);
+  const th = (t1 - t0) * ny;
+  const g = ctx.createLinearGradient(P0.x, P0.y + t0, P0.x + nx * th, P0.y + t0 + ny * th);
+  g.addColorStop(0, '#d2d9e5'); g.addColorStop(0.35, '#9aa4b6'); g.addColorStop(1, '#575f72');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-10, lineY(-10) + t0); ctx.lineTo(W + 10, lineY(W + 10) + t0); ctx.stroke();
+  // LED-Leiste
+  const sp = 30, off = S.sc % sp;
+  for (let j = -12; j <= 14; j++) {
+    const u = j * sp - off, x = P0.x + u * DX;
+    if (x < -10 || x > W + 10) continue;
+    const on = ((j + Math.floor(S.sc / sp)) % 3 + 3) % 3 === 0;
+    ctx.fillStyle = on ? '#ff4d8d' : 'rgba(255,77,141,.3)';
+    ctx.beginPath(); ctx.arc(x, lineY(x) + 36, 2.4, 0, 7); ctx.fill();
+  }
+  // Schriftzug
+  ctx.save(); ctx.translate(P0.x, P0.y + 72); ctx.rotate(Math.atan2(DY, DX));
+  ctx.font = '700 14px ' + MONO; ctx.fillStyle = 'rgba(25,22,50,.55)'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  if (!trussTextW) trussTextW = ctx.measureText(TRUSS_TEXT).width || 600;
+  let x0 = -((S.sc) % trussTextW) - trussTextW * 2;
+  for (; x0 < 500; x0 += trussTextW) ctx.fillText(TRUSS_TEXT, x0, 0);
+  ctx.restore();
+}
+function drawCrew() {
+  if (S.crew <= 0.01) return;
+  const ox = (1 - easeOut(S.crew)) * 160;
+  for (let i = 0; i < 3; i++) {
+    const x = 312 + i * 32 + ox, y = 606 - (i % 2) * 8;
+    ctx.fillStyle = '#0c0a1c'; rr(x - 12, y - 42, 24, 42, 8); ctx.fill();
+    dot({ x, y: y - 50 }, 9, '#0c0a1c');
+    ctx.fillStyle = '#2f2f3e'; ctx.fillRect(x - 22, y - 56, 17, 12);
+    dot({ x: x - 23, y: y - 50 }, 4, '#7c8cff');
+    if (S.flash > 0.45) {
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.beginPath();
+      for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4, rr2 = a % 2 ? 5 : 15; ctx.lineTo(x - 18 + Math.cos(ang) * rr2, y - 62 + Math.sin(ang) * rr2); }
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#ffd43b'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('PRESSE', 344 + ox, 612);
+}
+function drawMeter() {
+  const cx = W / 2, cy = 166, R = 70, A = 1.08;
+  ctx.fillStyle = 'rgba(14,9,36,.78)'; rr(cx - 96, cy - 94, 192, 122, 18); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; rr(cx - 96, cy - 94, 192, 122, 18); ctx.stroke();
+  const zones = [[-1, -0.68, '#ff2e4d'], [-0.68, -0.32, '#ffd43b'], [-0.32, 0.32, '#3ddc84'], [0.32, 0.68, '#ffd43b'], [0.68, 1, '#ff2e4d']];
+  ctx.lineWidth = 12; ctx.lineCap = 'butt';
+  for (const z of zones) { ctx.strokeStyle = z[2]; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2 + z[0] * A, -Math.PI / 2 + z[1] * A); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (S.blind > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; rr(cx - 70, cy - 50, 140, 40, 10); ctx.fill();
+    ctx.fillStyle = '#15130a'; ctx.font = '800 15px ' + FONT; ctx.fillText('📸 GEBLENDET', cx, cy - 30);
+  } else {
+    const v = clamp(S.th / LIMIT, -1.1, 1.1), ang = -Math.PI / 2 + v * A;
+    const danger = Math.abs(v) > 0.68;
+    ctx.strokeStyle = danger && Math.sin(S.t * 30) > 0 ? '#ff2e4d' : '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * (R - 2), cy + Math.sin(ang) * (R - 2)); ctx.stroke();
+    dot({ x: cx, y: cy }, 7, '#fff'); dot({ x: cx, y: cy }, 3, '#2b145c');
+  }
+  ctx.fillStyle = '#a3a1b3'; ctx.font = '700 14px ' + MONO; ctx.fillText('SCHWERPUNKT', cx, cy + 16);
+  const li = clamp(-S.inp, 0, 1), ri = clamp(S.inp, 0, 1);
+  ctx.font = '800 18px ' + FONT;
+  ctx.fillStyle = `rgba(255,212,59,${0.25 + li * 0.75})`; ctx.fillText('◀', cx - 78, cy + 8);
+  ctx.fillStyle = `rgba(255,212,59,${0.25 + ri * 0.75})`; ctx.fillText('▶', cx + 78, cy + 8);
+}
+function drawBanner() {
+  const b = S.banner; if (!b) return;
+  const k = easeBack(b.t / 0.22), out = clamp((b.dur - b.t) / 0.25, 0, 1);
+  ctx.save(); ctx.globalAlpha = out; ctx.translate(W / 2, 232); ctx.rotate(-0.06); ctx.scale(0.5 + 0.5 * k, 0.5 + 0.5 * k);
+  ctx.fillStyle = b.color; ctx.fillRect(-215, -28, 430, 46);
+  ctx.fillStyle = b.color === '#ffffff' || b.color === '#ffd43b' ? '#15130a' : '#fff';
+  ctx.font = '800 32px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(b.title, 0, -4);
+  ctx.font = '600 15px ' + FONT; const tw = ctx.measureText(b.sub).width + 24;
+  ctx.fillStyle = 'rgba(10,8,24,.9)'; ctx.fillRect(-tw / 2, 20, tw, 26);
+  ctx.fillStyle = '#fff'; ctx.fillText(b.sub, 0, 33);
+  ctx.restore();
+}
+function drawTicker() {
+  const tk = S.ticker; if (!tk) return;
+  const y = 616, h = 84;
+  ctx.fillStyle = 'rgba(8,6,20,.94)'; ctx.fillRect(0, y, W, h);
+  ctx.fillStyle = '#ff2e4d'; ctx.fillRect(0, y, W, 3);
+  ctx.fillRect(12, y + 10, 108, 22);
+  ctx.fillStyle = '#fff'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('EILMELDUNG', 17, y + 21);
+  if (Math.sin(S.t * 6) > 0) dot({ x: 132, y: y + 21 }, 4, '#ff2e4d');
+  ctx.fillStyle = '#a3a1b3'; ctx.textAlign = 'right'; ctx.fillText('LIVE · SHENZHEN', W - 12, y + 21);
+  const sx = (1 - easeOut(tk.t / 0.35)) * W;
+  ctx.fillStyle = '#fff'; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'left';
+  const lines = wrap(tk.text, W - 26).slice(0, 2);
+  lines.forEach((l, i) => ctx.fillText(l, 13 + sx, y + 47 + i * 21));
+}
+function drawPops() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of S.pops) {
+    const k = p.t / p.dur, a = clamp((1 - k) * 3, 0, 1), s = 0.7 + 0.3 * easeBack(p.t / 0.2);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y - p.t * 26); ctx.scale(s, s);
+    ctx.font = `800 ${p.size}px ${FONT}`;
+    const ls = wrap(p.text, 360);
+    ls.forEach((l, i) => {
+      const yy = (i - (ls.length - 1) / 2) * (p.size + 4);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,6,30,.9)'; ctx.lineJoin = 'round'; ctx.strokeText(l, 0, yy);
+      ctx.fillStyle = p.color; ctx.fillText(l, 0, yy);
+    });
+    ctx.restore();
+  }
+}
+function drawParts() {
+  for (const p of S.parts) {
+    const a = clamp((p.life - p.t) / 0.3, 0, 1);
+    ctx.globalAlpha = a;
+    if (p.kind === 'conf') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+    else if (p.kind === 'star') { ctx.fillStyle = '#ffd43b'; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('★', p.x, p.y); }
+    else if (p.kind === 'line') { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + DX * 46, p.y + DY * 46); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawTouchZones() {
+  if (!ptrs.size || S.phase !== 'play') return;
+  let l = false, r = false;
+  ptrs.forEach((x) => { if (x < innerWidth / 2) l = true; else r = true; });
+  if (l) { const g = ctx.createLinearGradient(0, 0, 70, 0); g.addColorStop(0, 'rgba(255,212,59,.35)'); g.addColorStop(1, 'rgba(255,212,59,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 70, H); }
+  if (r) { const g = ctx.createLinearGradient(W, 0, W - 70, 0); g.addColorStop(0, 'rgba(255,212,59,.35)'); g.addColorStop(1, 'rgba(255,212,59,0)'); ctx.fillStyle = g; ctx.fillRect(W - 70, 0, 70, H); }
+}
+
+function draw() {
+  if (!S) return;
+  ctx.save();
+  if (S.shake > 0) ctx.translate(rand(-S.shake, S.shake) * 0.5, rand(-S.shake, S.shake) * 0.5);
+  drawBg();
+  drawWall();
+  drawGlass();
+  drawSteps(S.phase === 'play' || S.phase === 'idle' ? 0 : S.camK % STEPD);
+  drawTruss();
+  if (S.bodies) {
+    ctx.save(); ctx.translate(S.camK * DX, S.camK * DY);
+    for (const b of S.bodies) {
+      const p = {}; for (const k of KEYS) p[k] = b.q[k];
+      drawFigure({ st: b.st, p, mood: 2, flip: b.flip });
+    }
+    ctx.restore();
+  } else {
+    const pair = pairPose(S.th, S.t, S.wob);
+    let gp = null;
+    if (S.guest) { gp = guestPose(pair); drawFigure(gp); }
+    drawFigure(pair[0]); drawFigure(pair[1]);
+    dot(pair[0].p.rh, 5, XI.skin);                       // Ärmelgriff obenauf
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(pair[0].p.rh.x, pair[0].p.rh.y, 5, 0, 7); ctx.stroke();
+    if (gp) dot(gp.p.rh, 4.6, GU.skin);
+  }
+  drawCrew();
+  drawParts();
+  ctx.restore();
+  drawMeter();
+  drawBanner();
+  drawPops();
+  if (S.phase === 'play' && S.hint > 0 && !S.banner) {
+    ctx.globalAlpha = clamp(S.hint, 0, 1);
+    ctx.font = '800 17px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const t = hintText(); const tw = ctx.measureText(t).width + 28;
+    ctx.fillStyle = 'rgba(14,9,36,.85)'; rr(W / 2 - tw / 2, 214, tw, 36, 18); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.fillText(t, W / 2, 233);
+    ctx.globalAlpha = 1;
+  }
+  drawTicker();
+  drawTouchZones();
+  if (S.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${S.flash * 0.85})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- Ereignisse ----------
+function startEvent() {
+  let type;
+  if (S.evCount === 0) type = 'sabotage';
+  else type = pick(Object.keys(EV).filter((k) => k !== S.lastEv));
+  S.ev = { type, t: 0, a: false, b: false, side: Math.random() < 0.5 ? -1 : 1, ok: true, flashes: 0, jolt: 0 };
+  const d = EV[type];
+  S.banner = { title: d.title, sub: d.sub, color: d.color, t: 0, dur: 2 };
+  Hype.tone(880, 0.07, 'square', 0.05);
+  setTimeout(() => Hype.tone(880, 0.07, 'square', 0.05), 120);
+}
+function updateEvent(dt, L) {
+  const e = S.ev, d = EV[e.type]; e.t += dt;
+  const T0 = 0.55;
+  if (e.type === 'sabotage') {
+    if (!e.a && e.t > T0) {
+      e.a = true; S.mult = 0; S.om += 1.2 + 0.55 * L; S.shake = 12;
+      Hype.sfx('boom'); Hype.tone(260, 0.7, 'sawtooth', 0.05, 35); Hype.vibrate(140);
+      pop('RUMMS!', P0.x + 60, P0.y - 175, '#ff2e4d', 26, 1.1);
+    }
+    if (e.a && !e.b && e.t > T0 + 1.5) {
+      e.b = true; S.mult = 1; S.om -= 0.55 + 0.3 * L; S.shake = 6;
+      Hype.tone(50, 0.6, 'sawtooth', 0.05, 260);
+      pop('… und weiter.', P0.x + 40, P0.y - 185, '#fff', 18, 1.1);
+    }
+  } else if (e.type === 'turbo') {
+    if (!e.a && e.t > T0) { e.a = true; S.mult = 2.7; S.om -= 1.0 + 0.45 * L; S.shake = 7; Hype.tone(180, 0.6, 'square', 0.04, 1100); Hype.vibrate(60); }
+    if (e.a && !e.b && e.t > T0 + 2.4) { e.b = true; S.mult = 1; S.om += 0.55 + 0.25 * L; Hype.tone(900, 0.4, 'square', 0.035, 200); }
+  } else if (e.type === 'wobble') {
+    if (e.t > T0 && e.t < d.dur - 0.15) {
+      S.wob = Math.sin(e.t * 38) * 2.5;
+      e.jolt -= dt;
+      if (e.jolt <= 0) { e.jolt = rand(0.28, 0.5); S.om += rand(-1, 1) * (0.35 + 0.25 * L); Hype.tone(rand(90, 140), 0.05, 'square', 0.04); S.shake = Math.max(S.shake, 3); }
+    } else S.wob = 0;
+  } else if (e.type === 'guest') {
+    if (!e.a && e.t > T0) {
+      e.a = true; S.guest = { side: e.side, p: 0, attached: false, leaving: false };
+      Hype.tone(520, 0.08, 'triangle', 0.06); setTimeout(() => Hype.tone(390, 0.12, 'triangle', 0.06), 90);
+    }
+    if (S.guest && !S.guest.leaving && e.t > d.dur - 0.7) {
+      S.guest.leaving = true; S.guest.attached = false; S.om -= e.side * (0.5 + 0.2 * L);
+      pop('… lässt wieder los.', W / 2, 300, '#c77dff', 17, 1.2);
+    }
+  } else if (e.type === 'press') {
+    const times = [0.7, 1.15, 1.5, 2.0];
+    if (e.flashes < times.length && e.t > times[e.flashes]) {
+      e.flashes++; S.flash = 1; S.blind = 0.95; S.om += rand(-0.45, 0.45);
+      Hype.tone(2400, 0.03, 'square', 0.05); Hype.tone(1200, 0.08, 'triangle', 0.03);
+    }
+    if (e.t > 0.7 && e.t < 2.4 && Math.abs(S.th) > 0.24) e.ok = false;
+  }
+  if (e.t >= d.dur) endEvent(L);
+}
+function endEvent(L) {
+  const e = S.ev;
+  if (e.type === 'press') {
+    if (e.ok) { S.dist += 5; pop('PRESSEFOTO DES JAHRES! +5 Stufen', W / 2, 300, '#ffd43b', 19, 2); Hype.sfx('coin'); }
+    else pop('Verwackelt. Wird trotzdem stolz gepostet.', W / 2, 300, '#fff', 17, 2);
+  }
+  if (S.guest && !S.guest.leaving) { S.guest.leaving = true; S.guest.attached = false; }
+  S.mult = 1; S.wob = 0;
+  S.lastEv = e.type; S.evCount++; S.ev = null;
+  S.nextEv = Math.max(2, rand(4.2, 6.8) - L * 2);
+}
+function evTorque(L) {
+  let tq = 0;
+  if (S.guest && S.guest.attached) tq += S.guest.side * (2.4 + 1.0 * L);
+  const e = S.ev;
+  if (e && e.type === 'wobble' && e.t > 0.55) tq += (1.6 + 1.0 * L) * Math.sin(e.t * 3.4);
+  return tq;
+}
+function updateGuest(dt) {
+  const g = S.guest; if (!g) return;
+  if (!g.leaving) {
+    g.p = Math.min(1, g.p + dt * 2.2);
+    if (g.p >= 1 && !g.attached) {
+      g.attached = true; S.om += g.side * 0.35; Hype.sfx('bad'); Hype.vibrate(50);
+      pop('*Ärmelgriff*', W / 2, 300, '#c77dff', 20, 1.3);
+    }
+  } else { g.p -= dt * 2; if (g.p <= 0) S.guest = null; }
+}
+function stageUp() {
+  const n = Math.floor(S.dist);
+  setTicker(S.heads[S.headIdx++ % S.heads.length].replace('{n}', n));
+  pop('GIPFEL-ETAPPE ' + S.stage + ' ✓', W / 2, 290, '#ffd43b', 24, 1.6);
+  confetti(W / 2, 290, 22);
+  Hype.sfx('good');
+}
+
+// ---------- Sturz (Ragdoll) ----------
+function toBody(F, om, sg) {
+  const q = {}, h = 1 / 120;
+  for (const k of KEYS) {
+    const p = F.p[k], rx = p.x - P0.x, ry = p.y - P0.y;
+    const vx = om * -ry + sg * 70 + rand(-20, 20), vy = om * rx - 60 + rand(-20, 20);
+    q[k] = { x: p.x, y: p.y, px: p.x - vx * h, py: p.y - vy * h };
+  }
+  const sticks = STICKS.map(([a, b]) => [a, b, Math.hypot(q[a].x - q[b].x, q[a].y - q[b].y)]);
+  return { st: F.st, flip: !!F.flip, q, sticks };
+}
+function fall() {
+  S.phase = 'fall'; S.fallT = 0; S.bAcc = 0;
+  S.cause = S.ev ? EV[S.ev.type].cause : pick(['die eigene Schlagseite', 'ein internes Ungleichgewicht', 'zu viel Selbstvertrauen']);
+  const sg = S.th >= 0 ? 1 : -1;
+  const pair = pairPose(S.th, S.t, S.wob);
+  const figs = [pair[0], pair[1]];
+  if (S.guest && S.guest.p > 0.5) figs.push(guestPose(pair));
+  S.bodies = figs.map((f) => toBody(f, S.om, sg));
+  const a = S.bodies[0].q.rh, b = S.bodies[1].q.neck;
+  S.links = [[0, 'rh', 1, 'neck', Math.hypot(a.x - b.x, a.y - b.y)]];   // Ärmel wird nicht losgelassen
+  S.guest = null; S.ev = null; S.banner = null; S.mult = 0; S.wob = 0; S.blind = 0;
+  Hype.sfx('boom'); setTimeout(() => Hype.sfx('lose'), 350);
+  Hype.vibrate([90, 50, 160]); S.shake = 16; S.flash = 0.35;
+  setTicker(pick(FALL_HEADS));
+  pop(pick(['AUTSCH!', 'PROTOKOLLBRUCH!', 'DIPLOMATISCHER ZWISCHENFALL!']), W / 2, 270, '#ff2e4d', 26, 2.2);
+}
+function satisfy(a, b, len) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001, k = (d - len) / d * 0.5;
+  a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k;
+}
+function collide(p, r) {
+  const fy = floorAt(p.x) - r;
+  if (p.y <= fy) return;
+  const prevF = floorAt(p.px) - r;
+  if (prevF > fy + 1 && p.py > fy) {            // gegen die Setzstufe geknallt
+    const vx = p.x - p.px; p.x = xL(colOf(p.x)) - 0.6; p.px = p.x + vx * 0.3;
+  } else {
+    const vx = p.x - p.px, vy = p.y - p.py;
+    p.y = fy; p.py = fy + vy * 0.35; p.px = p.x - vx * 0.72;
+    if (vy > 3.2 && S.t - S.lastImpact > 0.12) {
+      S.lastImpact = S.t;
+      for (let i = 0; i < 3; i++) S.parts.push({ kind: 'star', x: p.x + S.camK * DX, y: p.y - 8 + S.camK * DY, vx: rand(-60, 60), vy: rand(-120, -40), g: 200, life: 0.7, t: 0 });
+      Hype.tone(rand(140, 230), 0.06, 'square', 0.04);
+    }
+  }
+}
+function stepBodies(dt) {
+  const h = 1 / 120; S.bAcc += dt; let n = 0;
+  const g = 1400 * h * h;
+  while (S.bAcc >= h && n < 6) {
+    S.bAcc -= h; n++;
+    for (const b of S.bodies) for (const k of KEYS) {
+      const p = b.q[k], vx = (p.x - p.px) * 0.995, vy = (p.y - p.py) * 0.995;
+      p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + g;
+    }
+    for (let it = 0; it < 5; it++) {
+      for (const b of S.bodies) for (const s of b.sticks) satisfy(b.q[s[0]], b.q[s[1]], s[2]);
+      for (const l of S.links) satisfy(S.bodies[l[0]].q[l[1]], S.bodies[l[2]].q[l[3]], l[4]);
+      for (const b of S.bodies) for (const k of KEYS) collide(b.q[k], k === 'head' ? b.st.hr * 0.85 : 4);
+    }
+  }
+}
+
+// ---------- Musik (Kaufhaus-Gedudel) ----------
+const MEL = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
+const BASS = [131, 175, 196, 165];
+function music(dt) {
+  if (S.mult === 0) return;
+  S.mus -= dt * (S.mult > 1.5 ? 1.8 : 1);
+  if (S.mus <= 0) {
+    S.mus += 0.24; const i = S.musI++;
+    if (i % 2 === 0 || Math.random() < 0.45) Hype.tone(MEL[i % 16], 0.16, 'triangle', 0.018);
+    if (i % 4 === 0) Hype.tone(BASS[(i >> 2) % 4], 0.32, 'sine', 0.035);
+  }
+}
+
+// ---------- Loop ----------
+function updateHud() {
+  const n = Math.floor(S.dist);
+  if (n !== S.hudN) { S.hudN = n; $steps.textContent = n + ' Stufen'; }
+  if (S.stage !== S.hudS) { S.hudS = S.stage; $stage.textContent = 'Etappe ' + S.stage; }
+}
+function update(dt) {
+  S.t += dt;
+  const L = clamp(S.t / 75, 0, 1.6);
+  S.shake = Math.max(0, S.shake - dt * 30);
+  S.flash = Math.max(0, S.flash - dt * 2.2);
+  S.blind = Math.max(0, S.blind - dt);
+  S.hint = Math.max(0, S.hint - dt);
+  if (S.banner) { S.banner.t += dt; if (S.banner.t > S.banner.dur) S.banner = null; }
+  if (S.ticker) S.ticker.t += dt;
+  S.pops = S.pops.filter((p) => (p.t += dt) < p.dur);
+  S.parts = S.parts.filter((p) => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.r = (p.r || 0) + (p.vr || 0) * dt; return p.t < p.life; });
+  const crewT = S.ev && S.ev.type === 'press' && S.ev.t < 2.6 ? 1 : 0;
+  S.crew += clamp(crewT - S.crew, -dt * 3, dt * 3);
+
+  if (S.phase === 'play') {
+    if (!S.ev) { S.nextEv -= dt; if (S.nextEv <= 0) startEvent(); } else updateEvent(dt, L);
+    updateGuest(dt);
+    const base = 1.3 + 0.85 * Math.min(L, 1.3);
+    S.spd += (base * S.mult - S.spd) * clamp(dt * (S.mult === 0 ? 10 : 2.5), 0, 1);
+    S.dist += S.spd * dt;
+    S.sc += S.spd * STEPD * dt;
+    if (S.spd > 2.6 && Math.random() < dt * 45) S.parts.push({ kind: 'line', x: rand(-40, W), y: rand(60, 600), vx: -DX * 700, vy: -DY * 700, life: 0.4, t: 0 });
+    // Balance-Physik (inverses Pendel)
+    S.inp += (readInput() - S.inp) * clamp(dt * 10, 0, 1);
+    const G = 2.3 + 1.2 * L, n = S.noise, t = S.t;
+    const drift = (0.3 + 0.35 * L) * (Math.sin(t * 1.3 + n) + 0.6 * Math.sin(t * 2.9 + n * 1.7) + 0.35 * Math.sin(t * 6.1 + n * 0.3));
+    const acc = G * Math.sin(S.th) - 1.15 * S.om + 6.6 * S.inp + drift + evTorque(L);
+    S.om += acc * dt; S.th += S.om * dt;
+    const a = Math.abs(S.th);
+    if (a > 0.78) S.danger = true;
+    if (S.danger && a < 0.25) { S.danger = false; S.closeCalls++; pop(pick(CLOSE), W / 2, 322, '#3ddc84', 18, 1.3); Hype.sfx('good'); }
+    if (a > LIMIT) { fall(); return; }
+    const st = Math.floor(S.dist / 25) + 1;
+    if (st > S.stage) { S.stage = st; stageUp(); }
+    music(dt);
+    updateHud();
+  } else if (S.phase === 'fall') {
+    S.fallT += dt;
+    stepBodies(dt);
+    if (S.fallT > 1.1) S.camK += dt * 95;
+    if (S.fallT > 3 && !S.ended) { S.ended = true; S.phase = 'done'; finish(); }
+  }
+}
+function finish() {
+  const n = Math.floor(S.dist);
+  let v;
+  if (n < 15) v = 'Nicht mal die erste Etappe. Die UN-Rolltreppe nickt verständnisvoll.';
+  else if (n < 50) v = 'Kurzer Gipfel. Die Pressestelle postet den Clip trotzdem stolz.';
+  else if (n < 100) v = 'Solide Rolltreppen-Diplomatie: Ein Ärmel wurde gehalten, ein Moment ging viral.';
+  else if (n < 180) v = 'Staatsmännisch! Mehr Stufen, als so mancher Handelsdeal Seiten hat.';
+  else v = 'Legendär. Historiker sprechen bereits von der „Ära der Stufe ' + n + '“.';
+  const extra = `<br><small style="color:var(--muted);font-size:14px">Absturzursache: ${S.cause}. Etappe ${S.stage}${S.closeCalls ? ' · ' + S.closeCalls + '× knapp gerettet' : ''}.</small>`;
+  Hype.end({
+    score: n, unit: 'Stufen', verdict: v + extra,
+    shareText: `Ich hab ${n} Stufen Rolltreppen-Diplomatie überstanden, bis ${S.cause} alles ruiniert hat. Schaffst du mehr?`,
+  });
+}
+function start() {
+  runId++;
+  const my = runId;
+  ptrs.clear(); keyL = keyR = false; mouseX0 = null; mouseLean = 0;
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  S = makeState();
+  S.phase = 'play';
+  setTicker('Gipfel in Shenzhen: Delegation betritt Rolltreppe. Alle Seiten „vorsichtig optimistisch“.');
+  updateHud();
+  let last = performance.now();
+  const loop = (now) => {
+    if (my !== runId) return;
+    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+    update(dt); draw();
+    if (S.phase !== 'done') requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+S = makeState();
+draw();
+addEventListener('resize', () => { if (S && S.phase !== 'play' && S.phase !== 'fall') requestAnimationFrame(draw); });
+
+Hype.init({
+  slug: 'rolltreppe',
+  title: 'Rolltreppen-Diplomatie',
+  date: '19.11.2026',
+  news: 'Beim Dreier-Gipfel in Shenzhen lotst Trump Xi auf die Rolltreppe, Xi hält sich an seinem Ärmel fest – das Weiße Haus postet den Clip stolz. Das Netz tauft es „Trump vs. Rolltreppen, Teil 2“ (Teil 1: der UN-Stopp 2025).',
+  howto: [
+    '⚖️ Halte das Gipfel-Duo im Gleichgewicht – Nadel im Grünen lassen',
+    '📱 Handy neigen · ⌨️ ← → · 🖱️ Maus · 👆 linke/rechte Hälfte halten',
+    '⚠️ Sabotage-Stopps, Turbo, Wackelstufen, Staatsgäste, Blitzlicht',
+    '🏔️ Alle 25 Stufen wartet eine neue Gipfel-Etappe',
+  ],
+  startLabel: 'Einsteigen',
+  gyro: true,
+  onStart: start,
+});
+})();
+</script>
+</body>
+</html>

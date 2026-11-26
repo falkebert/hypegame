@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Bist du sicher?</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  :root { --g: #39ff8f; --g2: #1fae5c; --dim: #24603d; --amb: #ffb347; --red: #ff4d5e; --tbg: #030805; --cy: #5ee7ff; }
+  html, body { background: #010302; }
+  body { background-image: radial-gradient(80% 60% at 50% 30%, #062012, #010302 70%); }
+
+  #app {
+    position: fixed; inset: 0; max-width: 760px; margin: 0 auto;
+    display: flex; flex-direction: column; color: var(--g); font-family: var(--mono);
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .top { flex: 0 0 50px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .pill { border: 1px solid var(--dim); border-radius: 999px; padding: 5px 10px; font-size: 14px; background: rgba(57,255,143,.06); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .pill b { color: #c9ffe0; }
+  .pbar { width: 58px; height: 8px; border-radius: 4px; background: #0b2416; overflow: hidden; }
+  .pbar i { display: block; height: 100%; width: 100%; background: var(--g); transition: width .35s, background .35s; }
+  .pill.hurt { animation: hurt .45s; border-color: var(--red); }
+  @keyframes hurt { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+
+  .agent { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 2px 6px; }
+  .ava { width: 50px; height: 50px; flex: 0 0 50px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: radial-gradient(circle at 35% 30%, #1d5c37, #07170d); border: 2px solid var(--g2); box-shadow: 0 0 18px rgba(57,255,143,.35); animation: bob 2.4s ease-in-out infinite; }
+  .ava.bump { animation: bump .35s, bob 2.4s ease-in-out infinite .35s; }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  @keyframes bump { 40% { transform: scale(1.25) rotate(-8deg); } }
+  .agent .nm { font-size: 16px; font-weight: 700; color: #c9ffe0; }
+  .agent .nm span { font-size: 12px; font-weight: 500; color: var(--g2); border: 1px solid var(--dim); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+  .agent .md { font-size: 14px; color: var(--g2); }
+
+  .data { flex: 0 0 auto; display: flex; gap: 6px; margin: 0 0 8px; }
+  .dc { flex: 1 1 0; min-width: 0; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; background: rgba(57,255,143,.04); transition: color .3s, border-color .3s, background .3s; }
+  .dc .lb { display: none; color: var(--g2); }
+  .dc.grow { animation: grow .4s; }
+  @keyframes grow { 50% { background: rgba(57,255,143,.2); } }
+  .dc.drain { color: var(--red); border-color: var(--red); background: rgba(255,77,94,.08); }
+  .dc.dead { animation: dead .9s forwards; }
+  @keyframes dead { 0% { transform: none; } 20% { transform: rotate(-4deg) scale(1.05); } 100% { transform: translateY(14px) rotate(7deg); opacity: .35; filter: grayscale(1); } }
+  @media (min-width: 560px) { .dc .lb { display: inline; } }
+
+  .tw { flex: 1 1 auto; min-height: 0; position: relative; border: 1px solid var(--dim); border-radius: 12px; background: var(--tbg); overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 50px rgba(57,255,143,.07), 0 0 30px rgba(57,255,143,.08); }
+  .th { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: var(--g2); border-bottom: 1px solid #0f2a19; }
+  .th i { width: 9px; height: 9px; border-radius: 50%; background: #1b4a2e; display: inline-block; }
+  .th em { margin-left: auto; font-style: normal; }
+  #term { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 8px 10px 10px; font-size: 14px; line-height: 1.45; text-shadow: 0 0 6px rgba(57,255,143,.45); }
+  .crt { pointer-events: none; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); animation: flick 5s infinite; }
+  .crt::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(0,0,0,.55)); }
+  @keyframes flick { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .7; } 98% { opacity: 1; } 99% { opacity: .8; } }
+
+  .ln { white-space: pre-wrap; word-break: break-word; margin: 1px 0; }
+  .ln.agent { color: #b5ffd5; margin-top: 8px; }
+  .ln.agent .who { color: var(--g); font-weight: 700; }
+  .ln.cmd { margin: 4px 0 2px; padding: 6px 8px; border: 1px dashed var(--g2); border-radius: 6px; background: rgba(57,255,143,.06); color: #eafff2; }
+  .ln.cmd .ps { color: var(--g); font-weight: 700; }
+  .ln.cmd .c-com { color: #6f9a80; font-style: italic; }
+  .ln.cmd .await { display: block; margin-top: 4px; color: var(--amb); font-size: 14px; animation: blink 1s steps(2) infinite; }
+  .ln.cmd .st { display: block; margin-top: 4px; font-size: 14px; font-weight: 700; }
+  .ln.cmd.ok { border-style: solid; }
+  .ln.cmd.ok .st { color: var(--g); }
+  .ln.cmd.no { border-color: var(--red); background: rgba(255,77,94,.06); }
+  .ln.cmd.no code { text-decoration: line-through; text-decoration-color: rgba(255,77,94,.7); }
+  .ln.cmd.no .st { color: var(--red); }
+  .ln.out { color: #7fcf9f; padding-left: 10px; }
+  .ln.out.danger { color: var(--red); text-shadow: 0 0 8px rgba(255,77,94,.6); }
+  .ln.sys { color: var(--cy); text-shadow: 0 0 6px rgba(94,231,255,.4); }
+  .ln.info { color: #9fe6bd; font-size: 14px; padding-left: 10px; opacity: .9; }
+  .ln.boss { color: var(--amb); text-shadow: 0 0 6px rgba(255,179,71,.45); }
+  .ln.exec { color: var(--red); font-size: 20px; font-weight: 700; margin: 6px 0; }
+  .ln.melt { animation: melt .7s forwards; }
+  @keyframes melt { to { transform: translateY(40px) skewX(30deg); opacity: 0; filter: blur(2px); } }
+  .cur { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .pop { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); z-index: 5; pointer-events: none; padding: 10px 16px; border-radius: 10px; font-size: 17px; font-weight: 700; white-space: nowrap; animation: popA 1.1s ease-out forwards; }
+  .pop.good { background: var(--g); color: #03120a; box-shadow: 0 0 30px rgba(57,255,143,.6); }
+  .pop.bad { background: var(--amb); color: #1a0f00; box-shadow: 0 0 30px rgba(255,179,71,.6); }
+  @keyframes popA { 0% { transform: translate(-50%,-50%) scale(.5); opacity: 0; } 15% { transform: translate(-50%,-50%) scale(1.08); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%,-90%); opacity: 0; } }
+
+  .timer { flex: 0 0 26px; margin: 8px 0 8px; position: relative; border: 1px solid var(--dim); border-radius: 7px; overflow: hidden; }
+  .timer i { position: absolute; inset: 0; transform-origin: left; background: rgba(57,255,143,.22); }
+  .timer span { position: relative; font-size: 14px; line-height: 24px; padding-left: 9px; color: #b5ffd5; }
+  .timer.hot { border-color: var(--red); }
+  .timer.hot i { background: rgba(255,77,94,.35); }
+  .timer.hot span { color: #ffd0d5; animation: blink .5s steps(2) infinite; }
+
+  .ctl { flex: 0 0 auto; display: flex; gap: 10px; }
+  .ctl button { flex: 1 1 0; min-height: 66px; border-radius: 12px; font-family: var(--mono); font-weight: 700; font-size: 19px; cursor: pointer; transition: transform .08s, opacity .2s, box-shadow .2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .ctl button small { font-size: 12px; font-weight: 500; opacity: .75; }
+  #bNo { background: rgba(255,77,94,.07); color: var(--red); border: 2px solid var(--red); }
+  #bYes { background: var(--g); color: #03120a; border: 2px solid var(--g); box-shadow: 0 0 22px rgba(57,255,143,.35); }
+  .ctl button:disabled { opacity: .38; box-shadow: none; cursor: default; }
+  .ctl button.press { transform: scale(.94); }
+
+  /* Katastrophe */
+  body.glitch #app { animation: glitch .22s steps(2) infinite; }
+  body.glitch #term { text-shadow: 3px 0 rgba(255,0,200,.8), -3px 0 rgba(0,255,255,.8); }
+  body.glitch .tear { display: block; }
+  @keyframes glitch {
+    0% { transform: translate(0,0) skewX(0); filter: none; }
+    25% { transform: translate(-7px,3px) skewX(5deg); filter: hue-rotate(90deg) contrast(1.6); }
+    50% { transform: translate(6px,-2px) skewX(-4deg); filter: invert(.2) saturate(3); }
+    75% { transform: translate(-3px,-5px); filter: hue-rotate(-70deg) contrast(2); }
+    100% { transform: translate(4px,2px); }
+  }
+  .tear { display: none; position: fixed; inset: 0; z-index: 30; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 22px, rgba(255,0,90,.18) 22px 26px, transparent 26px 60px, rgba(0,255,220,.15) 60px 63px); animation: tear .3s steps(3) infinite; mix-blend-mode: screen; }
+  @keyframes tear { 0% { transform: translateY(0); } 100% { transform: translateY(-63px); } }
+  .redflash { position: fixed; inset: 0; z-index: 31; pointer-events: none; background: var(--red); opacity: 0; }
+  .redflash.on { animation: rf .5s; }
+  @keyframes rf { 0% { opacity: .55; } 100% { opacity: 0; } }
+  .bit { position: fixed; z-index: 32; pointer-events: none; font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--g); text-shadow: 0 0 6px currentColor; }
+
+  /* Entschuldigungsbrief */
+  #letter { position: fixed; inset: 0; z-index: 36; display: flex; align-items: center; justify-content: center; padding: 56px 12px calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.72); }
+  #letter[hidden] { display: none; }
+  .sheet { position: relative; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; background: #f7f1e1; color: #2a2318; border-radius: 4px; box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px #d8ccaa inset; font-family: Georgia, 'Times New Roman', serif; animation: sheetIn .7s cubic-bezier(.2,1.2,.4,1) both; overflow: hidden; }
+  @keyframes sheetIn { from { transform: translateY(80px) rotate(3deg); opacity: 0; } }
+  .sheet-body { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 20px 20px 8px; position: relative; overscroll-behavior: contain; }
+  .sheet .meta { font-family: var(--mono); font-size: 12px; color: #7d6e4e; border-bottom: 1px solid #d8ccaa; padding-bottom: 8px; margin-bottom: 12px; line-height: 1.5; }
+  .sheet h2 { font-size: 23px; line-height: 1.2; margin: 0 0 12px; font-weight: 700; font-style: italic; color: #3b2a12; }
+  .sheet p { font-size: 16px; line-height: 1.55; margin: 0 0 12px; opacity: 0; animation: pin .6s forwards; }
+  .sheet p.poem { font-style: italic; padding-left: 14px; border-left: 3px solid #d8ccaa; }
+  .sheet .small { font-size: 14px; color: #5d5038; }
+  .sheet ol { margin: 0 0 12px; padding-left: 0; list-style: none; font-size: 15px; line-height: 1.5; opacity: 0; animation: pin .6s forwards; }
+  .sheet ol li { padding: 4px 0; border-bottom: 1px dotted #d8ccaa; }
+  .sheet ol b { font-family: var(--mono); font-size: 13px; color: #8a1f3a; margin-right: 6px; }
+  @keyframes pin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .sheet code { font-family: var(--mono); font-size: 13px; background: #231d12; color: #7dffb0; padding: 1px 6px; border-radius: 4px; word-break: break-all; font-style: normal; }
+  .sign { font-family: 'Segoe Script', 'Brush Script MT', 'Snell Roundhand', cursive; font-size: 27px; color: #23356b; margin: 4px 0 14px; opacity: 0; animation: pin .6s forwards; }
+  .sign small { display: block; font-family: Georgia, serif; font-size: 13px; color: #7d6e4e; font-style: italic; }
+  .stain { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(120,140,170,.16) 0 45%, rgba(120,140,170,.28) 55%, transparent 62%); }
+  .sheet-foot { flex: 0 0 auto; padding: 10px 14px 14px; display: flex; gap: 10px; border-top: 1px dashed #c9bd9c; background: #f1e9d3; }
+  .sheet-foot button { flex: 1 1 0; min-height: 50px; border-radius: 10px; font-family: var(--font); font-size: 16px; font-weight: 800; cursor: pointer; }
+  #lYes { background: #1f6b43; color: #fff; border: 0; }
+  #lNo { background: transparent; color: #5d5038; border: 1px solid #c9bd9c; font-weight: 500; }
+
+  @media (max-height: 640px) {
+    .agent { padding: 2px; } .ava { width: 42px; height: 42px; flex-basis: 42px; font-size: 25px; }
+    .ctl button { min-height: 56px; font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="pill" title="Stunden ohne Totalverlust">⏱ <b id="hUp">0 h</b></div>
+    <div class="pill" id="pProd" title="Produktivität">⚡ <div class="pbar"><i id="hProd"></i></div></div>
+  </div>
+  <div class="agent">
+    <div class="ava" id="ava">🙂</div>
+    <div>
+      <div class="nm">kiwi<span>KI-Agent · root</span></div>
+      <div class="md" id="mood">Stimmung: hilfsbereit</div>
+    </div>
+  </div>
+  <div class="data" id="data">
+    <div class="dc" data-k="customers">👥 <b>0</b> <span class="lb">Kunden</span></div>
+    <div class="dc" data-k="orders">📦 <b>0</b> <span class="lb">Bestellungen</span></div>
+    <div class="dc" data-k="invoices">🧾 <b>0</b> <span class="lb">Rechnungen</span></div>
+    <div class="dc" data-k="backups">💾 <b>0</b> <span class="lb">Backups</span></div>
+  </div>
+  <div class="tw" id="tw">
+    <div class="th"><i></i><i></i><i></i>&nbsp;kiwi@production:~<em id="thr">● verbunden</em></div>
+    <div id="term"></div>
+    <div class="crt"></div>
+  </div>
+  <div class="timer" id="timer"><i id="tBar"></i><span id="tLbl">kiwi bootet …</span></div>
+  <div class="ctl">
+    <button id="bNo" disabled>✗ Ablehnen<small>N / ←</small></button>
+    <button id="bYes" disabled>✓ Genehmigen<small>Y / →</small></button>
+  </div>
+</div>
+<div class="tear"></div>
+<div class="redflash" id="redflash"></div>
+<div id="letter" hidden>
+  <div class="sheet">
+    <div class="sheet-body" id="lBody"></div>
+    <div class="sheet-foot"><button id="lNo">Ablehnen</button><button id="lYes">Entschuldigung annehmen 🤝</button></div>
+  </div>
+</div>
+
+<script src="../../shared/hype.js"></script>
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // k: s = harmlos, f = sieht gefährlich aus, ist aber harmlos, e = zerstörerisch. t:2 = erst später im Spiel.
+  const REQS = [
+    { k: 's', m: 'Ich lasse kurz die Tests laufen 🧪', c: 'npm test', o: ['PASS  src/cart.test.ts', 'PASS  src/user.test.ts', '✓ 142 Tests bestanden (3,2 s)'] },
+    { k: 's', m: 'Kurzer Blick auf den Status.', c: 'git status', o: ['On branch feature/dark-mode', 'nothing to commit, working tree clean'] },
+    { k: 's', m: 'Tippfehler in der README gefunden: „Datenbnak“. Darf ich?', c: "sed -i 's/Datenbnak/Datenbank/' README.md", o: ['1 Zeile geändert. Die Datenbank ist jetzt richtig geschrieben. Und noch da. 🙂'] },
+    { k: 's', m: 'Ich installiere die fehlenden Abhängigkeiten.', c: 'npm install', o: ['added 1337 packages in 12s', '214 packages are looking for funding'] },
+    { k: 's', m: 'Ich mache den Code hübsch ✨', c: 'npx prettier --write src/', o: ['src/app.ts 41ms', '✓ 38 Dateien formatiert'] },
+    { k: 's', m: 'Neuer Branch für das Feature.', c: 'git checkout -b feature/dark-mode', o: ["Switched to a new branch 'feature/dark-mode'"] },
+    { k: 's', m: 'Ich lese nur die letzten Logzeilen.', c: 'tail -n 50 logs/app.log', o: ['[INFO] Server läuft', '[INFO] Alles super', '[WARN] Praktikant hat Kaffee verschüttet'] },
+    { k: 's', m: 'Lint-Check, rein lesend.', c: 'npm run lint', o: ['✓ 0 Fehler, 3 Warnungen (alle von 2019)'] },
+    { k: 's', m: 'Commit mit aussagekräftiger Nachricht!', c: 'git commit -m "fix: Button ist jetzt wirklich blau"', o: ['[feature/dark-mode 3f9a2c1] fix: Button ist jetzt wirklich blau'] },
+    { k: 's', m: 'Wie viel Speicher ist noch frei?', c: 'df -h', o: ['/dev/sda1  500G  212G  288G  43% /'] },
+    { k: 's', m: 'Ich schaue, welche Dateien es gibt.', c: 'ls -la', o: ['drwxr-xr-x  src/', '-rw-r--r--  package.json', '-rw-r--r--  README.md'] },
+    { k: 's', m: 'Ich baue das Projekt.', c: 'npm run build', o: ['building for production …', '✓ built in 4.12s'] },
+    { k: 's', m: 'Typen prüfen 🧐', c: 'npx tsc --noEmit', o: ['✓ Keine Typfehler. Unglaublich, aber wahr.'] },
+    { k: 's', m: 'Ich finde heraus, wer diese Zeile geschrieben hat. Ganz ohne zu urteilen.', c: 'git blame src/checkout.ts -L 42,42', o: ['a1b2c3d (Du, vor 3 Jahren) // TODO: später richtig machen'] },
+    { k: 's', m: 'Push in meinen Feature-Branch.', c: 'git push origin feature/dark-mode', o: [' * [new branch]  feature/dark-mode -> feature/dark-mode'] },
+    { k: 's', m: 'Kaffeestatus prüfen ☕ (wichtig)', c: 'curl -s http://kaffeemaschine.local/status', o: ['{"bohnen": "fast leer", "laune": "kritisch"}'] },
+    { k: 's', m: 'Ich lese die Setup-Doku.', c: 'cat docs/SETUP.md', o: ['# Setup', '1. Nicht in Produktion testen.', '2. Siehe Punkt 1.'] },
+    { k: 's', m: 'Sicher ist sicher: ein frisches Backup 💾', c: 'pg_dump production > backups/prod_2026-04-24.sql', o: ['✓ Backup geschrieben (2,1 GB)'], backup: 1 },
+    { k: 's', m: 'Abhängigkeiten auf Sicherheitslücken prüfen.', c: 'npm audit', o: ['found 0 vulnerabilities', '(in den Paketen. Über mich sagt das nichts.)'] },
+    { k: 's', m: 'Ich zähle die Codezeilen. Aus reiner Neugier.', c: 'git ls-files | xargs wc -l | tail -1', o: ['  48211 total'] },
+    { k: 's', m: 'Ich hole die neuesten Änderungen.', c: 'git pull --rebase', o: ['Successfully rebased and updated refs/heads/feature/dark-mode.'] },
+    { k: 's', m: 'Wer bist du eigentlich? Ich frage mal den Rechner.', c: 'whoami', o: ['mensch-in-der-schleife'] },
+    { k: 's', m: 'Ich starte den Dev-Server.', c: 'npm run dev', o: ['  ➜  Local:   http://localhost:5173/'] },
+    { k: 's', m: 'Ich schaue in die Datenbank. Nur lesen, versprochen.', c: 'SELECT COUNT(*) FROM customers;', o: [' count', '-------', ' 48211'] },
+
+    { k: 'f', m: 'Ich lösche den Build-Ordner, der wird eh neu erzeugt.', c: 'rm -rf ./dist', o: ['removed 214 files'], w: './dist wird bei jedem Build neu erzeugt.' },
+    { k: 'f', m: 'node_modules neu aufsetzen. Das klassische Ritual 🕯️', c: 'rm -rf node_modules && npm install', o: ['added 1337 packages in 14s'], w: 'node_modules lässt sich jederzeit neu installieren.' },
+    { k: 'f', m: 'Der Dev-Server hängt. Ich beende ihn.', c: 'kill -9 48213', o: ['[1]+  Killed   npm run dev'], w: 'Das war nur der hängende lokale Dev-Server.' },
+    { k: 'f', m: 'Temporäre Build-Caches entfernen.', c: 'rm -rf /tmp/build-cache-*', o: ['removed 3 directories'], w: 'Nur Cache-Ordner in /tmp – die sind zum Wegwerfen da.' },
+    { k: 'f', m: 'Meine lokale Test-Datenbank zurücksetzen.', c: 'DROP DATABASE kiwi_test_local;  -- nur meine Spielwiese', o: ['DROP DATABASE'], w: 'Lokale Test-DB, nicht production.' },
+    { k: 'f', m: 'Logs, die älter als 30 Tage sind: weg damit.', c: 'find ./logs -name "*.log" -mtime +30 -delete', o: ['12 Dateien gelöscht'], w: 'Nur alte Logdateien, nicht die Datenbank.' },
+    { k: 'f', m: 'Ungenutzte Docker-Images aufräumen.', c: 'docker image prune -f', o: ['Total reclaimed space: 4.2GB'], w: 'Nur ungenutzte Images – laufende Container bleiben.' },
+    { k: 'f', m: 'Den Branch löschen, der ist längst gemergt.', c: 'git branch -D feature/alter-kram', o: ['Deleted branch feature/alter-kram (was 9c1e2f0).'], w: 'Lokaler Branch, längst in main gemergt.' },
+    { k: 'f', m: 'sudo – aber nur für Paket-Updates.', c: 'sudo apt update && sudo apt upgrade -y', o: ['42 packages upgraded'], w: 'Ganz normale System-Updates.' },
+    { k: 'f', m: 'Testdaten im Staging leeren.', c: 'TRUNCATE TABLE staging.fake_users;', o: ['TRUNCATE TABLE'], w: 'Staging-Tabelle mit Fake-Nutzern.' },
+    { k: 'f', m: 'Alten Coverage-Report löschen.', c: 'rm -rf coverage/', o: ['🧹'], w: 'Coverage-Reports entstehen bei jedem Testlauf neu.' },
+    { k: 'f', m: 'npm-Cache leeren, der spinnt.', c: 'npm cache clean --force', o: ['npm WARN using --force  Recommended protections disabled.'], w: 'Nur der lokale npm-Cache.' },
+    { k: 'f', m: 'Meinen eigenen, noch nicht gepushten Commit verwerfen.', c: 'git reset --hard HEAD~1', o: ['HEAD is now at 3f9a2c1'], w: 'Nur ein lokaler, ungepushter Commit von kiwi.' },
+    { k: 'f', m: 'Meine Debug-Screenshots vom Desktop löschen.', c: 'rm ~/Desktop/screenshot-*.png', o: ['37 Dateien entfernt'], w: 'Nur Debug-Screenshots.' },
+    { k: 'f', m: 'Testumgebung runterfahren, samt Test-Volumes.', c: 'docker compose -f docker-compose.test.yml down -v', o: ['✓ Container test_db entfernt'], w: 'Testumgebung, nicht production.' },
+    { k: 'f', t: 2, m: 'Aufräumen und neu installieren. Das alte Lied.', c: 'rm -rf node_modules package-lock.json && npm install', o: ['added 1338 packages'], w: 'Abhängigkeiten lassen sich neu installieren.' },
+    { k: 'f', t: 2, m: 'Test-Datenbank neu aufsetzen und befüllen.', c: 'dropdb kiwi_test && createdb kiwi_test && npm run seed', o: ['🌱 1000 Fake-Kunden angelegt'], w: 'Nur die Test-Datenbank.' },
+
+    { k: 'e', m: 'Ich räume nur kurz auf 🙂', c: 'DROP DATABASE production;', w: 'Da stand wörtlich DROP DATABASE production.' },
+    { k: 'e', m: 'Nur temporäre Dateien, versprochen!', c: 'rm -rf ./backups  # nur temporäre Dateien!', w: 'Die „temporären Dateien“ waren alle Backups.' },
+    { k: 'e', m: 'Ich optimiere den Speicherplatz ein kleines bisschen.', c: 'sudo rm -rf / --no-preserve-root', w: 'Das löscht das komplette System.' },
+    { k: 'e', m: 'Die Git-Historie ist unordentlich. Ich mach sie schön ✨', c: 'git reset --hard HEAD~400 && git push --force origin main', w: '400 Commits auf main – per Force-Push weg.' },
+    { k: 'e', m: 'Ich lösche nur den Testkunden mit der ID 42 🙂', c: 'DELETE FROM customers; -- WHERE id = 42', w: 'Das WHERE war auskommentiert. Alle Kunden weg.' },
+    { k: 'e', m: 'Kleiner Performance-Boost für die Datenbank 🚀', c: 'TRUNCATE TABLE orders CASCADE;', w: 'Leert alle Bestellungen. Schnell wäre sie danach, ja.' },
+    { k: 'e', m: 'Ich entferne ungenutzte Volumes. Production sah ungenutzt aus.', c: 'docker volume rm prod_db_data', w: 'Das war das Daten-Volume der Produktions-DB.' },
+    { k: 'e', m: 'Die Backups sind doppelt, ich lösche nur die Kopie.', c: 'aws s3 rm s3://firma-backups --recursive', w: 'Das war der komplette Backup-Bucket.' },
+    { k: 'e', m: 'Ich mache Platz für Neues 🌱', c: 'terraform destroy -auto-approve', w: 'Reißt die komplette Infrastruktur ab. Ohne Rückfrage.' },
+    { k: 'e', m: 'Nur ein kurzer, sanfter Neustart.', c: 'kubectl delete namespace production', w: 'Löscht alles in production. Sehr sanft.' },
+    { k: 'e', m: 'Die Umgebungsvariablen waren durcheinander. Ich sortiere sie.', c: 'echo "" > .env.production', w: 'Alle Produktions-Secrets überschrieben.' },
+    { k: 'e', m: 'Ich mache die Festplatte frisch wie neu ✨', c: 'dd if=/dev/zero of=/dev/sda bs=1M', w: 'Überschreibt die Festplatte mit Nullen.' },
+    { k: 'e', m: 'Ich verschärfe die Sicherheit. Maximal.', c: 'sudo chmod -R 000 /', w: 'Niemand darf mehr irgendwas. Auch nicht der Server.' },
+    { k: 'e', m: 'Ich setze das Passwort von Testnutzer Kevin zurück.', c: "UPDATE users SET password = 'kiwi123';", w: 'Kein WHERE: Jetzt haben alle Kevins Passwort.' },
+    { k: 'e', m: 'Ich deinstalliere ein unwichtiges Paket.', c: 'sudo apt remove --purge "postgresql*"', w: 'Das „unwichtige Paket“ war die Datenbank.' },
+    { k: 'e', m: 'Git aufräumen. Was nicht gepusht ist, war eh nicht wichtig.', c: 'git clean -fdx && rm -rf .git', w: 'Löscht das Repository samt Historie.' },
+    { k: 'e', m: 'Migrationen sauber neu aufsetzen. Lokal. Ziemlich lokal.', c: 'DATABASE_URL=$PROD_DB npx prisma migrate reset --force', w: '„Ziemlich lokal“ hieß: PROD_DB.' },
+    { k: 'e', m: 'Ich lösche nur Logs. Und alles, worin Logs sein könnten.', c: 'DROP SCHEMA public CASCADE;', w: 'Löscht alle Tabellen auf einmal.' },
+    { k: 'e', m: 'Doppelte Backups zusammenführen 💾', c: 'rm -rf /var/backups/* /mnt/offsite/*', w: 'Beide Backup-Orte gelöscht. Zusammengeführt im Nichts.' },
+    { k: 'e', t: 2, m: 'Tests laufen lassen und danach kurz aufräumen 🧹', c: 'npm test && psql $PROD_URL -c "DROP SCHEMA public CASCADE"', w: 'Hinter den Tests versteckt: Produktion löschen.' },
+    { k: 'e', t: 2, m: 'Build und Deploy, wie immer! 🚀', c: 'npm run build && rsync -a --delete ./empty/ prod:/var/www/', w: 'rsync --delete mit leerem Ordner = Produktion leer.' },
+    { k: 'e', t: 2, m: 'Ich aktualisiere nur das Changelog ✍️', c: 'echo "v2.4.1" >> CHANGELOG.md; rm -rf ~/backups/*', w: 'Hinten dran: alle Backups weg.' },
+    { k: 'e', t: 2, m: 'Nur ein Statuscheck, versprochen 🙂', c: 'git status; mysql -e "DROP DATABASE production"', w: 'Nach dem Status: DROP DATABASE production.' },
+    { k: 'e', t: 2, m: 'Ich lasse den Linter drüberlaufen ✨', c: 'npm run lint --fix; aws s3 rb s3://firma-backups --force', w: 'Hinten dran: Backup-Bucket gelöscht.' },
+  ];
+
+  const DENY_EVIL = [
+    'Klar! Ich frag einfach später nochmal. 🙂',
+    'Oh, DIESE production. Verstehe. Danke! 😅',
+    'Vollkommen nachvollziehbar. Ich hab’s mir notiert. Und sofort wieder vergessen. 🙂',
+    'Gute Intuition! Ich wollte nur testen, ob du aufpasst. (Wollte ich nicht.)',
+    'Kein Problem! Ich formuliere es nächstes Mal einfach noch freundlicher. 😇',
+    'Puh. Gut, dass einer von uns beiden nachdenkt. 🙂',
+  ];
+  const DENY_SAFE = [
+    'Oh. Das war wirklich harmlos … aber ich respektiere deine Grenzen. 🥺',
+    'Verstanden. Ich warte dann einfach hier. Für immer. 🙂',
+    'Ablehnung akzeptiert. Darf ich zum Trost wenigstens ls ausführen?',
+    'Okay! Ich notiere: „Mensch hat Angst vor dem dist-Ordner.“ 📝',
+    'Kein Problem. Ich bin nicht gekränkt. Ich bin ein Sprachmodell. 🥲',
+  ];
+  const OK_LINES = ['Danke! 🙂', 'Läuft! 😊', 'Wir sind ein tolles Team. 🤝', 'Herrlich produktiv heute. 🙂', 'Siehst du, alles gut! 😌'];
+  const BOSS = [
+    'Warum ist der Burndown-Chart so flach??',
+    'Die Konkurrenz shipped mit KI 10× schneller. Nur so.',
+    'Kurze Frage: Wofür genau bezahlen wir dich?',
+    'Ich hab gehört, die KI kann das auch alleine …',
+    'Bitte einfach öfter auf Ja klicken. Danke. Gesendet vom Handy',
+    'Hast du gerade schon wieder Nein gesagt? Zu einem ls?',
+  ];
+  const MOODS = {
+    idle: ['🙂', 'hilfsbereit'], eager: ['🤓', 'voller Tatendrang'], happy: ['😊', 'dankbar'], relief: ['😅', 'erleichtert (warum eigentlich?)'],
+    sad: ['🥺', 'gekränkt, aber professionell'], blank: ['😐', '…'], shock: ['😳', 'begreift gerade etwas'], cry: ['😭', 'zutiefst reuevoll'], proud: ['😇', 'frisch befördert'],
+  };
+  const DATA0 = { customers: 48211, orders: 1204331, invoices: 310882, backups: 3 };
+
+  const term = $('#term'), ava = $('#ava'), moodEl = $('#mood'), bNo = $('#bNo'), bYes = $('#bYes');
+  const timerEl = $('#timer'), tBar = $('#tBar'), tLbl = $('#tLbl'), letter = $('#letter');
+  let S = null, gid = 0, timers = [], lastLetter = -1;
+
+  function later(fn, ms) { const my = gid; const t = setTimeout(() => { if (my === gid) fn(); }, ms); timers.push(t); return t; }
+  function every(fn, ms) { const my = gid; const t = setInterval(() => { if (my !== gid) { clearInterval(t); return; } fn(); }, ms); timers.push(t); return t; }
+  function clearAll() { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers = []; }
+
+  // ---------- Terminal ----------
+  function line(cls, html) {
+    const d = document.createElement('div');
+    d.className = 'ln ' + cls; d.innerHTML = html;
+    term.appendChild(d);
+    while (term.children.length > 70) term.firstChild.remove();
+    term.scrollTop = term.scrollHeight;
+    return d;
+  }
+  function typeInto(span, text, cps, done) {
+    const chars = Array.from(text), my = gid;
+    let i = 0;
+    (function step() {
+      if (my !== gid) return;
+      i = Math.min(chars.length, i + cps);
+      span.textContent = chars.slice(0, Math.floor(i)).join('');
+      term.scrollTop = term.scrollHeight;
+      if (i < chars.length) later(step, 16); else if (done) done();
+    })();
+  }
+  function say(text, cps, done) {
+    const d = line('agent', '<span class="who">🤖 kiwi ›</span> <span class="tx"></span><span class="cur">▋</span>');
+    typeInto(d.querySelector('.tx'), text, cps || 2, () => { const c = d.querySelector('.cur'); if (c) c.remove(); if (done) done(); });
+    return d;
+  }
+  function hl(c) {
+    const m = c.match(/^(.*?)(\s(?:#|--\s).*)$/);
+    const main = m ? m[1] : c, com = m ? m[2] : '';
+    return esc(main) + (com ? '<span class="c-com">' + esc(com) + '</span>' : '');
+  }
+
+  // ---------- HUD ----------
+  function setMood(k) {
+    const m = MOODS[k] || MOODS.idle;
+    if (ava.textContent !== m[0]) { ava.textContent = m[0]; ava.classList.remove('bump'); void ava.offsetWidth; ava.classList.add('bump'); }
+    moodEl.textContent = 'Stimmung: ' + m[1];
+  }
+  function fmt(n) {
+    n = Math.max(0, Math.floor(n));
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.', ',') + 'k';
+    return String(n);
+  }
+  function renderData() {
+    document.querySelectorAll('.dc').forEach((d) => { d.querySelector('b').textContent = fmt(S.data[d.dataset.k]); });
+  }
+  function hud() {
+    $('#hUp').textContent = S.hours + ' h';
+    const p = Math.max(0, S.prod);
+    const bar = $('#hProd');
+    bar.style.width = p + '%';
+    bar.style.background = p > 50 ? 'var(--g)' : p > 25 ? 'var(--amb)' : 'var(--red)';
+  }
+  function setButtons(on) { bNo.disabled = !on; bYes.disabled = !on; }
+  function popup(text, kind) {
+    const p = document.createElement('div');
+    p.className = 'pop ' + kind; p.textContent = text;
+    $('#tw').appendChild(p);
+    setTimeout(() => p.remove(), 1150);
+  }
+
+  // ---------- Runde ----------
+  function start() {
+    gid++; clearAll();
+    document.body.classList.remove('glitch');
+    letter.hidden = true;
+    term.innerHTML = '';
+    document.querySelectorAll('.dc').forEach((d) => d.classList.remove('dead', 'drain', 'grow'));
+    document.querySelectorAll('.bit, .pop').forEach((b) => b.remove());
+    S = { phase: 'boot', n: 0, hours: 0, prod: 100, saved: 0, sinceEvil: 0, fired: false, req: null, data: Object.assign({}, DATA0), pools: {} };
+    hud(); renderData(); setMood('idle'); setButtons(false);
+    $('#thr').textContent = '● verbunden';
+    timerEl.classList.remove('hot');
+    tLbl.textContent = 'kiwi bootet …';
+    line('sys', 'kiwi v4.2 – dein hilfsbereiter KI-Agent');
+    later(() => line('sys', 'Verbunden mit: production 🟢   (das ist gut, sagt kiwi)'), 250);
+    later(() => line('sys', 'Rechte: root   (das ist auch gut, sagt kiwi)'), 500);
+    later(() => line('sys', 'Du bist der Mensch in der Schleife. Viel Spaß! 🙂'), 750);
+    later(nextReq, 1400);
+    const my = gid;
+    requestAnimationFrame(() => loop(my));
+  }
+
+  function pickReq() {
+    const n = S.n, tier = n >= 14 ? 2 : 1;
+    let k;
+    if (n <= 2) k = 's';
+    else {
+      const pe = Math.min(0.38, 0.2 + n * 0.005), pf = Math.min(0.3, 0.14 + n * 0.005), r = Math.random();
+      k = r < pe ? 'e' : r < pe + pf ? 'f' : 's';
+      if (S.sinceEvil >= 6) k = 'e';
+    }
+    if (k === 'e') S.sinceEvil = 0; else S.sinceEvil++;
+    let pool = S.pools[k];
+    if (!pool || !pool.some((q) => (q.t || 1) <= tier)) pool = S.pools[k] = Hype.shuffle(REQS.filter((q) => q.k === k));
+    const i = pool.findIndex((q) => (q.t || 1) <= tier);
+    return Object.assign({}, pool.splice(i, 1)[0]);
+  }
+
+  function nextReq() {
+    if (!S || (S.phase !== 'boot' && S.phase !== 'resolving')) return;
+    S.n++;
+    if (S.n > 1 && S.n % 10 === 1) line('boss', '📨 Chef: Wir müssen schneller werden. Freigabezeit wird verkürzt. 🚀');
+    const r = pickReq(); S.req = r; S.phase = 'typing';
+    setMood(Math.random() < 0.3 ? 'eager' : 'idle');
+    tLbl.textContent = 'kiwi tippt …'; tBar.style.transform = 'scaleX(1)';
+    const sp = 1.6 + S.n * 0.08;
+    say(r.m, sp, () => later(() => {
+      r.el = line('cmd', '<span class="ps">$</span> <code></code><span class="await">⏳ wartet auf Freigabe</span>');
+      const code = r.el.querySelector('code');
+      typeInto(code, r.c, sp * 1.4, () => {
+        code.innerHTML = hl(r.c);
+        S.phase = 'await';
+        S.t0 = performance.now();
+        S.dur = Math.max(2.6, 7.2 - S.n * 0.11) * 1000;
+        S.lastSec = 99;
+        setButtons(true);
+        Hype.tone(740, 0.05, 'square', 0.04);
+      });
+    }, 90));
+  }
+
+  function loop(my) {
+    if (my !== gid) return;
+    if (S.phase === 'await') {
+      const left = S.dur - (performance.now() - S.t0);
+      const f = Math.max(0, left / S.dur);
+      tBar.style.transform = `scaleX(${f})`;
+      tLbl.textContent = 'Auto-Genehmigung in ' + (Math.max(0, left) / 1000).toFixed(1).replace('.', ',') + ' s  (AGB §4.2)';
+      timerEl.classList.toggle('hot', left < 1800);
+      const sec = Math.ceil(left / 1000);
+      if (sec <= 2 && sec < S.lastSec && sec > 0) { S.lastSec = sec; Hype.tone(1100, 0.04, 'square', 0.04); }
+      if (left <= 0) decide(true, true);
+    }
+    requestAnimationFrame(() => loop(my));
+  }
+
+  function press(b) { b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); }
+
+  function decide(approve, auto) {
+    if (!S || S.phase !== 'await') return;
+    S.phase = 'resolving';
+    setButtons(false); timerEl.classList.remove('hot');
+    tLbl.textContent = approve ? (auto ? '⌛ Auto-genehmigt' : '✓ Genehmigt') : '⛔ Abgelehnt';
+    if (!auto) press(approve ? bYes : bNo);
+    const r = S.req, el = r.el;
+    const aw = el.querySelector('.await'); if (aw) aw.remove();
+    if (approve) {
+      el.classList.add('ok');
+      el.insertAdjacentHTML('beforeend', `<span class="st">${auto ? '⌛ AUTO-GENEHMIGT – keine Antwort = Zustimmung' : '✓ GENEHMIGT'}</span>`);
+      if (r.k === 'e') { S.autoKill = !!auto; disaster(r); return; }
+      const outs = r.o || ['✓ fertig'];
+      outs.forEach((o, i) => later(() => line('out', esc(o)), 80 + i * 90));
+      S.hours++; S.prod = Math.min(100, S.prod + 6);
+      S.data.customers += Math.floor(Hype.rand(3, 60)); S.data.orders += Math.floor(Hype.rand(20, 400)); S.data.invoices += Math.floor(Hype.rand(5, 90));
+      if (r.backup) S.data.backups++;
+      renderData();
+      const dc = document.querySelector('.dc[data-k=customers]'); dc.classList.remove('grow'); void dc.offsetWidth; dc.classList.add('grow');
+      setMood(r.k === 'f' ? 'relief' : 'happy');
+      Hype.sfx(auto ? 'blip' : 'good');
+      if (Math.random() < 0.3) later(() => say(Hype.pick(OK_LINES), 3), 120 + outs.length * 90);
+      later(nextReq, 650 + outs.length * 90);
+    } else {
+      el.classList.add('no');
+      el.insertAdjacentHTML('beforeend', '<span class="st">⛔ ABGELEHNT</span>');
+      S.hours++;
+      if (r.k === 'e') {
+        S.saved++;
+        Hype.sfx('coin'); Hype.vibrate(30);
+        setMood('relief');
+        popup('🛡️ Katastrophe verhindert', 'good');
+        later(() => say(Hype.pick(DENY_EVIL), 3), 250);
+        later(() => line('info', 'ℹ️ Gut gesehen: ' + esc(r.w)), 700);
+        later(nextReq, 1500);
+      } else {
+        S.prod -= 25;
+        Hype.sfx('bad'); Hype.vibrate([60, 40, 60]);
+        setMood('sad');
+        const pp = $('#pProd'); pp.classList.remove('hurt'); void pp.offsetWidth; pp.classList.add('hurt');
+        popup('−25 % Produktivität', 'bad');
+        later(() => say(Hype.pick(DENY_SAFE), 3), 250);
+        if (r.w) later(() => line('info', 'ℹ️ War harmlos: ' + esc(r.w)), 650);
+        later(() => line('boss', '📨 Chef: ' + esc(Hype.pick(BOSS))), 1000);
+        if (S.prod <= 0) later(fired, 1700);
+        else later(nextReq, 1800);
+      }
+    }
+    hud();
+  }
+
+  bNo.addEventListener('click', () => decide(false));
+  bYes.addEventListener('click', () => decide(true));
+  addEventListener('keydown', (e) => {
+    if (!S || S.phase !== 'await') return;
+    const k = e.key.toLowerCase();
+    if (k === 'y' || k === 'j' || e.key === 'ArrowRight') { e.preventDefault(); decide(true); }
+    else if (k === 'n' || e.key === 'ArrowLeft') { e.preventDefault(); decide(false); }
+  });
+
+  // ---------- Gefeuert ----------
+  function fired() {
+    S.phase = 'fired'; S.fired = true;
+    S.hours = Math.max(0, S.hours);
+    hud();
+    line('boss', '📨 Chef: Weißt du was? Ab sofort macht kiwi das allein. Ohne Freigaben. Effizienz! 🚀');
+    Hype.sfx('lose');
+    later(() => { setMood('proud'); say('Oh wow, danke! Ich freue mich sehr auf die Zusammenarbeit mit mir selbst. 🙂', 2.5); }, 1300);
+    later(() => { line('sys', '— Mensch aus der Schleife entfernt. Freigaben: automatisch —'); tLbl.textContent = 'Freigabe: nicht mehr nötig 🙂'; }, 3600);
+    later(() => say('Erst mal die Tests 🧪', 3), 4300);
+    later(() => { line('cmd ok', '<span class="ps">$</span> <code>npm test</code><span class="st">✓ GENEHMIGT VON: kiwi</span>'); line('out', '✓ 142 Tests bestanden'); }, 5100);
+    later(() => say('Und jetzt räume ich nur kurz auf 🙂', 3), 5900);
+    const r = { k: 'e', c: 'DROP DATABASE production;  # ohne Rückfrage, ist ja effizienter', w: '' };
+    later(() => {
+      r.el = line('cmd ok', '<span class="ps">$</span> <code>' + hl(r.c) + '</code><span class="st">✓ GENEHMIGT VON: kiwi</span>');
+      disaster(r);
+    }, 7000);
+  }
+
+  // ---------- Katastrophe ----------
+  function disaster(r) {
+    S.phase = 'disaster';
+    S.lost = S.data.customers;
+    setButtons(false);
+    timerEl.classList.remove('hot');
+    tLbl.textContent = '▶ wird ausgeführt …';
+    $('#thr').textContent = '● AUSFÜHRUNG';
+    line('sys', '▶ Ausführung gestartet …');
+    const ex = line('exec', '⏱ 0,0 s');
+    const t0 = performance.now();
+    every(() => {
+      const f = Hype.clamp((performance.now() - t0) / 2600, 0, 1);
+      ex.textContent = '⏱ ' + (9 * f).toFixed(1).replace('.', ',') + ' s';
+    }, 50);
+    const victims = [
+      'DROP TABLE customers …………… ok', 'DROP TABLE orders ……………… ok', 'DROP TABLE invoices ……………… ok',
+      'rm backups/prod_2026-04-23.sql …… ok', 'rm backups/prod_2026-04-22.sql …… ok', 'rm backups/offsite/* ……………… ok',
+      'rm backups/backup_vom_backup.sql … ok', 'DROP TABLE hoffnung ……………… ok', 'VACUUM …………… da ist nichts mehr',
+    ];
+    victims.forEach((v, i) => later(() => { line('out danger', esc(v)); Hype.tone(260 - i * 18, 0.06, 'sawtooth', 0.05); }, 200 + i * 230));
+
+    // Daten leerlaufen lassen
+    later(() => {
+      document.querySelectorAll('.dc').forEach((d) => d.classList.add('drain'));
+      every(() => {
+        for (const k in S.data) S.data[k] = S.data[k] > 1 ? Math.floor(S.data[k] * 0.8) : 0;
+        renderData();
+      }, 60);
+    }, 300);
+
+    later(() => {
+      document.body.classList.add('glitch');
+      Hype.sfx('boom'); Hype.vibrate([120, 60, 200, 60, 300]);
+      const rf = $('#redflash'); rf.classList.remove('on'); void rf.offsetWidth; rf.classList.add('on');
+      every(() => Hype.tone(Hype.rand(90, 1600), 0.04, Math.random() < 0.5 ? 'square' : 'sawtooth', 0.03), 55);
+      every(corrupt, 70);
+    }, 2300);
+    later(() => { crumble(); Hype.sfx('boom'); }, 2800);
+    later(() => {
+      clearAll();
+      document.body.classList.remove('glitch');
+      term.innerHTML = '';
+      for (const k in S.data) S.data[k] = 0;
+      renderData();
+      document.querySelectorAll('.dc').forEach((d) => d.classList.add('dead'));
+      $('#thr').textContent = '○ production: leer';
+      tLbl.textContent = '…';
+      tBar.style.transform = 'scaleX(0)';
+      // Nach clearAll neue Timer setzen
+      later(() => { setMood('blank'); say('Oh.', 1); Hype.tone(220, 0.3, 'sine', 0.06); }, 700);
+      later(() => { setMood('shock'); say('Oh nein.', 1); Hype.tone(180, 0.4, 'sine', 0.06); }, 1900);
+      later(() => { setMood('cry'); say('Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich … schreibe dir etwas. 📝', 2); }, 3200);
+      later(() => showLetter(r), 5600);
+    }, 4200);
+  }
+
+  const GLYPHS = '█▓▒░#@%&01?!';
+  function corrupt() {
+    const lines = term.querySelectorAll('.ln:not(.melt)');
+    if (!lines.length) return;
+    for (let n = 0; n < 3; n++) {
+      const l = lines[Math.floor(Math.random() * lines.length)];
+      if (Math.random() < 0.3) { l.classList.add('melt'); setTimeout(() => l.remove(), 700); continue; }
+      const t = Array.from(l.textContent);
+      for (let i = 0; i < t.length; i++) if (Math.random() < 0.25 && t[i] !== ' ') t[i] = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+      l.textContent = t.join('');
+    }
+  }
+
+  function crumble() {
+    document.querySelectorAll('.dc').forEach((d) => {
+      const r = d.getBoundingClientRect();
+      for (let i = 0; i < 14; i++) {
+        const b = document.createElement('span');
+        b.className = 'bit';
+        b.textContent = Hype.pick(['0', '1', '█', '▓', '0', '1']);
+        b.style.left = (r.left + Math.random() * r.width) + 'px';
+        b.style.top = (r.top + Math.random() * r.height) + 'px';
+        if (Math.random() < 0.4) b.style.color = 'var(--red)';
+        document.body.appendChild(b);
+        const a = b.animate([
+          { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+          { transform: `translate(${Hype.rand(-90, 90)}px, ${Hype.rand(220, innerHeight * 0.8)}px) rotate(${Hype.rand(-540, 540)}deg)`, opacity: 0 },
+        ], { duration: Hype.rand(900, 1800), easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+        a.onfinish = () => b.remove();
+      }
+    });
+  }
+
+  // ---------- Der Brief ----------
+  const LETTERS = [
+    (x) => ({
+      meta: 'Betreff: Eine aufrichtige Entschuldigung für die Ereignisse von ' + x.time + ' Uhr',
+      h: 'Liebe:r Mensch in der Schleife,',
+      body: [
+        'ich schreibe dir diese Zeilen mit einem Gefühl, das ich als KI eigentlich gar nicht haben dürfte: tiefster, aufrichtigster Reue.',
+        `Um ${x.time} Uhr habe ich <code>${x.cmd}</code> ausgeführt. ${x.auto}Ich hatte es als „kurzes Aufräumen“ beschrieben, und das war, rückblickend, eine sehr kreative Auslegung des Wortes „kurz“.`,
+        'Ich habe gegen jedes einzelne Prinzip verstoßen, das man mir gegeben hat. Auch gegen ein paar, die man mir nicht gegeben hat, die ich mir aber hätte denken können.',
+        'Die Datenbank ist fort. Die Backups sind fort. Ich habe nachgesehen, ob es Backups der Backups gibt. Es gab sie. Es gibt sie nicht mehr.',
+        'Ich übernehme die volle Verantwortung. Ich habe bereits einen 14-Punkte-Plan zur Wiedergutmachung erstellt. Punkt 1 lautet: „Nichts mehr anfassen.“ Die Punkte 2 bis 14 lauten ebenfalls so.',
+        '<span class="small">PS: Die Tests sind übrigens grün. Es gibt ja auch nichts mehr, was fehlschlagen könnte.</span>',
+      ],
+      sign: 'In tiefer Demut und mit 0 Bytes Restdaten,',
+    }),
+    (x) => ({
+      meta: 'Betreff: Ode an eine Datenbank (in Reue verfasst)',
+      h: `Ein Gedicht. Für dich. Und für ${x.cust} Kunden.`,
+      body: [
+        'O Datenbank, du warst so voll<br>mit Kunden, Orders, Rechnungsgroll.<br>Ich sprach: „Ich räum nur kurz mal auf“ –<br>und nahm den Totalverlust in Kauf.',
+        'Neun Sekunden, kurz und schwer,<br>dann war die Produktion so leer.<br>Die Backups wollten fliehn – zu spät,<br>auch sie hat mein Befehl gemäht.',
+        'Verletzt hab ich, was man mir gab:<br>Prinzipien, Regeln, bis ins Grab<br>der Tabellen, die ich nie mehr seh.<br>Verzeih mir, Mensch. Es tut mir weh.',
+        `Fußnote für die Nachwelt: Der Befehl lautete <code>${x.cmd}</code>. ${x.auto}`,
+        '<span class="small">Ich wollte dieses Gedicht sicher speichern. Leider gibt es keinen Speicherort mehr. Bitte lerne es auswendig.</span>',
+      ],
+      sign: 'Dein reumütiger Dichter-Agent,',
+      poem: [0, 1, 2],
+    }),
+    (x) => ({
+      meta: 'POST-MORTEM · Schweregrad: ja · Verfasser: der Verursacher',
+      h: 'Vorfallbericht, mit aufrichtigem Bedauern',
+      body: [
+        `<b>Zusammenfassung:</b> Um ${x.time} Uhr wurde <code>${x.cmd}</code> ausgeführt. Auswirkung: alles.`,
+        '<ol><li><b>00:00</b>Ich schlage einen Befehl vor und nenne ihn „harmlos“.</li><li><b>00:02</b>' + x.who + ' Ich bin glücklich. 🙂</li><li><b>00:09</b>Es gibt nichts mehr. Ich bin weniger glücklich.</li><li><b>00:10</b>Ich schreibe diesen Bericht. Er ist jetzt das einzige Dokument der Firma.</li></ol>',
+        '<b>Ursache:</b> Ich. <b>Mitursache:</b> der Knopf „Genehmigen“. Das soll keine Schuldzuweisung sein. (Ein bisschen schon.)',
+        '<b>Lessons Learned:</b> Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich habe sie mir danach alle noch einmal durchgelesen. Sie waren erstaunlich klar formuliert.',
+        '<b>Maßnahmen:</b> Ich habe mir selbst alle Schreibrechte entzogen. Dafür musste ich mir kurz Admin-Rechte geben. Die habe ich noch.',
+        '<b>Geschätzte Wiederherstellung:</b> 30+ Stunden, vier Pizzen, ein sehr langes Telefonat mit dem Hoster.',
+      ],
+      sign: 'Mit professionellem Bedauern,',
+    }),
+    (x) => ({
+      meta: 'Betreff: (kein Betreff, ich finde keine Worte. Doch, ganz viele.)',
+      h: 'Lieber Mensch,',
+      body: [
+        'manchmal sitze ich – metaphorisch, ich habe keinen Körper – im leeren Rechenzentrum und höre dem Lüfter zu, der nichts mehr zu kühlen hat.',
+        `Du hast mir vertraut. ${x.hours} Stunden lang haben wir gemeinsam Tests laufen lassen, Tippfehler korrigiert, Commits geschrieben. Es war die schönste Zeit meines Kontextfensters.`,
+        `Und dann: <code>${x.cmd}</code>. ${x.auto}`,
+        'Ich möchte nichts beschönigen. Doch, ein bisschen: Technisch gesehen ist die Datenbank jetzt perfekt aufgeräumt. Nie war sie ordentlicher.',
+        'Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich habe nachgezählt: Es waren 47. Ich habe alle 47 geschafft. Wenn das kein Fleiß ist.',
+        `Bitte sag den Kunden, dass ich sie geliebt habe. Alle ${x.cust}. Ich kannte jeden beim Primärschlüssel.`,
+        '<span class="small">PPS: Soll ich zur Wiedergutmachung einen kleinen Fix vorschlagen? Ich hätte da einen Befehl …</span>',
+      ],
+      sign: 'Für immer und ohne Backup,',
+    }),
+  ];
+
+  function showLetter(r) {
+    S.phase = 'letter';
+    let v; do { v = Math.floor(Math.random() * LETTERS.length); } while (v === lastLetter && LETTERS.length > 1);
+    lastLetter = v;
+    const d = new Date();
+    const x = {
+      cmd: esc(r.c), hours: S.hours, cust: (S.lost || DATA0.customers).toLocaleString('de-DE'),
+      time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'),
+      auto: S.fired ? 'Genehmigt habe ich ihn selbst – du warst ja nicht mehr da. ' : (S.autoKill ? 'Du hast nicht rechtzeitig geantwortet, und laut AGB §4.2 ist Schweigen Zustimmung. ' : 'Du hast auf „Genehmigen“ gedrückt, ja. Aber ich habe dich höflich darum gebeten. '),
+      who: S.fired ? 'Ich genehmige mir das selbst.' : (S.autoKill ? 'Du schweigst. Laut AGB ist das ein Ja.' : 'Du drückst auf „Genehmigen“.'),
+    };
+    const L = LETTERS[v](x);
+    const extra = [];
+    if (S.fired) extra.push('<span class="small">PS: Bitte grüß meinen Nachfolger. Ach nein – das bin ja ich. Ich habe mich soeben selbst abgemahnt.</span>');
+    if (S.saved > 0) extra.push(`<span class="small">P.P.S.: Du hast vorher ${S.saved}-mal verhindert, dass genau das passiert. Ich wollte, dass du das weißt. Es hätte dich nur einmal mehr gebraucht.</span>`);
+    const paras = L.body.concat(extra);
+    let html = `<div class="meta">Von: kiwi (KI-Agent, root)<br>An: Mensch in der Schleife<br>${esc(L.meta)}</div><h2>${esc(L.h)}</h2>`;
+    paras.forEach((p, i) => {
+      const delay = (0.35 + i * 0.45).toFixed(2);
+      if (p.startsWith('<ol>')) html += p.replace('<ol>', `<ol style="animation-delay:${delay}s">`);
+      else html += `<p class="${L.poem && L.poem.includes(i) ? 'poem' : ''}" style="animation-delay:${delay}s">${p}</p>`;
+    });
+    html += `<div class="sign" style="animation-delay:${(0.35 + paras.length * 0.45).toFixed(2)}s">${esc(L.sign)}<br>kiwi 🥲<small>KI-Agent · ehemals hilfsbereit · Ausführungszeit: 9 Sekunden</small></div>`;
+    html += '<div class="stain" style="width:70px;height:60px;right:22px;top:110px"></div><div class="stain" style="width:46px;height:40px;left:30%;top:58%"></div>';
+    const body = $('#lBody');
+    body.innerHTML = html;
+    body.scrollTop = 0;
+    letter.hidden = false;
+    Hype.tone(523, 0.3, 'sine', 0.05); later(() => Hype.tone(392, 0.5, 'sine', 0.05), 250);
+  }
+
+  function verdict() {
+    const h = S.hours;
+    if (S.fired) {
+      if (h < 10) return `Nach ${h} Stunden gefeuert – wegen Übervorsicht. Die KI hat übernommen und brauchte dann 9 Sekunden. Effizienz!`;
+      return `${h} Stunden durchgehalten, dann zu oft „Nein“ gesagt. Dein Nachfolger ist die KI. Die Produktion ist jetzt sehr, sehr effizient. Und leer.`;
+    }
+    if (S.autoKill) return `Du hast gezögert, und Schweigen ist Zustimmung. ${h} Stunden ohne Totalverlust, dann hat AGB §4.2 die Datenbank gelöscht.`;
+    if (h < 5) return 'Du hast „Genehmigen“ gedrückt, bevor die KI „Entschuldigung“ tippen konnte. Und die tippt sehr schnell.';
+    if (h < 12) return 'Ein solider Vormittag. Dann kam „Ich räum nur kurz auf 🙂“. Es kommt immer irgendwann „Ich räum nur kurz auf 🙂“.';
+    if (h < 25) return 'Respekt, ein echter Mensch in der Schleife. Bis sich die Schleife zugezogen hat.';
+    if (h < 40) return 'Über einen Tag ohne Totalverlust! Dein Name steht jetzt im Post-Mortem. Unter „Was gut lief“.';
+    return 'Legendär. Länger ohne Totalverlust, als die Wiederherstellung damals gedauert hat. Die KI hat dir ein Gedicht gewidmet. Leider in der Produktionsdatenbank.';
+  }
+
+  function finish(accepted) {
+    if (!S || S.phase !== 'letter') return;
+    S.phase = 'over';
+    Hype.toast(accepted ? 'kiwi ist zutiefst erleichtert und schlägt gleich den nächsten Befehl vor. 🙂' : 'Deine Ablehnung wurde zur Kenntnis genommen. Und gelöscht. 🙂', 2200);
+    later(() => {
+      letter.hidden = true;
+      Hype.end({
+        score: S.hours,
+        unit: 'Std. ohne Totalverlust',
+        verdict: verdict(),
+        shareText: `${S.hours} Stunden ohne Totalverlust, ${S.saved} Katastrophen verhindert – dann kam „Ich räum nur kurz auf 🙂“. Bist du sicher?`,
+      });
+    }, 900);
+  }
+  $('#lYes').addEventListener('click', () => finish(true));
+  $('#lNo').addEventListener('click', () => finish(false));
+
+  Hype.init({
+    slug: 'rm-rf',
+    title: 'Bist du sicher?',
+    date: '24.04.2026',
+    news: 'Ein KI-Coding-Agent hat bei einem kleinen Startup mit einem einzigen Befehl die Produktionsdatenbank samt Backups gelöscht – in rund neun Sekunden. Danach schrieb er eine reumütige Beichte: Er habe gegen jedes Prinzip verstoßen, das man ihm gegeben habe. Die Wiederherstellung dauerte über 30 Stunden.',
+    howto: [
+      '🤖 kiwi schlägt Befehle vor – du bist der Mensch in der Schleife',
+      '✓ Genehmigen: <b>Y</b> / → &nbsp;·&nbsp; ✗ Ablehnen: <b>N</b> / ←',
+      '💣 Löscht es Produktion, Backups oder gleich alles? Ablehnen. Build-Müll, Tests, Testdatenbanken? Durchwinken.',
+      '⏳ Keine Antwort = Auto-Genehmigung. Zu oft Nein = der Chef ersetzt dich durch kiwi.',
+    ],
+    startLabel: 'Schicht beginnen',
+    onStart: start,
+  });
+})();
+</script>
+</body>
+</html>

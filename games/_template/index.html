@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Template</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  /* spielspezifische Styles */
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudScore">0</span><span id="hudTime">30s</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+// Minimales Referenzspiel: Ziele antippen, 30 Sekunden.
+const W = 400, H = 700;               // logische Spielfläche (Hochformat)
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+let state = null;
+
+function start() {
+  state = { score: 0, t: 30, target: newTarget(), running: true, last: performance.now() };
+  requestAnimationFrame(loop);
+}
+function newTarget() { return { x: Hype.rand(40, W - 40), y: Hype.rand(80, H - 40), r: 30 }; }
+
+cv.addEventListener('pointerdown', (e) => {
+  if (!state || !state.running) return;
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  const t = state.target;
+  if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + 10) { state.score++; Hype.sfx('coin'); state.target = newTarget(); }
+  else Hype.sfx('bad');
+});
+
+function loop(now) {
+  if (!state.running) return;
+  const dt = Math.min(0.05, (now - state.last) / 1000); state.last = now;
+  state.t -= dt;
+  if (state.t <= 0) {
+    state.running = false;
+    Hype.end({ score: state.score, unit: 'Treffer', verdict: state.score > 20 ? 'Stark!' : 'Da geht noch was.' });
+    return;
+  }
+  ctx.fillStyle = '#0e0e13'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(state.target.x, state.target.y, state.target.r, 0, 7); ctx.fill();
+  document.getElementById('hudScore').textContent = state.score;
+  document.getElementById('hudTime').textContent = Math.ceil(state.t) + 's';
+  requestAnimationFrame(loop);
+}
+
+Hype.init({
+  slug: '_template',
+  title: 'Template',
+  date: '26.11.2026',
+  news: 'Kurz: was ist passiert und warum lacht das Internet.',
+  howto: ['👆 Tippe die gelben Kreise an', '⏱️ 30 Sekunden'],
+  onStart: start,
+});
+</script>
+</body>
+</html>

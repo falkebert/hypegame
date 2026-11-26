@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Er nimmt jeden Job</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #060914; }
+  #app { position: fixed; inset: 0; margin: auto; width: 100%; max-width: 520px; max-height: 940px; display: flex; flex-direction: column; overflow: hidden; background: #0a1022; }
+  @media (min-width: 540px) { #app { border-left: 1px solid #1e2944; border-right: 1px solid #1e2944; } }
+  #spacer { flex: 0 0 52px; }
+  .hype-hud { z-index: 31; }
+  #hudLost.warn { background: rgba(255,46,77,.85); border-color: #ff2e4d; animation: hudPulse .4s infinite alternate; }
+  @keyframes hudPulse { to { transform: scale(1.08); } }
+  .hype-hud .bump { animation: hb .3s ease; }
+  @keyframes hb { 40% { transform: scale(1.3); } }
+
+  /* ---------- Bühne / Stadt ---------- */
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden;
+    background: radial-gradient(circle at 82% 10%, rgba(255,240,200,.18) 0 4%, transparent 4.5%), radial-gradient(ellipse at 50% 120%, #2b1d52 0%, transparent 60%), linear-gradient(#0b1230, #141a3d 60%, #1d1747); }
+  #stars { position: absolute; inset: 0; background-image: radial-gradient(1px 1px at 10% 20%, #fff8, transparent), radial-gradient(1px 1px at 30% 8%, #fff6, transparent), radial-gradient(1.5px 1.5px at 62% 14%, #fff9, transparent), radial-gradient(1px 1px at 90% 30%, #fff6, transparent), radial-gradient(1px 1px at 72% 4%, #fff7, transparent), radial-gradient(1px 1px at 4% 6%, #fff6, transparent); }
+  .beam { position: absolute; bottom: -10%; width: 80px; height: 130%; transform-origin: 50% 100%; background: linear-gradient(to top, rgba(160,200,255,.22), rgba(160,200,255,0) 85%); clip-path: polygon(42% 100%, 58% 100%, 100% 0, 0 0); mix-blend-mode: screen; }
+  #beamL { left: 8%; animation: sweepL 7s ease-in-out infinite alternate; }
+  #beamR { right: 8%; animation: sweepR 8s ease-in-out infinite alternate; }
+  @keyframes sweepL { from { transform: rotate(-28deg); } to { transform: rotate(18deg); } }
+  @keyframes sweepR { from { transform: rotate(26deg); } to { transform: rotate(-20deg); } }
+  .side { position: absolute; bottom: 0; width: 18%; background: #0d1328; box-shadow: inset 0 0 0 1px #1a2342;
+    background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(255,214,120,.12) 10px 16px, transparent 16px 26px), repeating-linear-gradient(transparent 0 14px, #0d1328 14px 24px); }
+  #sideL { left: -4%; height: 62%; } #sideR { right: -4%; height: 74%; }
+
+  #tower { position: absolute; left: 12px; right: 12px; top: 10px; bottom: 0; display: flex; flex-direction: column; }
+  #sign { align-self: center; flex: 0 0 auto; margin-bottom: 8px; padding: 6px 14px; border-radius: 8px; background: #120a20; border: 2px solid #ff4fa3; color: #ff8fc8; font: 800 16px var(--font); letter-spacing: .14em; text-shadow: 0 0 8px #ff4fa3, 0 0 16px #ff4fa3; box-shadow: 0 0 16px rgba(255,79,163,.45), inset 0 0 10px rgba(255,79,163,.3); animation: neon 5s infinite; white-space: nowrap; }
+  @keyframes neon { 0%, 18%, 22%, 60%, 100% { opacity: 1; } 20%, 62% { opacity: .45; } }
+  #grid { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(5, 1fr); gap: 8px; padding: 10px; border-radius: 10px 10px 0 0;
+    background: linear-gradient(90deg, #18213e, #1f2a4d 50%, #18213e); box-shadow: 0 0 0 3px #26325a, 0 0 40px rgba(0,0,0,.6); }
+  .win { position: relative; border-radius: 7px; overflow: hidden; background: linear-gradient(#0f1830, #0b1226); box-shadow: inset 0 0 0 3px #2c3a64; cursor: pointer; touch-action: manipulation; }
+  .win.lit { background: linear-gradient(#3a3320, #2a2416); box-shadow: inset 0 0 0 3px #2c3a64, inset 0 0 24px rgba(255,200,90,.25); }
+  .win .decor { position: absolute; left: 8px; bottom: 4px; font-size: 22px; opacity: .3; pointer-events: none; }
+  .win::after { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 3px; margin-left: -1.5px; background: #2c3a64; opacity: .6; pointer-events: none; }
+
+  /* Karten */
+  .card { position: absolute; inset: 5px; z-index: 2; border-radius: 6px; padding: 8px 4px 9px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: #fff7e6; color: #1b1420; box-shadow: 0 3px 0 #c9b88f; animation: cardIn .28s cubic-bezier(.2,1.7,.4,1); }
+  .card::before { content: ''; position: absolute; top: 5px; left: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ff2e4d; box-shadow: 0 1px 0 #8a0f22; }
+  @keyframes cardIn { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
+  .card .em { font-size: clamp(22px, 6.4vw, 32px); line-height: 1.05; }
+  .card .tt { font-size: clamp(14px, 3.9vw, 17px); font-weight: 800; line-height: 1.08; margin-top: 3px; hyphens: manual; }
+  .card .pips { position: absolute; top: 4px; right: 5px; font: 700 14px var(--mono); color: #d1213b; letter-spacing: 1px; line-height: 1; }
+  .card .bar { position: absolute; left: 0; bottom: 0; height: 7px; width: 0; background: linear-gradient(90deg, #ff8a2e, #ff2e4d); }
+  .card.hit { animation: hit .14s ease; }
+  @keyframes hit { 50% { transform: scale(.9) rotate(-3deg); } }
+  .card.targeted { box-shadow: 0 3px 0 #c9b88f, 0 0 0 3px #ff2e4d; }
+  .card.mine { background: #ff2e4d; color: #fff; box-shadow: 0 3px 0 #8a0f22, 0 0 22px rgba(255,46,77,.9); animation: cardIn .28s cubic-bezier(.2,1.7,.4,1), mineP .35s .3s infinite alternate; }
+  .card.mine .pips { color: #ffd43b; }
+  @keyframes mineP { to { transform: scale(1.05); } }
+  .card.pap { background: #ffd43b; box-shadow: 0 3px 0 #a88a12, 0 0 18px rgba(255,212,59,.7); }
+  .card.decoy { background: #8d93a8; color: #20222b; box-shadow: 0 3px 0 #5b6075; }
+  .card.decoy::after, .card.his::after, .card.won::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 2px 6px; border: 3px solid currentColor; border-radius: 6px; font: 800 14px var(--font); letter-spacing: .06em; background: rgba(255,255,255,.1); white-space: nowrap; }
+  .card.decoy::after { content: 'VERGEBEN'; color: #6b0f1e; }
+  .card.decoy.no { animation: no .3s ease; }
+  @keyframes no { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .card.won { animation: wonOut .5s ease forwards; }
+  .card.won::after { content: 'DEINS ✓'; color: #0f8a46; background: #e9ffef; font-size: 16px; }
+  @keyframes wonOut { 0% { transform: scale(1.12); } 60% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(.6) translateY(-30px); opacity: 0; } }
+  .card.his { background: #15101f; color: #f4f2ee; box-shadow: 0 3px 0 #000; animation: hisIn .3s ease; }
+  .card.his .em, .card.his .pips, .card.his .bar { opacity: .25; }
+  .card.his::after { content: 'VERGEBEN'; color: #ff2e4d; background: rgba(0,0,0,.4); }
+  @keyframes hisIn { from { transform: rotateY(90deg); } }
+  .card.gone { animation: fadeOut .35s ease forwards; }
+  @keyframes fadeOut { to { opacity: 0; transform: scale(.8); } }
+
+  /* Pattinson-Figuren */
+  #actors { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  .pat { position: absolute; left: 0; top: 0; width: 54px; height: 72px; will-change: transform; }
+  .pat .body { width: 100%; height: 100%; transform-origin: 50% 100%; }
+  .pat.flip .body svg { transform: scaleX(-1); }
+  .pat.moving .body { animation: walk .32s ease-in-out infinite alternate; }
+  @keyframes walk { from { transform: rotate(-6deg) translateY(0); } to { transform: rotate(6deg) translateY(-4px); } }
+  .pat.sign .body { animation: scribble .18s ease-in-out infinite alternate; }
+  @keyframes scribble { to { transform: rotate(3deg) translateX(2px); } }
+  .pat.spawn .body { animation: spawn .5s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes spawn { from { transform: scale(0) rotate(-180deg); } }
+  .pat.frozen .body { transform: rotate(-4deg) scale(1.05); filter: drop-shadow(0 0 8px #fff); }
+  .pat svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.6)); }
+  .pat .bub { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 2px; background: #fff; color: #15101f; font-size: 14px; font-weight: 800; padding: 3px 7px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.5); display: none; }
+  .pat .bub.on { display: block; animation: bubIn .2s ease; }
+  @keyframes bubIn { from { transform: translateX(-50%) scale(.5); } }
+  .pat .tag { position: absolute; right: -4px; top: 18px; font: 700 14px var(--mono); color: #ffd43b; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+
+  .plus { position: absolute; z-index: 7; font: 800 22px var(--font); color: #3ddc84; text-shadow: 0 2px 4px #000; pointer-events: none; transform: translate(-50%, -50%); animation: plusUp .8s ease-out forwards; }
+  .plus.bad { color: #ff4d64; }
+  @keyframes plusUp { to { transform: translate(-50%, -150%); opacity: 0; } }
+
+  /* Eilmeldung */
+  #news { position: absolute; left: 10px; right: 10px; top: 6px; z-index: 12; display: flex; align-items: stretch; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.6); transform: translateY(-140%); transition: transform .25s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
+  #news.on { transform: none; }
+  #news b { flex: 0 0 auto; background: #ff2e4d; color: #fff; font: 800 14px var(--mono); letter-spacing: .08em; padding: 10px 9px; display: flex; align-items: center; }
+  #news span { flex: 1; background: #fff7e6; color: #15101f; font-weight: 800; font-size: 16px; line-height: 1.2; padding: 8px 10px; display: flex; align-items: center; }
+  #news.alert b { background: #ffd43b; color: #15101f; }
+  #news.alert span { background: #15101f; color: #ffd43b; }
+  #news.info b { background: #4dabf7; }
+
+  #flash { position: absolute; inset: 0; z-index: 11; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.go { animation: flash 3s ease-out; }
+  @keyframes flash { 0%, 10%, 20%, 30% { opacity: 0; } 4%, 14%, 24% { opacity: .85; } 34% { opacity: .5; } 100% { opacity: 0; } }
+  #stage.alarm::after { content: ''; position: absolute; inset: 0; z-index: 10; pointer-events: none; box-shadow: inset 0 0 60px 10px rgba(255,46,77,.6); animation: alarm .4s infinite alternate; }
+  @keyframes alarm { from { opacity: .3; } }
+  #stage.shake { animation: shake .32s; }
+  @keyframes shake { 25% { transform: translate(-5px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-3px, 1px); } }
+  #stage.over #grid { filter: saturate(.3) brightness(.6); transition: filter .5s; }
+  #finale { position: absolute; left: 16px; right: 16px; top: 40%; z-index: 13; transform: translateY(-50%) scale(.6) rotate(-4deg); opacity: 0; transition: transform .3s cubic-bezier(.2,1.6,.4,1), opacity .2s; text-align: center; pointer-events: none; }
+  #stage.over #finale { opacity: 1; transform: translateY(-50%) rotate(-4deg); }
+  #finale div { display: inline-block; background: #15101f; color: #fff; border: 4px solid #ff2e4d; border-radius: 14px; padding: 12px 16px; font-size: clamp(22px, 7vw, 32px); font-weight: 800; line-height: 1.1; box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+  #finale small { display: block; font: 700 14px var(--mono); color: #ff8fa0; margin-bottom: 6px; letter-spacing: .1em; }
+
+  /* Ticker */
+  #ticker { flex: 0 0 auto; height: calc(44px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: stretch; background: #15101f; border-top: 2px solid #ff2e4d; overflow: hidden; }
+  #ticker b { flex: 0 0 auto; z-index: 2; background: #ff2e4d; color: #fff; font: 800 14px var(--mono); letter-spacing: .08em; padding: 0 10px; display: flex; align-items: center; }
+  #tickWrap { position: relative; flex: 1; overflow: hidden; }
+  #tickTrack { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; font-size: 15px; font-weight: 700; color: #f4f2ee; will-change: transform; }
+</style>
+</head>
+<body>
+<div class="hype-hud"><span id="hudKept">💼 0</span><span id="hudLost">🤵 0/10</span></div>
+<div id="app">
+  <div id="spacer"></div>
+  <div id="stage">
+    <div id="stars"></div>
+    <div class="beam" id="beamL"></div><div class="beam" id="beamR"></div>
+    <div class="side" id="sideL"></div><div class="side" id="sideR"></div>
+    <div id="tower">
+      <div id="sign">OFFENE STELLEN</div>
+      <div id="grid"><div id="actors"></div></div>
+    </div>
+    <div id="news"><b>BREAKING</b><span id="newsTxt"></span></div>
+    <div id="flash"></div>
+    <div id="finale"><div><small>EILMELDUNG</small><span id="finTxt"></span></div></div>
+  </div>
+  <div id="ticker"><b>+++ NEWS</b><div id="tickWrap"><div id="tickTrack"></div></div></div>
+</div>
+
+<script src="../../shared/hype.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const { rand, pick, shuffle, clamp } = Hype;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const SH = '­'; // weiches Trennzeichen
+  const plain = (s) => s.replace(/­/g, '');
+
+  const COLS = 3, ROWS = 5, N = COLS * ROWS, MAX_LOST = 10;
+
+  // t = Kartentitel, e = Emoji, h = „Pattinson ist …“, n = nötige Taps
+  const JOBS = [
+    { t: 'Barista', e: '☕', h: 'der neue Barista', n: 1 },
+    { t: 'Snoopy (Stimme)', e: '🐶', h: 'die neue Stimme von Snoopy', n: 1 },
+    { t: 'Quarter' + SH + 'back', e: '🏈', h: 'der neue Quarterback', n: 2 },
+    { t: 'Nvidia-CEO', e: '💻', h: 'der neue Nvidia-CEO. Lederjacke inklusive', n: 3 },
+    { t: 'Bundes' + SH + 'kanzler', e: '🦅', h: 'der neue Bundeskanzler', n: 3 },
+    { t: 'Wetterfee', e: '🌦️', h: 'die neue Wetterfee', n: 1 },
+    { t: 'Pinguin in Grönland', e: '🐧', h: 'der erste Pinguin in Grönland', n: 1 },
+    { t: 'Papst', e: '⛪', h: 'der neue Papst', n: 3 },
+    { t: 'Bus' + SH + 'fahrer', e: '🚌', h: 'der neue Busfahrer der Linie 7', n: 1 },
+    { t: 'Bade' + SH + 'meister', e: '🏊', h: 'der neue Bademeister', n: 1 },
+    { t: 'Zahnarzt', e: '🦷', h: 'dein neuer Zahnarzt', n: 2 },
+    { t: 'Haus' + SH + 'meister', e: '🧹', h: 'der neue Hausmeister', n: 1 },
+    { t: 'Influencer', e: '📱', h: 'der neue Fitness-Influencer', n: 1 },
+    { t: 'Steuer' + SH + 'berater', e: '🧾', h: 'dein neuer Steuerberater', n: 2 },
+    { t: 'Pizza' + SH + 'bote', e: '🍕', h: 'der neue Pizzabote', n: 1 },
+    { t: 'Klassen' + SH + 'lehrer 3b', e: '✏️', h: 'der neue Klassenlehrer der 3b', n: 2 },
+    { t: 'Tatort-Kommissar', e: '🔎', h: 'der neue Tatort-Kommissar', n: 2 },
+    { t: 'Glühwein' + SH + 'stand', e: '🍷', h: 'der neue Glühweinverkäufer', n: 1 },
+    { t: 'Weihnachts' + SH + 'mann', e: '🎅', h: 'der neue Weihnachtsmann. Kinder: „Warum guckt er so traurig?“', n: 2 },
+    { t: 'Schorn' + SH + 'stein' + SH + 'feger', e: '🎩', h: 'der neue Schornsteinfeger', n: 1 },
+    { t: 'Bäcker', e: '🥨', h: 'der neue Bäcker um die Ecke', n: 1 },
+    { t: 'Techno-DJ', e: '🎧', h: 'der neue Techno-DJ', n: 1 },
+    { t: 'Nachrichten' + SH + 'sprecher', e: '📺', h: 'der neue Nachrichtensprecher', n: 2 },
+    { t: 'Astronaut', e: '🚀', h: 'der neue Astronaut auf der ISS', n: 2 },
+    { t: 'Imker', e: '🐝', h: 'der neue Imker', n: 1 },
+    { t: 'Schieds' + SH + 'richter', e: '🟨', h: 'der neue Schiedsrichter', n: 1 },
+    { t: 'Taxi' + SH + 'fahrer', e: '🚕', h: 'der neue Taxifahrer', n: 1 },
+    { t: 'Paket' + SH + 'bote', e: '📦', h: 'der neue Paketbote. Du wurdest „nicht angetroffen“', n: 1 },
+    { t: 'Ampel' + SH + 'männchen', e: '🚦', h: 'das neue Ampelmännchen', n: 1 },
+    { t: 'Garten' + SH + 'zwerg', e: '🍄', h: 'der neue Gartenzwerg', n: 1 },
+    { t: 'Navi-Stimme', e: '🗺️', h: 'die neue Navi-Stimme. „Bitte wenden. Seufz.“', n: 1 },
+    { t: 'KI-Chatbot', e: '🤖', h: 'der neue KI-Chatbot. Die KI ist sauer', n: 2 },
+    { t: 'Schach' + SH + 'welt' + SH + 'meister', e: '♟️', h: 'der neue Schachweltmeister', n: 3 },
+    { t: 'Oster' + SH + 'hase', e: '🐰', h: 'der neue Osterhase', n: 1 },
+    { t: 'Rentier Nr. 9', e: '🦌', h: 'das neue Rentier Nr. 9', n: 1 },
+    { t: 'Bundes' + SH + 'trainer', e: '⚽', h: 'der neue Bundestrainer', n: 3 },
+    { t: 'ESC-Act', e: '🎤', h: 'Deutschlands neuer ESC-Act. Null Punkte, aber dieser Blick', n: 2 },
+    { t: 'Kassierer', e: '🛒', h: 'der neue Kassierer. „Sammeln Sie Punkte?“', n: 1 },
+    { t: 'Zug' + SH + 'begleiter', e: '🚆', h: 'der neue Zugbegleiter. Verspätung: 13 Minuten', n: 1 },
+    { t: 'Trau' + SH + 'zeuge', e: '💍', h: 'der Trauzeuge deines Bruders', n: 1 },
+    { t: 'Freund deiner Ex', e: '💔', h: 'der neue Freund deiner Ex', n: 1 },
+    { t: 'Mona-Lisa-Modell', e: '🖼️', h: 'das neue Modell für die Mona Lisa', n: 2 },
+    { t: 'Fledermaus-Detektiv', e: '🦇', h: 'schon wieder der Fledermaus-Detektiv', n: 2 },
+    { t: 'Vampir (Teilzeit)', e: '🧛', h: 'wieder Vampir. Teilzeit', n: 1 },
+    { t: 'Bürger' + SH + 'meister', e: '🏰', h: 'der neue Bürgermeister von Castrop-Rauxel', n: 2 },
+    { t: 'Mars-Rover', e: '🛰️', h: 'der neue Mars-Rover', n: 2 },
+    { t: 'Kuckucks' + SH + 'uhr', e: '🕰️', h: 'die neue Kuckucksuhr. „Kuckuck.“ Pause. „Seufz.“', n: 1 },
+    { t: 'Tamagotchi', e: '🥚', h: 'jetzt dein Tamagotchi', n: 1 },
+    { t: 'Elfmeter' + SH + 'schütze', e: '🥅', h: 'der neue Elfmeterschütze', n: 1 },
+    { t: 'Tages' + SH + 'schau-Gong', e: '🔔', h: 'der neue Tagesschau-Gong', n: 1 },
+    { t: 'Döner' + SH + 'mann', e: '🥙', h: 'dein neuer Dönermann. „Mit allem? Mit Schwermut.“', n: 1 },
+    { t: 'Bachelor', e: '🌹', h: 'der neue Bachelor. Alle Rosen gehen an ihn selbst', n: 1 },
+    { t: 'Dorf' + SH + 'polizist', e: '👮', h: 'der neue Dorfpolizist', n: 1 },
+    { t: 'Yoga-Lehrer', e: '🧘', h: 'dein neuer Yoga-Lehrer. Pose: „Grübelnder Hund“', n: 1 },
+  ];
+  const MINE = { t: 'DEIN JOB', e: '🪪', h: 'jetzt du', n: 3 };
+  const PAP = { t: 'Paparazzi', e: '📸', n: 1 };
+  const DECOY = { t: 'Geheim' + SH + 'agent', e: '🕶️', n: 1 };
+  const SUFFIX = ['Fans gespalten', '69 Mio. Aufrufe', 'Kritiker loben den Blick', 'Agentur schweigt', 'seine Frisur auch', 'Internet: „Natürlich.“', 'Gage unbekannt', 'Casting dauerte 4 Sekunden'];
+  const DECOR = ['🪴', '🖥️', '🗄️', '☕', '📎', '🖨️', '', '', ''];
+
+  const PAT_SVG = `<svg viewBox="0 0 60 80" aria-hidden="true">
+    <path d="M7 80 Q9 56 30 53 Q51 56 53 80 Z" fill="#14141c"/>
+    <path d="M24 54 L30 72 L36 54 Z" fill="#f4f2ee"/>
+    <path d="M23.5 54 L30 72 L19 62 Z M36.5 54 L30 72 L41 62 Z" fill="#262633"/>
+    <path d="M25 57 L30 59.5 L35 57 L35 62 L30 59.5 L25 62 Z" fill="#0b0b10"/>
+    <rect x="25" y="43" width="10" height="12" fill="#e2b18c"/>
+    <path d="M17 26 Q17 10 30 10 Q43 10 43 26 L42 36 Q40 47 30 49 Q20 47 18 36 Z" fill="#f1c9a5"/>
+    <path d="M18.5 35 Q21 47 30 49 Q39 47 41.5 35 Q36 41.5 30 41.5 Q24 41.5 18.5 35 Z" fill="#6b4a3a" opacity=".22"/>
+    <path d="M14 25 Q11 10 19 6 Q22 -1 30 3 Q36 -2 41 5 Q50 7 47 18 Q46 24 43 27.5 Q42.5 18 37 15.5 Q34 21 27 18 Q24 22.5 20 19.5 Q18 23 17.2 28.5 Z" fill="#2b2018"/>
+    <path d="M28 17 Q25.5 24 22 26.5 M33 16 Q33 20 31 22" stroke="#2b2018" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M20 24.8 L28 27.2 M40 24.8 L32 27.2" stroke="#2b2018" stroke-width="2.8" stroke-linecap="round"/>
+    <ellipse cx="24.5" cy="30.4" rx="2.3" ry="1.25" fill="#2a2a35"/><ellipse cx="35.5" cy="30.4" rx="2.3" ry="1.25" fill="#2a2a35"/>
+    <path d="M21.6 29.4 Q24.5 28 27.4 29.4 M32.6 29.4 Q35.5 28 38.4 29.4" stroke="#b98a6c" stroke-width="1.3" fill="none"/>
+    <path d="M30 31 L28.8 37 L31.6 37.6" stroke="#c99a7c" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M26 42.3 Q30 41 34 42.3" stroke="#9a5f50" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  </svg>`;
+
+  // ---------- DOM ----------
+  const stage = $('#stage'), grid = $('#grid'), actors = $('#actors');
+  const hudKept = $('#hudKept'), hudLost = $('#hudLost');
+  const news = $('#news'), newsTag = news.querySelector('b'), newsTxt = $('#newsTxt');
+  const flashEl = $('#flash'), finTxt = $('#finTxt');
+  const tickWrap = $('#tickWrap'), tickTrack = $('#tickTrack');
+  const wins = [];
+  for (let i = 0; i < N; i++) {
+    const w = document.createElement('div');
+    w.className = 'win' + (Math.random() < 0.45 ? ' lit' : '');
+    w.dataset.i = i;
+    const d = document.createElement('span'); d.className = 'decor'; d.textContent = pick(DECOR); w.appendChild(d);
+    grid.appendChild(w); wins.push(w);
+  }
+
+  // Geometrie: Fensterzentren in px (relativ zum Grid)
+  let geo = { x0: 0, y0: 0, px: 1, py: 1 };
+  function measure() {
+    const a = wins[0], b = wins[1], c = wins[COLS];
+    geo = { x0: a.offsetLeft + a.offsetWidth / 2, y0: a.offsetTop + a.offsetHeight / 2, px: b.offsetLeft - a.offsetLeft || 1, py: c.offsetTop - a.offsetTop || 1 };
+  }
+  addEventListener('resize', measure);
+  const toPx = (x, y) => [geo.x0 + (x - 0.5) * geo.px, geo.y0 + (y - 0.5) * geo.py];
+  const cellXY = (i) => [(i % COLS) + 0.5, Math.floor(i / COLS) + 0.5];
+
+  // ---------- Zustand ----------
+  let S = null, rafId = 0, timers = [], newsTimer = 0, tickX = 0;
+  const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+
+  function clonesFor(t) { return t < 12 ? 1 : t < 26 ? 2 : t < 42 ? 3 : t < 60 ? 4 : t < 80 ? 5 : t < 100 ? 6 : t < 120 ? 7 : 8; }
+
+  // ---------- Eilmeldung & Ticker ----------
+  function showNews(text, kind = '', ms = 1900) {
+    newsTag.textContent = kind === 'alert' ? 'ACHTUNG' : kind === 'info' ? 'EILMELDUNG' : 'BREAKING';
+    newsTxt.textContent = text;
+    news.className = kind; void news.offsetWidth; news.classList.add('on');
+    clearTimeout(newsTimer); newsTimer = setTimeout(() => news.classList.remove('on'), ms);
+  }
+  const TICK_START = ['Amazon MGM: Robert Pattinson wird der neue James Bond', 'Verkündungs-Post knackt 69 Mio. Aufrufe in unter zwei Tagen', 'Internet: „Die KI nimmt mir nicht den Job weg. Robert Pattinson schon.“'];
+  function setTicker(items) { tickTrack.textContent = '+++ ' + items.join(' +++ ') + ' +++'; }
+  function addTicker(line) { S.tick.push(line); if (S.tick.length > 6) S.tick.shift(); setTicker(S.tick); }
+
+  // ---------- Effekte ----------
+  function plus(i, text, bad) {
+    const [x, y] = toPx(...cellXY(i));
+    const d = document.createElement('div'); d.className = 'plus' + (bad ? ' bad' : ''); d.textContent = text;
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+    actors.appendChild(d); setTimeout(() => d.remove(), 820);
+  }
+  function shake() { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+  function bumpEl(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  function hud() {
+    hudKept.textContent = '💼 ' + S.kept;
+    hudLost.textContent = '🤵 ' + S.lost + '/' + MAX_LOST;
+    hudLost.classList.toggle('warn', S.lost >= MAX_LOST - 3);
+  }
+
+  // ---------- Karten ----------
+  function freeWindows() {
+    const out = [];
+    for (let i = 0; i < N; i++) if (!S.cards[i] && S.busy[i] <= 0) out.push(i);
+    return out;
+  }
+  function placeCard(kind, job, i) {
+    if (i == null) { const fw = freeWindows(); if (!fw.length) return null; i = pick(fw); }
+    const el = document.createElement('div');
+    el.className = 'card' + (kind === 'job' ? '' : ' ' + kind);
+    el.innerHTML = `<div class="em"></div><div class="tt"></div><div class="pips"></div><div class="bar"></div>`;
+    el.querySelector('.em').textContent = job.e;
+    el.querySelector('.tt').textContent = job.t;
+    const c = { i, kind, job, n: job.n, done: 0, sign: 0, claim: null, dead: false, life: kind === 'pap' ? 5 : kind === 'decoy' ? 3.6 : null, el, bar: el.querySelector('.bar'), pips: el.querySelector('.pips'), signing: false };
+    wins[i].appendChild(el);
+    S.cards[i] = c; updPips(c);
+    return c;
+  }
+  function updPips(c) { c.pips.textContent = c.n > 1 ? '●'.repeat(c.done) + '○'.repeat(c.n - c.done) : ''; }
+  function clearCard(c, delay, busyFor) {
+    c.dead = true;
+    S.busy[c.i] = busyFor;
+    setTimeout(() => { c.el.remove(); }, delay);
+    if (S.cards[c.i] === c) S.cards[c.i] = null;
+  }
+  function spawnJob() {
+    if (!S.pool.length) S.pool = shuffle(JOBS);
+    // später öfter große Jobs (mehrere Taps)
+    let idx = S.pool.length - 1;
+    if (S.t > 35 && Math.random() < Math.min(0.55, S.t / 200)) { const j = S.pool.findIndex((x) => x.n > 1); if (j >= 0) idx = j; }
+    const job = S.pool.splice(idx, 1)[0];
+    if (!placeCard('job', job)) S.pool.unshift(job);
+  }
+
+  // Spieler tippt ein Fenster
+  grid.addEventListener('pointerdown', (e) => {
+    if (!S || !S.running) return;
+    const w = e.target.closest('.win'); if (!w) return;
+    e.preventDefault();
+    const c = S.cards[+w.dataset.i];
+    if (!c || c.dead) return;
+    if (c.kind === 'decoy') {
+      c.el.classList.remove('no'); void c.el.offsetWidth; c.el.classList.add('no');
+      Hype.sfx('bad'); Hype.vibrate(30);
+      showNews('Geheimagent? Längst vergeben. Rate mal, an wen.', 'info', 1500);
+      return;
+    }
+    c.done++;
+    c.el.classList.remove('hit'); void c.el.offsetWidth; c.el.classList.add('hit');
+    if (c.done < c.n) { updPips(c); Hype.tone(520 + c.done * 160, 0.05, 'square', 0.05); return; }
+    // geschafft
+    updPips(c);
+    if (c.kind === 'pap') { paparazzi(c); return; }
+    c.el.classList.add('won');
+    clearCard(c, 500, 0.5);
+    S.kept++; S.keptList.push(plain(c.job.t));
+    plus(c.i, '+1');
+    Hype.sfx('coin'); Hype.vibrate(15);
+    bumpEl(hudKept); hud();
+    if (c.kind === 'mine') {
+      stage.classList.remove('alarm');
+      showNews('Puh. Dein Job bleibt deiner. Vorerst.', 'info', 1600);
+      Hype.sfx('win');
+    }
+  });
+
+  function paparazzi(c) {
+    c.el.classList.add('won');
+    clearCard(c, 500, 0.5);
+    S.frozen = 3;
+    flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
+    [0, 280, 560, 900].forEach((d) => setTimeout(() => { Hype.tone(2400, 0.03, 'square', 0.05); Hype.tone(900, 0.06, 'triangle', 0.04); }, d));
+    showNews('Paparazzi! Alle Pattinsons müssen jetzt erst mal grüblerisch gucken.', 'info', 2200);
+  }
+
+  // ---------- Pattinsons ----------
+  function addPat() {
+    const n = S.pats.length + 1;
+    const el = document.createElement('div');
+    el.className = 'pat spawn';
+    el.innerHTML = `<div class="bub"></div><div class="body">${PAT_SVG}</div>` + (n > 1 ? `<span class="tag">#${n}</span>` : '');
+    actors.appendChild(el);
+    const p = { n, x: rand(0.4, COLS - 0.4), y: n === 1 ? -0.1 : rand(0.3, ROWS - 0.3), state: 'idle', t: 0, target: null, el, bub: el.querySelector('.bub'), flip: false, spd: rand(0.9, 1.1), wx: null, wy: null, cls: '' };
+    setTimeout(() => el.classList.remove('spawn'), 520);
+    S.pats.push(p);
+    if (n > 1) {
+      showNews(`Es gibt jetzt ${n} Pattinsons. Die Agentur nennt es „Franchise“.`, 'info', 1800);
+      Hype.sfx('jump');
+    }
+    return p;
+  }
+  function bubble(p, text) {
+    if (p.bubText === text) return;
+    p.bubText = text;
+    p.bub.textContent = text || '';
+    p.bub.classList.toggle('on', !!text);
+  }
+  function setState(p, st, t = 0) { p.state = st; p.t = t; }
+  function release(p) { if (p.target && p.target.claim === p) p.target.claim = null; p.target = null; }
+  function pickTarget(p) {
+    let best = null, bd = 1e9;
+    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine');
+    if (mine) return mine;
+    for (const c of S.cards) {
+      if (!c || c.dead || c.kind !== 'job') continue;
+      if (c.claim && c.claim !== p) continue;
+      const [cx, cy] = cellXY(c.i), d = Math.hypot(cx - p.x, cy - p.y);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  const spot = (c) => { const [x, y] = cellXY(c.i); return [x + 0.27, y + 0.12]; };
+
+  function updatePat(p, dt, speed, signTime) {
+    if (S.frozen > 0) { bubble(p, '📸 *grübelt*'); p.cls = 'frozen'; return; }
+    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine');
+    switch (p.state) {
+      case 'idle': {
+        const c = pickTarget(p);
+        if (c) { release(p); p.target = c; if (c.kind === 'job') c.claim = p; setState(p, 'move'); bubble(p, ''); break; }
+        if (p.wx == null || Math.hypot(p.wx - p.x, p.wy - p.y) < 0.05) { p.wx = rand(0.3, COLS - 0.3); p.wy = rand(0.2, ROWS - 0.3); }
+        moveTo(p, p.wx, p.wy, speed * 0.35 * dt);
+        bubble(p, '');
+        p.cls = 'moving';
+        break;
+      }
+      case 'move': {
+        const c = p.target;
+        if (!c || c.dead) { release(p); setState(p, 'sulk', 0.5); bubble(p, '…'); break; }
+        if (mine && c !== mine) { release(p); p.target = mine; }
+        const [tx, ty] = spot(p.target);
+        const boost = p.target.kind === 'mine' ? 1.25 : 1;
+        if (moveTo(p, tx, ty, speed * p.spd * boost * dt)) { setState(p, 'sign'); bubble(p, '✍️'); }
+        p.cls = 'moving';
+        break;
+      }
+      case 'sign': {
+        const c = p.target;
+        if (!c || c.dead) { release(p); setState(p, 'sulk', 0.7); bubble(p, pick(['…', '*seufzt*', 'Hm.'])); break; }
+        if (mine && c !== mine) { release(p); p.target = mine; setState(p, 'move'); break; }
+        c.signing = true; bubble(p, '✍️');
+        if (!c._adv) { c._adv = true; c.sign += dt / signTime * (c.kind === 'mine' ? 0.75 : 1); }
+        if (c.sign >= 1) { steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, pick(['😔', '*grübelt*', 'Klar.'])); }
+        p.cls = 'sign';
+        break;
+      }
+      default: // sulk / pose
+        p.t -= dt; p.cls = '';
+        if (p.t <= 0) { setState(p, 'idle'); bubble(p, ''); }
+    }
+  }
+  function moveTo(p, tx, ty, step) {
+    const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+    if (Math.abs(dx) > 0.02) p.flip = dx < 0;
+    if (d <= step || d < 0.01) { p.x = tx; p.y = ty; return true; }
+    p.x += dx / d * step; p.y += dy / d * step; return false;
+  }
+
+  function steal(c) {
+    clearCard(c, 1100, 1.25);
+    c.el.classList.add('his');
+    setTimeout(() => c.el.classList.add('gone'), 800);
+    S.lost++; S.lostList.push(c.job);
+    const head = 'Pattinson ist ' + c.job.h + '.';
+    showNews(head);
+    addTicker(head.replace(/\.$/, '') + ' – ' + pick(SUFFIX));
+    plus(c.i, '−1', true);
+    Hype.sfx('bad'); Hype.vibrate(70); shake(); bumpEl(hudLost); hud();
+    if (c.kind === 'mine') { gameOver('mine'); return; }
+    if (S.lost >= MAX_LOST) gameOver('max');
+  }
+
+  // ---------- Schleife ----------
+  function loop(now) {
+    if (!S || !S.running) return;
+    const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
+    S.t += dt;
+    const t = S.t, p = clamp(t / 80, 0, 1), over = Math.max(0, (t - 80) / 40); // over: Nachspielzeit-Eskalation
+
+    while (S.pats.length < clonesFor(t)) addPat();
+
+    if (t >= S.nextSpawn) { spawnJob(); S.nextSpawn = t + lerp(1.4, 0.55, p) / (1 + over * 0.6) * rand(0.8, 1.2); }
+    if (t >= S.nextMine) {
+      if (placeCard('mine', MINE)) {
+        stage.classList.add('alarm');
+        showNews('DEIN JOB ist ausgeschrieben! 3× tippen, schnell!', 'alert', 2000);
+        [0, 260, 520].forEach((d) => setTimeout(() => { Hype.tone(880, 0.12, 'square', 0.06); setTimeout(() => Hype.tone(660, 0.12, 'square', 0.06), 130); }, d));
+        Hype.vibrate([60, 40, 60]);
+      }
+      S.nextMine = t + rand(19, 27);
+    }
+    if (t >= S.nextPap) { placeCard('pap', PAP); S.nextPap = t + rand(14, 20); }
+    if (t >= S.nextDecoy) { placeCard('decoy', DECOY); S.nextDecoy = t + rand(15, 23); }
+
+    for (let i = 0; i < N; i++) {
+      if (S.busy[i] > 0) S.busy[i] -= dt;
+      const c = S.cards[i];
+      if (!c) continue;
+      c._adv = false;
+      if (c.life != null) { c.life -= dt; if (c.life <= 0) { c.el.classList.add('gone'); clearCard(c, 350, 0.4); } }
+    }
+    if (S.frozen > 0) { S.frozen -= dt; if (S.frozen <= 0) S.pats.forEach((q) => bubble(q, '')); }
+
+    const speed = lerp(1.3, 3.4, p) * (1 + over * 0.15), signTime = lerp(1.35, 0.6, p) / (1 + over * 0.25);
+    for (const q of S.pats) { updatePat(q, dt, speed, signTime); if (!S.running) return; }
+
+    render();
+    tick(dt);
+    rafId = requestAnimationFrame(loop);
+  }
+  function render() {
+    const targeted = new Set(S.pats.map((q) => q.target).filter(Boolean));
+    for (const c of S.cards) {
+      if (!c || c.dead) continue;
+      c.bar.style.width = (Math.min(1, c.sign) * 100) + '%';
+      c.el.classList.toggle('targeted', targeted.has(c) && c.kind === 'job');
+    }
+    for (const q of S.pats) {
+      const [x, y] = toPx(q.x, q.y);
+      q.el.style.transform = `translate(${(x - 27).toFixed(1)}px, ${(y - 40).toFixed(1)}px)`;
+      const cls = 'pat' + (q.cls ? ' ' + q.cls : '') + (q.flip ? ' flip' : '') + (q.el.classList.contains('spawn') ? ' spawn' : '');
+      if (q.el.className !== cls) q.el.className = cls;
+    }
+  }
+  function tick(dt) {
+    tickX -= 70 * dt;
+    const w = tickTrack.scrollWidth;
+    if (tickX < -w) tickX = tickWrap.clientWidth;
+    tickTrack.style.transform = `translateX(${tickX.toFixed(1)}px)`;
+  }
+  // Ticker läuft auch auf dem Startbildschirm
+  (function idleTick(last) {
+    requestAnimationFrame((now) => { if (!S || !S.running) tick(Math.min(0.05, (now - last) / 1000)); idleTick(now); });
+  })(performance.now());
+
+  // ---------- Ende ----------
+  function gameOver(reason) {
+    S.running = false;
+    cancelAnimationFrame(rafId);
+    render();
+    stage.classList.remove('alarm');
+    S.pats.forEach((q) => { q.el.className = 'pat frozen'; bubble(q, pick(['😔', '*grübelt*', '…'])); });
+    finTxt.textContent = reason === 'mine' ? 'Pattinson ist jetzt du.' : `${MAX_LOST} Jobs weg. Er ist ausgebucht bis 2031.`;
+    stage.classList.add('over');
+    Hype.sfx('lose'); Hype.vibrate([120, 60, 200]);
+    later(() => finish(reason), 2300);
+  }
+  function finish(reason) {
+    const k = S.kept;
+    const kl = shuffle(S.keptList);
+    let v;
+    if (k < 15) v = 'Die KI hat deinen Job nicht genommen. Ein Brite mit Frisur schon.';
+    else if (k < 45) v = `Solide. Du bist jetzt ${kl[0]} und ${kl[1]} in Teilzeit. Er ist trotzdem Bond.`;
+    else if (k < 90) v = `Respekt: ${k} Jobs, darunter ${kl[0]}. Seine Agentur hat dich auf allen Kanälen blockiert.`;
+    else v = 'Du hast mehr Jobs als er Castings. Hollywood ruft an – leider wieder für ihn.';
+    if (reason === 'mine') v = 'Er hat deinen Job. Deine Tasse, dein Badge, dein Platz am Fenster – und er guckt besser raus. ' + v;
+    const lastLost = S.lostList.length ? S.lostList[S.lostList.length - 1] : null;
+    const share = reason === 'mine'
+      ? `Robert Pattinson hat jetzt meinen Job. Vorher hab ich noch ${k} andere gerettet. 🤵 Schaffst du mehr?`
+      : `Ich hab ${k} Jobs vor Robert Pattinson gerettet.` + (lastLost ? ` Er ist trotzdem ${lastLost.h.split('.')[0]}.` : '') + ' 🤵 Schaffst du mehr?';
+    Hype.end({ score: k, unit: k === 1 ? 'Job behalten' : 'Jobs behalten', verdict: v, shareText: share });
+  }
+
+  // ---------- Start ----------
+  function start() {
+    timers.forEach(clearTimeout); timers = [];
+    cancelAnimationFrame(rafId);
+    clearTimeout(newsTimer); news.className = '';
+    if (S) { S.cards.forEach((c) => c && c.el.remove()); S.pats.forEach((q) => q.el.remove()); }
+    grid.querySelectorAll('.card').forEach((el) => el.remove());
+    actors.innerHTML = '';
+    stage.classList.remove('over', 'alarm', 'shake');
+    flashEl.classList.remove('go');
+    measure();
+    S = {
+      t: 0, last: performance.now(), running: true,
+      kept: 0, lost: 0, keptList: [], lostList: [],
+      pats: [], cards: new Array(N).fill(null), busy: new Array(N).fill(0),
+      nextSpawn: 0.5, nextMine: 22, nextPap: 11, nextDecoy: 18, frozen: 0,
+      pool: shuffle(JOBS), tick: TICK_START.slice(),
+    };
+    setTicker(S.tick);
+    hud();
+    showNews('Er nimmt jeden Job. Schnapp sie dir zuerst!', 'info', 2000);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  setTicker(TICK_START);
+  Hype.init({
+    slug: 'pattinson-jobs',
+    title: 'Er nimmt jeden Job',
+    date: '16.11.2026',
+    news: 'Amazon MGM hat Robert Pattinson als neuen James Bond verkündet – der Post knackte in unter zwei Tagen 69 Mio. Aufrufe. Das Netz: „Die KI nimmt mir nicht den Job weg. Robert Pattinson schon.“',
+    howto: [
+      '👆 Tippe Jobangebote an, bevor der Brite mit der Frisur sie unterschreibt.',
+      '●●○ Große Jobs brauchen mehrere Taps. Rot umrandet = er ist schon unterwegs.',
+      '🪪 Taucht <b>DEIN JOB</b> auf: sofort 3× tippen. Nimmt er den, ist Schluss.',
+      '📸 Paparazzi-Karte lässt alle Pattinsons kurz grübeln. Er klont sich übrigens.',
+    ],
+    startLabel: 'Bewerben!',
+    onStart: start,
+  });
+})();
+</script>
+</body>
+</html>

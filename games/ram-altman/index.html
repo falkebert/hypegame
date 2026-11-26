@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ram Altman</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #101218; }
+  .hype-hud { pointer-events: none; }
+  .hype-hud #hudGB.low { background: #ff2e4d; border-color: #ff2e4d; color: #fff; }
+  #c { transition: filter .4s ease; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudGB">32 GB</span><span id="hudTime">0 s</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+'use strict';
+// ============================================================
+//  Ram Altman – Verteidige deinen Arbeitsspeicher gegen die Cloud.
+// ============================================================
+const W = 400, H = 700;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const R = Hype.rand, P = Hype.pick, clamp = Hype.clamp;
+const hudGB = document.getElementById('hudGB'), hudTime = document.getElementById('hudTime');
+const FONT = "'Bricolage Grotesque', system-ui, sans-serif";
+const MONO = "'JetBrains Mono', ui-monospace, monospace";
+const TAU = Math.PI * 2;
+
+const N_STICKS = 8, GB_PER = 4;
+const SLOT_X = 62, STICK_W = 276, STICK_H = 26;
+const slotY = (i) => 290 + i * 40;
+const easeOut = (u) => 1 - (1 - u) * (1 - u);
+const easeIn = (u) => u * u;
+const easeIO = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+
+// ---------- Helfer ----------
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+  const u = clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1);
+  return Math.hypot(px - ax - u * dx, py - ay - u * dy);
+}
+
+// ---------- Statische Platine ----------
+const TRACES = [];
+for (let i = 0; i < 26; i++) {
+  let x = R(20, 380), y = R(104, 640); const pts = [[x, y]];
+  for (let k = 0; k < 4; k++) { if (k % 2) x = clamp(x + R(-90, 90), 20, 380); else y = clamp(y + R(-70, 70), 104, 640); pts.push([x, y]); }
+  TRACES.push(pts);
+}
+const CAPS = Array.from({ length: 10 }, (_, i) => ({ x: 292 + (i % 3) * 22, y: 140 + Math.floor(i / 3) * 26 }));
+
+// ---------- Texte ----------
+const TABS = ['17 Linsen-Rezepte', 'Steuererklärung 2025', 'Wikipedia: Kängurus', 'Warenkorb (nie bestellt)', 'Wie viel RAM brauche ich?', '10 Stunden Regengeräusche',
+  'Hausaufgabe (bitte nicht schließen)', 'Das eine Video von vorhin', 'Flugpreise Mallorca', 'Mails (1.204 ungelesen)', 'Fantasy-Fußball', 'Bewerbung_final_FINAL2'];
+const SLAP_QUIPS = ['Autsch!', 'Aus dem Kontext gerissen!', 'War nur geliehen!', 'Effizienz!', 'Ich wollte nur gucken!', 'Du nutzt den eh nicht!', 'Ineffizient!'];
+const TICKER = '+++ DRAM-Preise steigen weiter +++ Ram Altman: Zitat „aus dem Kontext gerissen“ +++ Cloud meldet Rekord-Appetit +++ Studie: Ihr PC schläft 95 % des Tages, genau wie Sie +++ Experten raten: RAM nachts gut festhalten +++ Meme des Tages: „Sie halten DRAM vor der Cloud zurück, nicht wahr?“ +++ Neuer Trend: RAM-Riegel im Safe +++ ';
+const BANNERS = [
+  { t: 0.4, a: 'Die Cloud hat Hunger.', b: 'Klatsch die Hände weg!' },
+  { t: 9, a: 'Höfliche Hände', b: '„nur ausgeliehen 🙏“ – brauchen zwei Klatscher' },
+  { t: 16, a: 'Express-Hände', b: 'Die schnellen kommen.' },
+  { t: 24, a: 'Wichtiges Update', b: 'Nicht alles, was wie ein Update aussieht, ist eins.' },
+  { t: 34, a: 'Drohnen „für die Cloud“', b: 'Von oben. Natürlich von oben.' },
+  { t: 48, a: '„Sie halten DRAM vor der Cloud zurück … nicht wahr?“', b: '– ein Meme, sinngemäß' },
+  { t: 70, a: 'Alle Hände an Deck', b: 'Also an deinem.' },
+  { t: 100, a: '5 % genutzt.', b: '100 % umzingelt.' },
+];
+function verdictFor(s) {
+  if (s < 15) return 'Dein RAM war schneller in der Cloud als deine Urlaubsfotos. Ram Altman bedankt sich herzlich für die Effizienz.';
+  if (s < 35) return 'Kurz gewehrt, dann gespendet. Dein PC lebt jetzt in der Cloud und schickt dir manchmal eine Postkarte.';
+  if (s < 60) return 'Respekt! Die Cloud musste sich richtig anstrengen. Das hier wird garantiert aus dem Kontext gerissen.';
+  if (s < 90) return 'Du hältst DRAM vor der Cloud zurück, nicht wahr? Ja. Und zwar meisterhaft.';
+  if (s < 130) return 'Eiserner Griff. Deine 5 % Nutzungszeit sind die effizientesten 5 % der Welt.';
+  return 'Legendär. Die Cloud hat aufgegeben und kauft jetzt selbst RAM. Zu Preisen, die du dir nicht vorstellen willst.';
+}
+
+// ---------- Zustand ----------
+let G = null;
+let T = 0, last = performance.now(), renderAcc = 0, lastFilterGB = -1;
+
+function newGame(demo) {
+  return {
+    demo, phase: demo ? 'demo' : 'play', t: 0,
+    sticks: Array.from({ length: N_STICKS }, () => ({ present: true, off: 0, lift: 0, carry: null, thief: null })),
+    thieves: [], fx: [], msgs: [], bubbles: [], letter: null, sale: null,
+    nextSpawn: 1.0, nextLetter: R(19, 24), nextSale: R(16, 20), bannerIdx: 0, banner: null,
+    forced: FORCE.map((f) => ({ t: f[0], type: f[1], done: false })), slaps: 0, lost: 0, shake: 0, flash: 0, tabs: 47, fanA: 0, overT: 0, tickerX: 0, snap: 0,
+  };
+}
+const gbOf = () => G.sticks.filter((s) => s.present).length * GB_PER;
+function fpsFor(gb) { return gb >= 24 ? 60 : gb >= 20 ? 40 : gb >= 16 ? 25 : gb >= 12 ? 15 : gb >= 8 ? 10 : 6; }
+
+function start() {
+  G = newGame(false);
+  renderAcc = 1; lastFilterGB = -1;
+  applyDegrade();
+  updateHud();
+}
+function updateHud() {
+  const gb = gbOf();
+  hudGB.textContent = '💾 ' + gb + ' GB';
+  hudGB.classList.toggle('low', gb <= 8);
+  hudTime.textContent = Math.floor(G.t) + ' s';
+}
+function applyDegrade() {
+  const gb = G.phase === 'play' ? gbOf() : 32;
+  if (gb === lastFilterGB) return;
+  lastFilterGB = gb;
+  const g = gb >= 20 ? 0 : gb >= 16 ? 0.25 : gb >= 12 ? 0.45 : gb >= 8 ? 0.65 : 0.85;
+  cv.style.filter = g ? `grayscale(${g}) contrast(${1 + g * 0.15})` : '';
+  cv.style.cursor = gb <= 8 && gb > 0 ? 'progress' : 'pointer';
+}
+
+// ---------- Diebe ----------
+function pickType() {
+  const e = G.t; const opts = [['hand', 5]];
+  if (e > 9) opts.push(['polite', 1.8]);
+  if (e > 16) opts.push(['fast', 2.4]);
+  if (e > 24) opts.push(['update', 1.7]);
+  if (e > 34) opts.push(['drone', 1.8]);
+  let sum = opts.reduce((a, o) => a + o[1], 0), r = Math.random() * sum;
+  for (const o of opts) { r -= o[1]; if (r <= 0) return o[0]; }
+  return 'hand';
+}
+// Erstes Auftauchen eines Typs wird erzwungen, damit man jeden Gegner einmal sieht
+const FORCE = [[9.5, 'polite'], [16.5, 'fast'], [24.5, 'update'], [34.5, 'drone']];
+function spawnThief(i, type) {
+  const e = G.t, side = Math.random() < 0.5 ? -1 : 1;
+  const th = {
+    type, i, side, st: 'approach', u: 0, hp: 1, age: 0, wob: R(0, TAU), open: 1, done: false,
+    appT: Math.max(0.25, 0.85 - e * 0.005), reachT: Math.max(0.42, 1.45 - e * 0.0095), pullT: Math.max(0.6, 1.6 - e * 0.009),
+    cx0: side < 0 ? -70 : W + 70, cx: side < 0 ? -70 : W + 70, cy: slotY(i) + 13, hx: side < 0 ? -50 : W + 50, hy: slotY(i) + 13,
+  };
+  const k = speedK(); th.appT /= k; th.reachT /= k; th.pullT /= k;
+  if (type === 'fast') { th.appT *= 0.4; th.reachT *= 0.45; th.pullT *= 0.75; }
+  if (type === 'polite') { th.hp = 2; th.appT *= 1.2; th.reachT *= 1.25; G.bubbles.push({ th, text: 'nur ausgeliehen 🙏', t: 0, life: 2.2 }); }
+  if (type === 'update') { th.st = 'install'; th.dx = R(140, 260); th.updT = Math.max(2.2, 4.4 - e * 0.02) / k; th.pct = 0; }
+  if (type === 'drone') { th.st = 'fly'; th.x0 = R(60, 340); th.dx = R(180, 220); th.x = th.x0; th.y = -40; th.flyT = Math.max(0.8, 1.5 - e * 0.005) / k; th.suckT = Math.max(0.9, 1.6 - e * 0.006) / k; th.rot = 0; }
+  G.sticks[i].thief = th; G.thieves.push(th);
+  if (type === 'drone') Hype.tone(900, 0.25, 'sawtooth', 0.025, 1300);
+  else if (type === 'update') Hype.tone(740, 0.08, 'sine', 0.06);
+}
+// Ab ~75 s zieht alles stetig weiter an, damit jede Runde irgendwann endet
+function speedK() { return 1 + Math.max(0, G.t - 75) * 0.016; }
+function trySpawn(forced) {
+  const e = G.t;
+  const maxC = Math.min(8, 1 + Math.floor(e / 10));
+  const active = G.thieves.filter(isActive).length;
+  if (!forced && active >= maxC) return;
+  const free = []; G.sticks.forEach((s, i) => { if (s.present && !s.thief && !s.carry) free.push(i); });
+  if (!free.length) return;
+  spawnThief(P(free), forced || pickType());
+}
+function isActive(th) { return !th.done && th.st !== 'slap'; }
+
+function steal(th, reason) {
+  const s = G.sticks[th.i];
+  th.done = true;
+  loseStick(th.i, reason || null);
+}
+function loseStick(i, reason) {
+  const s = G.sticks[i];
+  if (s.thief) { s.thief.done = true; s.thief = null; }
+  const y = slotY(i) + 13;
+  s.present = false; s.off = 0; s.lift = 0; s.carry = null;
+  G.lost++;
+  G.shake = 0.35; G.flash = 0.22;
+  Hype.sfx('bad'); setTimeout(() => Hype.sfx('boom'), 90); Hype.vibrate([80, 40, 80]);
+  G.fx.push({ k: 'txt', x: 200, y, t: 0, life: 1.2, text: '−4 GB', c: '#ff2e4d', big: true });
+  if (reason) G.fx.push({ k: 'txt', x: 200, y: y + 34, t: 0, life: 1.6, text: reason, c: '#fff' });
+  const nCrash = gbOf() <= 0 ? 0 : 1 + (Math.random() < 0.5 ? 1 : 0);
+  for (let k = 0; k < nCrash; k++) G.msgs.push({ text: P(TABS), t: -k * 0.35, life: 2.6 });
+  G.tabs = Math.max(0, G.tabs - Math.floor(R(5, 9)));
+  updateHud(); applyDegrade();
+  if (gbOf() <= 0) gameOver();
+}
+function slap(th, px, py) {
+  const s = G.sticks[th.i];
+  Hype.tone(1500, 0.03, 'square', 0.12); Hype.tone(190, 0.12, 'triangle', 0.14, 70); Hype.vibrate(22);
+  for (let k = 0; k < 10; k++) { const a = R(0, TAU), v = R(60, 200); G.fx.push({ k: 'star', x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: R(0.4, 0.7) }); }
+  if (th.type === 'polite' && th.hp > 1) {
+    th.hp--; th.prev = th.st === 'stun' ? th.prev : th.st; th.st = 'stun'; th.stun = 0.6;
+    if (th.prev === 'pull') th.u = Math.max(0, th.u - 0.45);
+    G.bubbles = G.bubbles.filter((b) => b.th !== th);
+    G.bubbles.push({ th, text: 'Aber ich geb’s zurück! 🙏', t: 0, life: 1.3 });
+    G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.7, text: 'KLATSCH!', c: '#ffd43b' });
+    return;
+  }
+  G.slaps++;
+  G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.8, text: th.type === 'update' ? 'Update abgebrochen ✓' : 'KLATSCH!', c: '#ffd43b' });
+  if (th.type === 'drone') { th.vx = R(-140, 140); th.vy = -140; }
+  else if (Math.random() < 0.45) { G.bubbles = G.bubbles.filter((b) => b.th !== th); G.bubbles.push({ th, text: P(SLAP_QUIPS), t: 0, life: 1.0 }); }
+  th.st = 'slap'; th.u = 0;
+  if (s.thief === th) s.thief = null;
+  G.shake = Math.max(G.shake, 0.12);
+}
+
+function updThief(th, dt) {
+  const s = G.sticks[th.i], sy = slotY(th.i) + 13;
+  th.age += dt;
+  if (th.type === 'update') {
+    if (th.st === 'install') { th.u = Math.min(1, th.u + dt / th.updT); th.pct = Math.floor(th.u * 100); if (th.u > 0.6) s.lift = (th.u - 0.6) / 0.4 * 0.7; if (th.u >= 1) steal(th, 'Update abgeschlossen: 4 GB entfernt'); }
+    else if (th.st === 'slap') { th.u += dt / 0.35; if (th.u >= 1) th.done = true; }
+    return;
+  }
+  if (th.type === 'drone') {
+    if (th.st === 'fly') { th.u = Math.min(1, th.u + dt / th.flyT); th.x = th.x0 + (th.dx - th.x0) * easeIO(th.u); th.y = -40 + (sy - 36 + 40) * easeOut(th.u); if (th.u >= 1) { th.st = 'suck'; th.u = 0; Hype.tone(220, 0.5, 'sawtooth', 0.03, 520); } }
+    else if (th.st === 'suck') { th.u = Math.min(1, th.u + dt / th.suckT); s.lift = th.u; th.y = sy - 36 + Math.sin(G.t * 20) * 1; if (th.u >= 1) { th.st = 'carry'; th.u = 0; } }
+    else if (th.st === 'carry') { th.u = Math.min(1, th.u + dt / 0.9); th.y = (sy - 36) - (sy + 60) * easeIn(th.u); s.carry = { x: th.x, y: th.y + 36 }; if (th.u >= 1) steal(th, 'Ab in die Cloud.'); }
+    else if (th.st === 'slap') { th.vy += 700 * dt; th.y += th.vy * dt; th.x += th.vx * dt; th.rot += dt * 14; if (th.y > H + 60) th.done = true; }
+    return;
+  }
+  const cxEnd = th.side < 0 ? 16 : W - 16, endX = th.side < 0 ? SLOT_X : SLOT_X + STICK_W;
+  const handStart = cxEnd - th.side * 18, grabX = endX - th.side * 6;
+  const dist = th.side < 0 ? SLOT_X + STICK_W + 40 : W - SLOT_X + 40;
+  switch (th.st) {
+    case 'approach': th.u = Math.min(1, th.u + dt / th.appT); th.cx = th.cx0 + (cxEnd - th.cx0) * easeOut(th.u); th.hx = th.cx - th.side * 18; th.open = 1; if (th.u >= 1) { th.st = 'reach'; th.u = 0; } break;
+    case 'reach': th.u = Math.min(1, th.u + dt / th.reachT); th.cx = cxEnd; th.hx = handStart + (grabX - handStart) * easeIO(th.u); if (th.u >= 1) { th.st = 'grab'; th.u = 0; Hype.tone(330, 0.05, 'square', 0.05); } break;
+    case 'grab': th.u = Math.min(1, th.u + dt / 0.22); th.open = 1 - th.u; if (th.u >= 1) { th.st = 'pull'; th.u = 0; th.open = 0; } break;
+    case 'pull': { th.u = Math.min(1, th.u + dt / th.pullT); const o = th.side * dist * easeIn(th.u); s.off = o; th.hx = grabX + o; th.cx = cxEnd + o * 0.9; if (th.u >= 1) steal(th); break; }
+    case 'stun': th.stun -= dt; if (th.stun <= 0) th.st = th.prev; if (th.prev === 'pull') { const o = th.side * dist * easeIn(th.u); s.off += (o - s.off) * Math.min(1, dt * 10); th.hx = grabX + s.off; } break;
+    case 'slap': th.u += dt / 0.5; th.cx += th.side * 420 * dt; th.hx += (th.cx - th.side * 18 - th.hx) * Math.min(1, dt * 14); if (th.u >= 1) th.done = true; break;
+  }
+  th.hy = sy; th.cy = sy + Math.sin(G.t * 3 + th.wob) * 2;
+}
+
+// Trefferprüfung gegen die zuletzt GEZEICHNETEN Positionen (Lag ist nur optisch)
+function hitThief(th, x, y) {
+  const r = th.r || th;
+  const s = G.sticks[th.i];
+  if (th.type === 'update') { const sy = slotY(th.i) + 13; return x > th.dx - 92 && x < th.dx + 92 && y > sy - 34 && y < sy + 34 ? 0 : Infinity; }
+  if (th.type === 'drone') { const d = Math.hypot(x - r.x, y - r.y); if (d < 36) return d; if (th.st === 'carry' && Math.abs(x - r.x) < 80 && Math.abs(y - r.y - 36) < 22) return 30; if (th.st === 'suck' && Math.abs(y - (slotY(th.i) + 13)) < 18 && x > SLOT_X && x < SLOT_X + STICK_W) return 34; return Infinity; }
+  let d = Math.min(Math.hypot(x - r.hx, y - r.hy) - 4, Math.hypot(x - r.cx, y - r.cy), segDist(x, y, r.cx, r.cy, r.hx, r.hy) + 10);
+  if ((th.st === 'pull' || th.st === 'grab' || th.st === 'stun') && y > slotY(th.i) - 6 && y < slotY(th.i) + STICK_H + 6 && x > SLOT_X + (r.off || 0) && x < SLOT_X + STICK_W + (r.off || 0)) d = Math.min(d, 20);
+  return d < 34 ? d : Infinity;
+}
+
+// ---------- Brief & Angebot ----------
+const LETTER = { x: 36, y: 296, w: 328, h: 264, yes: { x: 56, y: 452, w: 288, h: 50 }, no: { x: 56, y: 508, w: 288, h: 46 } };
+function openLetter() { G.letter = { t: 0, dur: Math.max(4.2, 6 - G.t * 0.01), out: 0 }; Hype.tone(880, 0.08, 'sine', 0.07); setTimeout(() => Hype.tone(1320, 0.12, 'sine', 0.07), 90); }
+function closeLetter(res) {
+  const L = G.letter; if (!L) return;
+  G.letter = null;
+  if (res === 'no') { Hype.sfx('good'); G.fx.push({ k: 'txt', x: 200, y: 420, t: 0, life: 1.4, text: 'Schade. Wir fragen bald wieder.', c: '#fff' }); return; }
+  const pres = []; G.sticks.forEach((s, i) => { if (s.present) pres.push(i); });
+  if (pres.length) loseStick(P(pres), res === 'yes' ? 'Danke für Ihre Spende! 💙' : 'Schweigen gilt als Zustimmung.');
+}
+function spawnSale() {
+  if (G.sale) return;
+  G.sale = { x: R(120, 280), y: -30, t: 0, tag: P(['VB 349 €', 'gebraucht, 2× gelesen', 'Privatverkauf, kein Umtausch', 'von Oma, top gepflegt']) };
+  Hype.tone(1046, 0.08, 'triangle', 0.06);
+}
+function catchSale() {
+  const sale = G.sale; G.sale = null;
+  const i = G.sticks.findIndex((s) => !s.present);
+  if (i < 0) return;
+  const s = G.sticks[i]; s.present = true; s.carry = { x: sale.x, y: sale.y }; s.off = 0; s.lift = 0;
+  Hype.sfx('coin'); Hype.vibrate(30);
+  G.fx.push({ k: 'txt', x: sale.x, y: sale.y - 10, t: 0, life: 1.2, text: '+4 GB (gebraucht)', c: '#3ddc84' });
+  updateHud(); applyDegrade();
+}
+
+// ---------- Game Over ----------
+function gameOver() {
+  G.phase = 'cloud'; G.overT = 0;
+  for (const th of G.thieves) th.done = true;
+  G.thieves = []; G.letter = null; G.sale = null;
+  Hype.sfx('lose');
+  cv.style.filter = ''; cv.style.cursor = 'default'; lastFilterGB = -1;
+}
+function finish() {
+  G.phase = 'done';
+  const s = Math.floor(G.t);
+  Hype.end({
+    score: s, unit: 'Sekunden', verdict: verdictFor(s),
+    shareText: `Ich hab meinen RAM ${s} Sekunden vor der Cloud verteidigt und ${G.slaps} Hände weggeklatscht. Ram Altman ist enttäuscht. Schaffst du mehr?`,
+  });
+}
+
+// ---------- Eingabe ----------
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => {
+  if (!G || G.phase !== 'play') return;
+  e.preventDefault();
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  tap(p.x, p.y);
+});
+function inRect(r, x, y, pad) { pad = pad || 0; return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad; }
+function tap(x, y) {
+  if (G.letter) {
+    if (inRect(LETTER.yes, x, y)) { closeLetter('yes'); return; }
+    if (inRect(LETTER.no, x, y, 4)) { closeLetter('no'); return; }
+    if (inRect(LETTER, x, y)) { Hype.tone(200, 0.05, 'square', 0.04); return; }
+  }
+  if (G.sale) { const sr = G.sale.r || G.sale; if (Math.abs(x - sr.x) < 78 && Math.abs(y - sr.y) < 34) { catchSale(); return; } }
+  let best = null, bd = Infinity;
+  for (const th of G.thieves) { if (!isActive(th)) continue; const d = hitThief(th, x, y); if (d < bd) { bd = d; best = th; } }
+  if (best) { slap(best, x, y); return; }
+  Hype.tone(140, 0.04, 'square', 0.03);
+  G.fx.push({ k: 'ring', x, y, t: 0, life: 0.3 });
+}
+addEventListener('keydown', (e) => {
+  if (!G || G.phase !== 'play') return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 8) {
+    const th = G.thieves.find((q) => isActive(q) && q.i === n - 1);
+    if (th) { const r = th.r || th; slap(th, th.type === 'drone' ? r.x : th.type === 'update' ? th.dx : r.hx, th.type === 'drone' ? r.y : slotY(th.i) + 13); }
+  } else if (G.letter && (e.key === 'n' || e.key === 'N' || e.key === 'Escape')) closeLetter('no');
+});
+
+// ---------- Update ----------
+function update(dt) {
+  G.shake = Math.max(0, G.shake - dt); G.flash = Math.max(0, G.flash - dt);
+  for (const f of G.fx) { f.t += dt; if (f.k === 'star') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 300 * dt; } }
+  G.fx = G.fx.filter((f) => f.t < f.life);
+  G.tickerX += dt * 55;
+  const gb = gbOf();
+  G.fanA += dt * (7 + (32 - gb) * 0.6);
+
+  if (G.phase === 'cloud') { G.overT += dt; if (G.overT > 3.0) finish(); return; }
+  if (G.phase !== 'play') return;
+
+  G.t += dt;
+  // Banner
+  if (G.bannerIdx < BANNERS.length && G.t >= BANNERS[G.bannerIdx].t) { G.banner = { ...BANNERS[G.bannerIdx], s: 0 }; G.bannerIdx++; Hype.tone(523, 0.09, 'triangle', 0.06); setTimeout(() => Hype.tone(784, 0.12, 'triangle', 0.06), 90); }
+  if (G.banner) { G.banner.s += dt; if (G.banner.s > 2.8) G.banner = null; }
+  // Spawns
+  for (const f of G.forced) if (!f.done && G.t >= f.t) { f.done = true; trySpawn(f.type); }
+  if (G.t >= G.nextSpawn) { trySpawn(); G.nextSpawn = G.t + Math.max(0.36, 1.9 - G.t * 0.022) / speedK() * R(0.75, 1.25); }
+  if (!G.letter && G.t >= G.nextLetter) { openLetter(); G.nextLetter = G.t + R(18, 26); }
+  if (G.t >= G.nextSale) { if (gb < 32) spawnSale(); G.nextSale = G.t + R(15, 21); }
+  // Diebe
+  for (const th of G.thieves) if (!th.done) updThief(th, dt);
+  G.thieves = G.thieves.filter((th) => !th.done);
+  if (G.phase !== 'play') return;
+  // Riegel zurückfedern
+  G.sticks.forEach((s, i) => {
+    if (!s.present || s.thief) return;
+    if (s.carry) {
+      const tx = 200, ty = slotY(i) + 13;
+      s.carry.x += (tx - s.carry.x) * Math.min(1, dt * 9); s.carry.y += (ty - s.carry.y) * Math.min(1, dt * 9);
+      if (Math.hypot(tx - s.carry.x, ty - s.carry.y) < 2) { s.carry = null; click(); }
+    }
+    if (s.off) { s.off *= Math.pow(0.0005, dt); if (Math.abs(s.off) < 1.5) { s.off = 0; click(); } }
+    if (s.lift > 0) s.lift = Math.max(0, s.lift - dt * 3);
+  });
+  // Brief
+  if (G.letter) { G.letter.t += dt; if (G.letter.t >= G.letter.dur) closeLetter('timeout'); }
+  // Angebot
+  if (G.sale) { const sl = G.sale; sl.t += dt; sl.y += 52 * dt; sl.x += Math.sin(sl.t * 2) * 22 * dt; if (sl.y > 650) { G.sale = null; G.fx.push({ k: 'txt', x: sl.x, y: 620, t: 0, life: 1, text: 'Angebot abgelaufen', c: '#a3a1b3' }); } }
+  for (const m of G.msgs) m.t += dt;
+  G.msgs = G.msgs.filter((m) => m.t < m.life);
+  for (const b of G.bubbles) b.t += dt;
+  G.bubbles = G.bubbles.filter((b) => b.t < b.life && !b.th.done);
+  updateHud();
+}
+let lastClick = 0;
+function click() { if (T - lastClick > 0.06) { lastClick = T; Hype.tone(2200, 0.02, 'square', 0.05); } }
+
+// ---------- Zeichnen ----------
+function drawBoard(t) {
+  ctx.fillStyle = '#15171d'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2a2e38'; rr(6, 92, 388, 562, 12); ctx.fill();
+  ctx.fillStyle = '#0d4f33'; rr(16, 100, 368, 546, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,230,170,.16)'; ctx.lineWidth = 1.6;
+  for (const tr of TRACES) { ctx.beginPath(); ctx.moveTo(tr[0][0], tr[0][1]); for (const p of tr) ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.fillStyle = 'rgba(200,170,80,.5)'; circ(tr[tr.length - 1][0], tr[tr.length - 1][1], 2); }
+  ctx.fillStyle = '#c9b067'; for (const [x, y] of [[28, 112], [372, 112], [28, 634], [372, 634]]) { circ(x, y, 5); ctx.fillStyle = '#7c6a35'; ctx.fillRect(x - 3, y - 0.7, 6, 1.4); ctx.fillStyle = '#c9b067'; }
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left';
+  ctx.fillText('HYPE-BOARD 5%', 30, 134);
+  ctx.fillText('NUR 5 % GENUTZT', 30, 272);
+  ctx.textAlign = 'right'; ctx.fillText('100 % MEINS', 370, 272);
+  // Kondensatoren
+  for (const c of CAPS) { ctx.fillStyle = '#20242c'; circ(c.x, c.y, 8); ctx.fillStyle = '#5a6170'; circ(c.x, c.y, 6); ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c.x - 4, c.y); ctx.lineTo(c.x + 4, c.y); ctx.moveTo(c.x, c.y - 4); ctx.lineTo(c.x, c.y + 4); ctx.stroke(); }
+  // 24-Pin
+  ctx.fillStyle = '#e9e9e4'; rr(354, 300, 22, 210, 3); ctx.fill(); ctx.fillStyle = '#b9b9b2'; for (let i = 0; i < 12; i++) { ctx.fillRect(358, 306 + i * 17, 6, 11); ctx.fillRect(366, 306 + i * 17, 6, 11); }
+  // CPU-Kühler
+  const gb = gbOf(); const sh = gb <= 12 && G.phase === 'play' ? R(-1, 1) * (16 - gb) * 0.15 : 0;
+  ctx.save(); ctx.translate(sh, 0);
+  ctx.fillStyle = '#8f98a3'; rr(122, 140, 156, 112, 8); ctx.fill();
+  ctx.fillStyle = '#6d7580'; for (let x = 128; x < 274; x += 8) ctx.fillRect(x, 144, 3, 104);
+  ctx.fillStyle = '#20232b'; circ(200, 196, 52);
+  ctx.save(); ctx.translate(200, 196); ctx.rotate(G.fanA);
+  ctx.fillStyle = '#3a3f4b';
+  for (let k = 0; k < 7; k++) { ctx.rotate(TAU / 7); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(30, -12, 46, 6); ctx.quadraticCurveTo(26, 6, 0, 0); ctx.fill(); }
+  ctx.restore();
+  ctx.fillStyle = '#ff2e4d'; circ(200, 196, 15); ctx.fillStyle = '#fff'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('5%', 200, 201);
+  ctx.restore();
+}
+function drawSlot(i) {
+  const y = slotY(i);
+  ctx.fillStyle = '#0b0b0e'; rr(50, y - 4, 300, STICK_H + 8, 4); ctx.fill();
+  ctx.fillStyle = '#f2f2ee'; rr(44, y - 5, 9, STICK_H + 10, 2); ctx.fill(); rr(347, y - 5, 9, STICK_H + 10, 2); ctx.fill();
+  if (!G.sticks[i].present) {
+    ctx.fillStyle = '#1b1b20'; ctx.fillRect(58, y + 9, 284, 8);
+    ctx.fillStyle = '#b8902c'; for (let x = 60; x < 340; x += 5) ctx.fillRect(x, y + 11, 2.5, 4);
+    ctx.fillStyle = '#0b0b0e'; ctx.fillRect(150, y + 4, 100, 18);
+    ctx.fillStyle = 'rgba(255,120,140,.75)'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('— leer —', 200, y + 18);
+  }
+}
+function drawStick(i, x, y, sc, t, lift) {
+  ctx.save(); ctx.translate(x + STICK_W / 2, y + STICK_H / 2); ctx.scale(sc, sc);
+  if (lift > 0) { ctx.fillStyle = `rgba(0,0,0,${0.35 * lift})`; rr(-STICK_W / 2 + 6, -STICK_H / 2 + 8 + lift * 6, STICK_W, STICK_H, 4); ctx.fill(); }
+  const x0 = -STICK_W / 2, y0 = -STICK_H / 2;
+  ctx.fillStyle = '#1e2028'; rr(x0, y0, STICK_W, STICK_H, 4); ctx.fill();
+  ctx.fillStyle = `hsl(${(t * 70 + i * 40) % 360},90%,60%)`; rr(x0, y0, STICK_W, 5, 2); ctx.fill();
+  ctx.fillStyle = '#2c303a'; ctx.beginPath(); ctx.moveTo(x0 + 10, y0 + 22); ctx.lineTo(x0 + 40, y0 + 8); ctx.lineTo(x0 + 70, y0 + 8); ctx.lineTo(x0 + 40, y0 + 22); ctx.fill();
+  ctx.fillStyle = '#e8e6df'; rr(-58, y0 + 7, 116, 17, 2); ctx.fill();
+  ctx.fillStyle = '#15161b'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('4 GB DDR5', 0, y0 + 20);
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(x0 + STICK_W - 30, y0 + 9, 16, 12);
+  ctx.restore();
+}
+function drawCloud(x, y, kind, mood, t, side) {
+  side = side || -1;
+  const col = kind === 'fast' ? '#cfe8ff' : kind === 'polite' ? '#ffe3ef' : '#f4f6fb';
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  circ(x - 18, y + 10, 16); circ(x + 18, y + 10, 16);
+  ctx.fillStyle = col;
+  circ(x - 20, y + 4, 16); circ(x, y - 8, 21); circ(x + 20, y + 2, 17); circ(x + 6, y + 10, 16); circ(x - 10, y + 10, 15);
+  ctx.fillStyle = '#20232b';
+  if (mood === 'ouch') {
+    ctx.strokeStyle = '#20232b'; ctx.lineWidth = 2;
+    for (const ex of [-7, 7]) { ctx.beginPath(); ctx.moveTo(x + ex - 3, y - 5); ctx.lineTo(x + ex + 3, y + 1); ctx.moveTo(x + ex + 3, y - 5); ctx.lineTo(x + ex - 3, y + 1); ctx.stroke(); }
+    circ(x, y + 7, 3);
+  } else {
+    circ(x - 7, y - 2, 2.6); circ(x + 7, y - 2, 2.6);
+    ctx.strokeStyle = '#20232b'; ctx.lineWidth = 2; ctx.beginPath();
+    if (mood === 'polite') { ctx.arc(x, y + 3, 5, 0.2, Math.PI - 0.2); ctx.stroke(); ctx.fillStyle = 'rgba(255,90,140,.5)'; circ(x - 12, y + 3, 3.5); circ(x + 12, y + 3, 3.5); }
+    else { ctx.arc(x, y + 1, 7, 0.15, Math.PI - 0.15); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 2, y + 6, 4, 3); }
+    if (kind === 'fast') { ctx.strokeStyle = 'rgba(160,210,255,.9)'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + side * 40, y - 8 + k * 9); ctx.lineTo(x + side * (60 + k * 6), y - 8 + k * 9); ctx.stroke(); } }
+  }
+}
+function drawHand(x, y, dir, open, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+  ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.2;
+  const fl = 6 + open * 8;
+  for (let k = 0; k < 4; k++) { const fy = -9 + k * 6; rr(4, fy - 2.5, fl + (k === 1 || k === 2 ? 2 : 0), 5, 2.5); ctx.fill(); ctx.stroke(); }
+  rr(-2, -12, 10, 6, 3); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.08)'; circ(2, 3, 6);
+  ctx.restore();
+}
+function drawUpdate(th, t) {
+  const sy = slotY(th.i) + 13, x = th.dx - 88, y = sy - 30;
+  const a = th.st === 'slap' ? 1 - th.u : Math.min(1, th.age * 6);
+  ctx.save(); ctx.globalAlpha = a;
+  if (th.st === 'slap') { ctx.translate(th.dx, sy); ctx.scale(1 - th.u * 0.5, 1 - th.u * 0.5); ctx.translate(-th.dx, -sy); }
+  if (th.u > 0.6 && th.st !== 'slap') { drawHand(th.dx + 50, sy + 22, -1, 0, '#f4f6fb'); drawHand(th.dx - 50, sy + 22, 1, 0, '#f4f6fb'); }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 4, y + 5, 176, 60, 6); ctx.fill();
+  ctx.fillStyle = '#f3f5f9'; rr(x, y, 176, 60, 6); ctx.fill();
+  ctx.fillStyle = '#2f6fe4'; rr(x, y, 176, 20, 6); ctx.fill(); ctx.fillRect(x, y + 12, 176, 8);
+  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('Wichtiges Update', x + 8, y + 15);
+  ctx.textAlign = 'right'; ctx.fillText('✕', x + 168, y + 15);
+  ctx.fillStyle = '#20232b'; ctx.textAlign = 'left'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Wird installiert … ' + th.pct + ' %', x + 8, y + 38);
+  ctx.fillStyle = '#d6dbe5'; rr(x + 8, y + 45, 160, 8, 4); ctx.fill();
+  ctx.fillStyle = '#2f6fe4'; rr(x + 8, y + 45, 160 * th.u, 8, 4); ctx.fill();
+  ctx.restore();
+}
+function drawDrone(th, t) {
+  ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(th.rot || 0);
+  if (th.st === 'suck' || th.st === 'carry') { ctx.fillStyle = 'rgba(120,220,255,.25)'; ctx.beginPath(); ctx.moveTo(-8, 8); ctx.lineTo(8, 8); ctx.lineTo(26, 36); ctx.lineTo(-26, 36); ctx.fill(); }
+  ctx.strokeStyle = '#5a6170'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-28, -8); ctx.lineTo(28, -8); ctx.stroke();
+  for (const rx of [-28, 28]) { ctx.fillStyle = 'rgba(200,210,230,.55)'; ctx.beginPath(); ctx.ellipse(rx, -12, 16 * Math.abs(Math.sin(t * 40 + rx)) + 4, 2.5, 0, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#e9edf5'; rr(-18, -12, 36, 18, 7); ctx.fill();
+  ctx.fillStyle = '#ff2e4d'; circ(-10, -3, 2); ctx.fillStyle = '#20232b'; circ(8, -3, 3);
+  ctx.fillStyle = '#5a6170'; ctx.fillRect(-4, 6, 8, 6);
+  ctx.restore();
+  if (th.st !== 'slap') {
+    ctx.fillStyle = '#fff'; rr(th.x - 54, th.y - 42, 108, 22, 5); ctx.fill();
+    ctx.fillStyle = '#20232b'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('für die Cloud', th.x, th.y - 26);
+  }
+}
+function drawSale(sl, t) {
+  ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(Math.sin(sl.t * 2) * 0.12);
+  ctx.fillStyle = 'rgba(61,220,132,.25)'; rr(-80, -32, 160, 66, 12); ctx.fill();
+  ctx.fillStyle = '#1e2028'; rr(-66, -10, 132, 18, 3); ctx.fill();
+  ctx.fillStyle = `hsl(${(t * 120) % 360},90%,60%)`; ctx.fillRect(-66, -10, 132, 3);
+  ctx.fillStyle = '#ffd43b'; rr(-70, -32, 140, 22, 5); ctx.fill();
+  ctx.fillStyle = '#15130a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('4 GB · Kleinanzeige', 0, -16);
+  ctx.fillStyle = '#fff'; ctx.font = `600 15px ${FONT}`; ctx.fillText(sl.tag, 0, 28);
+  ctx.restore();
+}
+function drawBubble(x, y, text, side) {
+  ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left';
+  const w = ctx.measureText(text).width + 18, h = 28;
+  const bx = clamp(side < 0 ? x : x - w, 6, W - w - 6), by = clamp(y - 52, 96, H - 80);
+  ctx.fillStyle = '#fff'; rr(bx, by, w, h, 9); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(clamp(x, bx + 10, bx + w - 10) - 6, by + h); ctx.lineTo(clamp(x, bx + 10, bx + w - 10) + 6, by + h); ctx.lineTo(clamp(x, bx + 4, bx + w - 4), by + h + 9); ctx.fill();
+  ctx.fillStyle = '#20232b'; ctx.fillText(text, bx + 9, by + 19);
+}
+
+function drawLetter(t) {
+  const L = G.letter, Lr = LETTER;
+  const pop = Math.min(1, L.t * 7);
+  ctx.save(); ctx.translate(200, Lr.y + Lr.h / 2); ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop); ctx.rotate(-0.015); ctx.translate(-200, -(Lr.y + Lr.h / 2));
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(Lr.x + 6, Lr.y + 8, Lr.w, Lr.h, 12); ctx.fill();
+  ctx.fillStyle = '#fffdf6'; rr(Lr.x, Lr.y, Lr.w, Lr.h, 12); ctx.fill();
+  ctx.fillStyle = '#e8f1ff'; rr(Lr.x, Lr.y, Lr.w, 36, 12); ctx.fill(); ctx.fillRect(Lr.x, Lr.y + 24, Lr.w, 12);
+  ctx.fillStyle = '#1b3a7a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('☁️ Ein freundlicher Brief', Lr.x + 14, Lr.y + 24);
+  ctx.fillStyle = '#20232b'; ctx.font = `500 16px ${FONT}`;
+  const lines = ['Liebe:r PC-Besitzer:in,'].concat(wrap('Sie nutzen Ihren PC nur 5 % der Zeit. Wäre Ihr RAM in der Cloud nicht viel glücklicher?', Lr.w - 28));
+  lines.forEach((l, i) => ctx.fillText(l, Lr.x + 14, Lr.y + 62 + i * 21));
+  const left = Math.max(0, L.dur - L.t);
+  ctx.fillStyle = '#8a8798'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Schweigen gilt in ' + left.toFixed(1) + ' s als Ja.', Lr.x + 14, Lr.y + 146);
+  const y = Lr.yes; ctx.fillStyle = '#2f6fe4'; rr(y.x, y.y, y.w, y.h, 10); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Ja, RAM spenden 💙', 200, y.y + 31);
+  const n = Lr.no; ctx.fillStyle = '#9b98a8'; ctx.font = `500 15px ${FONT}`; ctx.fillText('nein danke', 200, n.y + 27);
+  const tw = ctx.measureText('nein danke').width; ctx.fillRect(200 - tw / 2, n.y + 31, tw, 1);
+  ctx.restore();
+}
+
+function render(t) {
+  const gb = G.phase === 'play' ? gbOf() : 32;
+  ctx.save();
+  if (G.shake > 0) ctx.translate(R(-1, 1) * G.shake * 18, R(-1, 1) * G.shake * 18);
+  if (gb <= 12 && G.phase === 'play') ctx.translate(R(-1, 1) * (14 - gb) * 0.25, 0);
+  drawBoard(t);
+  for (let i = 0; i < N_STICKS; i++) drawSlot(i);
+  // Riegel
+  G.sticks.forEach((s, i) => {
+    if (!s.present) return;
+    if (s.carry) drawStick(i, s.carry.x - STICK_W / 2, s.carry.y - STICK_H / 2, 1 + s.lift * 0.06, t, s.lift);
+    else drawStick(i, SLOT_X + s.off, slotY(i) - s.lift * 8, 1 + s.lift * 0.06, t, s.lift);
+  });
+  // Diebe (Momentaufnahme fürs Treffer-Prüfen)
+  for (const th of G.thieves) {
+    th.r = { hx: th.hx, hy: th.hy, cx: th.cx, cy: th.cy, x: th.x, y: th.y, off: G.sticks[th.i].off };
+    if (th.type === 'update') { drawUpdate(th, t); continue; }
+    if (th.type === 'drone') { drawDrone(th, t); continue; }
+    const col = th.type === 'fast' ? '#d7ecff' : th.type === 'polite' ? '#ffe9f2' : '#f4f6fb';
+    const hy = th.hy + (th.st === 'stun' ? Math.sin(t * 50) * 3 : 0);
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(th.cx, th.cy); ctx.lineTo(th.hx, hy); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(th.cx, th.cy); ctx.lineTo(th.hx, hy); ctx.stroke();
+    drawHand(th.hx, hy, -th.side, th.open, col);
+    drawCloud(th.cx, th.cy, th.type, th.st === 'slap' || th.st === 'stun' ? 'ouch' : th.type === 'polite' ? 'polite' : 'greedy', t, th.side);
+    if (th.type === 'polite' && th.hp > 1) { ctx.fillStyle = '#ff5fa2'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('♥♥', th.cx, th.cy - 30); }
+  }
+  // Angebot
+  if (G.sale) { G.sale.r = { x: G.sale.x, y: G.sale.y }; drawSale(G.sale, t); }
+  // Sprechblasen
+  for (const b of G.bubbles) { const th = b.th; const bx = th.type === 'drone' ? th.x : th.cx; drawBubble(bx, th.type === 'drone' ? th.y : th.cy, b.text, th.side); }
+  // Effekte
+  for (const f of G.fx) {
+    const u = f.t / f.life;
+    if (f.k === 'star') { ctx.globalAlpha = 1 - u; ctx.fillStyle = '#ffd43b'; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(u * 6); ctx.fillRect(-3, -3, 6, 6); ctx.restore(); }
+    else if (f.k === 'ring') { ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, 8 + u * 16, 0, TAU); ctx.stroke(); }
+    else if (f.k === 'txt') {
+      ctx.globalAlpha = 1 - u * u; ctx.textAlign = 'center';
+      ctx.font = f.big ? `800 ${30 + (1 - u) * 8}px ${FONT}` : `800 18px ${FONT}`;
+      const x = clamp(f.x, 110, W - 110), y = f.y - u * 26;
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.strokeText(f.text, x, y); ctx.fillStyle = f.c; ctx.fillText(f.text, x, y);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Abgestürzte Tabs
+  G.msgs.forEach((m, k) => {
+    if (m.t < 0) return;
+    const a = Math.min(1, m.t * 5, (m.life - m.t) * 3);
+    ctx.globalAlpha = a;
+    const y = 104 + k * 52;
+    ctx.fillStyle = '#2b2f3a'; rr(20, y, 290, 46, 8); ctx.fill(); ctx.fillStyle = '#ff2e4d'; ctx.fillRect(20, y + 6, 4, 34);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `800 15px ${FONT}`; ctx.fillText('💥 Tab abgestürzt (zu wenig RAM)', 32, y + 19);
+    ctx.fillStyle = '#c9c7da'; ctx.font = `500 15px ${FONT}`; ctx.fillText('„' + m.text + '“', 32, y + 38);
+  });
+  ctx.globalAlpha = 1;
+  // Banner
+  if (G.banner) {
+    const b = G.banner, a = Math.min(1, b.s * 5, (2.8 - b.s) * 4);
+    ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.font = `800 24px ${FONT}`; const la = wrap(b.a, 330);
+    ctx.font = `500 16px ${FONT}`; const lb = wrap(b.b, 330);
+    const h = la.length * 28 + lb.length * 20 + 26, y0 = 196 - h / 2;
+    ctx.fillStyle = 'rgba(10,10,16,.88)'; rr(24, y0, 352, h, 14); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(24, y0, 352, 4);
+    ctx.fillStyle = '#fff'; ctx.font = `800 24px ${FONT}`; la.forEach((l, i) => ctx.fillText(l, 200, y0 + 34 + i * 28));
+    ctx.fillStyle = '#c9c7da'; ctx.font = `500 16px ${FONT}`; lb.forEach((l, i) => ctx.fillText(l, 200, y0 + 34 + la.length * 28 + i * 20));
+    ctx.globalAlpha = 1;
+  }
+  if (G.letter) drawLetter(t);
+  ctx.restore();
+  if (G.flash > 0) { ctx.fillStyle = `rgba(255,46,77,${G.flash})`; ctx.fillRect(0, 0, W, H); }
+  // Status-Leiste
+  ctx.fillStyle = '#0c0d12'; ctx.fillRect(0, 50, W, 40);
+  ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left';
+  if (gb <= 8 && G.phase === 'play') { ctx.fillStyle = '#ff7a8c'; ctx.fillText('(Keine Rückmeldung)', 14, 76); }
+  else { ctx.fillStyle = '#c9c7da'; ctx.fillText('Tabs: ' + G.tabs, 14, 76); }
+  ctx.textAlign = 'right'; ctx.fillStyle = gb <= 12 ? '#ff7a8c' : '#3ddc84'; ctx.fillText(fpsFor(gb) + ' FPS', 386, 76);
+  for (let i = 0; i < N_STICKS; i++) { ctx.fillStyle = G.sticks[i].present ? '#3ddc84' : '#3a2027'; ctx.fillRect(228 + i * 12, 64, 9, 14); }
+  // Nebel bei wenig RAM
+  if (gb <= 8 && G.phase === 'play') { ctx.fillStyle = `rgba(255,255,255,${gb <= 4 ? 0.2 : 0.12})`; ctx.fillRect(0, 92, W, 556); }
+  // Ticker
+  ctx.fillStyle = '#0b0b10'; ctx.fillRect(0, 652, W, 48);
+  ctx.fillStyle = '#ff2e4d'; rr(10, 664, 54, 24, 5); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('LIVE', 37, 681);
+  ctx.save(); ctx.beginPath(); ctx.rect(72, 652, W - 72, 48); ctx.clip();
+  ctx.font = `500 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#e9e7f2';
+  const tw = ctx.measureText(TICKER).width; const off = -(G.tickerX % tw);
+  ctx.fillText(TICKER, 72 + off, 681); ctx.fillText(TICKER, 72 + off + tw, 681);
+  ctx.restore();
+  // Cloud-Ende
+  if (G.phase === 'cloud' || G.phase === 'done') {
+    const u = Math.min(1, G.overT / 1.2);
+    ctx.fillStyle = `rgba(214,236,255,${0.94 * u})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = u;
+    const cy = 300 - Math.min(G.overT, 3) * 18;
+    ctx.save(); ctx.translate(200, cy); ctx.scale(2.6, 2.6); drawCloud(0, 0, 'hand', 'polite', t); ctx.restore();
+    ctx.fillStyle = '#20232b'; rr(184, cy + 52, 32, 24, 3); ctx.fill(); ctx.fillStyle = '#4dabf7'; ctx.fillRect(187, cy + 55, 26, 16); ctx.fillStyle = '#20232b'; ctx.fillRect(194, cy + 76, 12, 5);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#14254d'; ctx.font = `800 28px ${FONT}`;
+    ctx.fillText('Ihr PC lebt jetzt', 200, 460); ctx.fillText('in der Cloud.', 200, 494);
+    ctx.font = `500 16px ${FONT}`; ctx.fillStyle = '#3b4a6b';
+    ctx.fillText('Besuche ab 19,99 € im Monat.', 200, 530); ctx.fillText('Kündigung bitte per Fax.', 200, 552);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  if (G) {
+    if (G.demo) { G.fanA += dt * 7; G.tickerX += dt * 55; }
+    else update(dt);
+    const gb = G.phase === 'play' ? gbOf() : 32;
+    renderAcc += dt;
+    if (renderAcc >= 1 / fpsFor(gb) - 0.004) { renderAcc = 0; render(T); }
+  }
+  requestAnimationFrame(frame);
+}
+
+// Demo hinter dem Start-Overlay
+G = newGame(true);
+requestAnimationFrame(frame);
+
+Hype.init({
+  slug: 'ram-altman',
+  title: 'Ram Altman',
+  date: '29.10.2026',
+  news: 'OpenAI-Chef Sam Altman findet es im Podcast ineffizient, dass knappe Speicherchips in PCs stecken, die nur rund 5 % der Zeit laufen. Nach dem Shitstorm nennt er sich auf X „Ram Altman“ und beklagt, man reiße seine Worte aus dem Kontext. Elon Musk antwortet mit einem Meme: „Sie halten DRAM vor der Cloud zurück, nicht wahr?“',
+  howto: [
+    '👋 Hände aus der Cloud greifen nach deinem RAM: <b>antippen = wegklatschen</b>',
+    '🙏 Höfliche Hände brauchen zwei Klatscher, Updates und Drohnen sind auch nicht harmlos',
+    '✉️ Freundliche Briefe: <b>„nein danke“</b> tippen, bevor Schweigen als Ja gilt',
+    '💾 Jeder geklaute Riegel kostet 4 GB – und dein PC wird spürbar zäher. Bei 0 GB ist Schluss.',
+  ],
+  startLabel: 'RAM festhalten',
+  onStart: start,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ab nach Grönland</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #c9d4ee; }
+  #c { touch-action: none; }
+  .hype-hud > * { background: rgba(40,52,88,.72); border-color: rgba(255,255,255,.25); color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudLives">🐟🐟🐟</span><span id="hudKm">0 km</span><span id="hudFlags">🚩 0/5</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+'use strict';
+(() => {
+const W = 400, H = 700, GROUND = 520, PX = 120;
+const START_KM = 15204, KM_PER_PX = 0.02, FLAG_KM = 10, JUMP_V = 640;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const $lives = document.getElementById('hudLives');
+const $km = document.getElementById('hudKm');
+const $flags = document.getElementById('hudFlags');
+const { clamp, rand, pick, shuffle } = Hype;
+const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
+const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
+const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+const fmt = (n) => Math.max(0, Math.round(n)).toLocaleString('de-DE');
+const INK = '#38476b';
+
+// ---------- Gedanken des Pinguins ----------
+const THOUGHTS = [
+  'Wozu Grönland, wenn alles schmilzt?',
+  'Ich bin nicht mal auf der richtigen Hemisphäre.',
+  'Die Kolonie ist da hinten. Der Sinn vermutlich auch.',
+  '15.000 Kilometer. Zu Fuß. Ohne erkennbare Knie.',
+  'Grönland ist nicht mal grün. Die Antarktis ist wenigstens ehrlich.',
+  'Ich laufe nicht weg. Ich laufe nur sehr konsequent woanders hin.',
+  'Ich war mal ein Naturfilm. Jetzt bin ich Außenpolitik.',
+  'Niemand fragt den Pinguin. Nie.',
+  'Vielleicht ist der Weg das Ziel. Vielleicht ist der Weg einfach kalt.',
+  'Dort gibt es Eisbären. Ein Problem für Zukunfts-Ich.',
+  'Wenn ich ankomme – bin ich dann Amerikaner? Däne? Oder einfach müde?',
+  'Jeder Schritt ist ein Schritt. Mehr weiß ich auch nicht.',
+  'Die Berge sind gleichgültig. Wir verstehen uns.',
+  'Ich bin ein Meme. Memes kommen nie zur Ruhe.',
+  'Fisch hat nie Gebietsansprüche. Fisch ist gut.',
+  'Wer hat dieses Foto gemacht? Und warum hatte ich darauf Hände?',
+];
+const T_FLAG = ['Noch ein Fähnchen. Mein Leben ist jetzt ein Immobiliendeal.', 'Ich sammle Flaggen und weiß nicht mal, wofür ich stehe.', 'Fünf Fähnchen und ich krieg ein Foto. So läuft das wohl.'];
+const T_ESCORT = ['Er hält meine Flosse. Ich habe nicht zugestimmt.', 'Hand in Flosse. Das Internet wird das lieben.', 'Wir gehen über Spalten. Physik ist jetzt Verhandlungssache.'];
+const T_HIT = {
+  seal: ['Die Robbe hat recht. Wohin eigentlich?', 'Entschuldigung. Ich bin nur auf der Durchreise. Für immer.'],
+  davos: ['Davos. Ich hatte nicht mal einen Termin.', 'Weltwirtschaftsforum. Meine Wirtschaft ist ein Fisch.'],
+  drone: ['Kein Foto bitte. Ich bin in einer Krise.', 'Schon wieder Presse. Ich bin nur ein Pinguin mit Richtung.'],
+  crev: ['Die Tiefe schaut zurück. Sie ist auch nur Eis.', 'Hier unten ist es auch nicht sinnloser.'],
+};
+const ESCORT_SAYS = ['NORDEN! Immer nach Norden!', 'Großartiger Pinguin. Der beste.', 'Das wird ein wunderschöner Deal!', 'Grönland ist da oben. Ganz da oben!'];
+
+// ---------- Zustand ----------
+let S = null, runId = 0;
+function makeFlakes() {
+  const a = [];
+  for (let i = 0; i < 46; i++) a.push({ x: rand(0, W), y: rand(0, H), r: rand(1, 2.8), s: rand(14, 40), z: rand(0.3, 1.2), ph: rand(0, 6) });
+  return a;
+}
+function makeState() {
+  return {
+    phase: 'idle', t: 0, x: 0, v: 0, mul: 1, walked: 0, bonusKm: 0,
+    lives: 3, inv: 0, py: 0, vy: 0, onGround: true, sliding: false, slideSfx: false,
+    pressing: false, pressT: 0, pressId: null, keySlide: false, jumpBuf: 0, coyote: 0,
+    falling: null, objs: [], nextAt: 720, flags: 0, flagsTotal: 0,
+    escort: null, glitch: 0, thought: null, nextThought: 6, thoughtsCount: 0,
+    thoughts: shuffle(THOUGHTS), thoughtIdx: 0,
+    parts: [], pops: [], shake: 0, flash: 0, mus: 0.8, musI: 3, drone: 2,
+    waddle: 0, milestone: 100, endT: 0, ended: false, cause: '', hint: 5.5,
+    flakes: makeFlakes(), hud: '',
+  };
+}
+
+// ---------- Eingabe ----------
+// Touch/Maus: kurz tippen = springen, gedrückt halten = Bauchrutschen.
+// Tastatur: Leertaste/↑/W = springen, ↓/S halten = Bauchrutschen.
+const playing = () => S && S.phase === 'play';
+addEventListener('pointerdown', (e) => {
+  if (!playing()) return;
+  if (e.target && e.target.closest && e.target.closest('a,button')) return;
+  S.pressing = true; S.pressT = 0; S.pressId = e.pointerId; S.slideSfx = false;
+});
+function release(e, cancel) {
+  if (!S || !S.pressing || (S.pressId !== null && e.pointerId !== S.pressId)) return;
+  S.pressing = false;
+  if (!cancel && S.pressT < 0.22 && playing()) S.jumpBuf = 0.14;
+}
+addEventListener('pointerup', (e) => release(e, false));
+addEventListener('pointercancel', (e) => release(e, true));
+addEventListener('contextmenu', (e) => { if (playing()) e.preventDefault(); });
+addEventListener('keydown', (e) => {
+  if (!playing()) return;
+  const k = e.key;
+  if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') { e.preventDefault(); if (!e.repeat) S.jumpBuf = 0.14; }
+  if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); S.keySlide = true; }
+});
+addEventListener('keyup', (e) => {
+  if (!S) return;
+  if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') S.keySlide = false;
+});
+addEventListener('blur', () => { if (S) { S.pressing = false; S.keySlide = false; } });
+
+// ---------- Helfer ----------
+const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+const easeBack = (k) => { k = clamp(k, 0, 1); const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+function wrap(text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+function ell(x, y, rx, ry, rot, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 7); ctx.fill(); }
+function pop(text, x, y, color = INK, size = 18, dur = 1.6) { S.pops.push({ text, x, y, color, size, dur, t: 0 }); }
+function puff(x, y, n, spread = 60) {
+  for (let i = 0; i < n; i++) S.parts.push({ kind: 'puff', x: x + rand(-6, 6), y: y + rand(-3, 3), vx: rand(-spread, spread * 0.4) - 40, vy: rand(-70, -10), g: 120, r: rand(2, 5), life: rand(0.4, 0.8), t: 0 });
+}
+function confetti(x, y, n) {
+  const cols = ['#ff5d73', '#ffffff', '#5b7bd5', '#ffd43b'];
+  for (let i = 0; i < n; i++) S.parts.push({ kind: 'conf', x, y, vx: rand(-140, 140), vy: rand(-240, -60), g: 420, r: rand(0, 6), vr: rand(-8, 8), life: rand(0.8, 1.4), t: 0, c: pick(cols) });
+}
+const km = () => Math.floor(S.walked * KM_PER_PX + S.bonusKm);
+const rest = () => Math.max(0, START_KM - km());
+const escortOn = () => S.escort && S.escort.state !== 'leave';
+function think(text, force) {
+  if (S.thought && !force) return;
+  S.thought = { text, t: 0, dur: 3.9 };
+  S.nextThought = rand(8, 11);
+  S.thoughtsCount++;
+}
+
+// ---------- Welt / Spawning ----------
+function spawnNext(L) {
+  const wx = S.nextAt;
+  const pool = [['seal', 3], ['crev', 3.3]];
+  if (S.t > 12) pool.push(['davos', 1.5]);
+  if (S.t > 20) pool.push(['drone', 1.6]);
+  if (S.t > 26) pool.push(['glitch', 0.6]);
+  let tot = pool.reduce((a, p) => a + p[1], 0), r = Math.random() * tot, type = 'seal';
+  for (const p of pool) { if ((r -= p[1]) <= 0) { type = p[0]; break; } }
+  let w = 58;
+  const o = { type, x: wx, seed: rand(0, 6) };
+  if (type === 'crev') w = rand(38, 62 + 62 * L);
+  else if (type === 'davos') w = 104;
+  else if (type === 'drone') w = 42;
+  else if (type === 'glitch') { w = 30; o.y = rand(10, 72); }
+  o.w = w;
+  S.objs.push(o);
+  const vEst = (150 + 125 * L) * 1.15;
+  const gap = vEst * rand(1.3, 2.15) * (1 - 0.22 * L);
+  if (Math.random() < 0.45 && gap > 150) S.objs.push({ type: 'flag', x: wx + w + gap * rand(0.4, 0.6), w: 18, planted: false, hand: 0, up: 0, seed: rand(0, 6) });
+  else if (S.lives < 3 && Math.random() < 0.12 && gap > 150) S.objs.push({ type: 'fish', x: wx + w + gap * 0.5, w: 24, y: 78, seed: rand(0, 6) });
+  S.nextAt = wx + w + gap;
+}
+function gapUnder() {
+  const wx = S.x + PX;
+  for (const o of S.objs) if (o.type === 'crev' && wx > o.x + 8 && wx < o.x + o.w - 8) return o;
+  return null;
+}
+function supported() {
+  const g = gapUnder();
+  if (!g) return true;
+  if (escortOn()) return true;
+  if (S.sliding && S.onGround && g.w < 52) {
+    if (!g.skim) { g.skim = true; pop('Bauchrutscher über die Spalte!', W / 2, 250, '#2f6fd6', 18); Hype.sfx('coin'); }
+    return true;
+  }
+  return false;
+}
+const droneY = (o) => 36 + Math.sin(S.t * 3 + o.seed) * 4;
+
+// ---------- Aktionen ----------
+function doJump() {
+  S.vy = JUMP_V * (S.glitch > 0 ? rand(0.8, 1.3) : 1);
+  S.onGround = false; S.coyote = 0; S.jumpBuf = 0; S.sliding = false;
+  Hype.tone(380, 0.12, 'sine', 0.07, 680);
+  puff(PX, GROUND - S.py, 5);
+}
+function startFall() {
+  S.falling = { t: 0, crev: gapUnder() };
+  S.sliding = false;
+  Hype.tone(620, 0.8, 'sine', 0.06, 90);
+  think(pick(T_HIT.crev), true);
+}
+function afterFall() {
+  S.lives--; S.cause = 'crev';
+  Hype.sfx('bad'); Hype.vibrate(120);
+  if (S.lives <= 0) { die('crev'); return; }
+  S.objs = S.objs.filter((o) => o.x > S.x + PX + 300 || o.x + o.w < S.x - 40);
+  S.nextAt = Math.max(S.nextAt, S.x + PX + 420);
+  S.falling = null; S.py = 300; S.vy = 0; S.onGround = false; S.inv = 1.8; S.mul = 0.6;
+  pop('−1 🐟', PX + 30, 380, '#d6455d', 22);
+  think('Ich bin wieder da. Leider auch die Spalten.', true);
+}
+function hit(kind, o) {
+  if (S.inv > 0) return;
+  S.lives--; S.inv = 1.5; S.cause = kind; S.shake = 9;
+  Hype.sfx('bad'); Hype.vibrate(90);
+  pop('−1 🐟', PX + 30, GROUND - 90, '#d6455d', 22);
+  if (o) o.bonk = S.t;
+  if (S.onGround) { S.vy = 260; S.onGround = false; }
+  if (S.lives <= 0) { die(kind); return; }
+  think(pick(T_HIT[kind] || THOUGHTS), true);
+}
+function die(kind) {
+  S.phase = 'dying'; S.endT = 0; S.cause = kind; S.sliding = false; S.pressing = false;
+  Hype.sfx('lose');
+  think(kind === 'crev' ? 'Hier unten ist es eigentlich auch ganz okay.' : 'Ich leg mich kurz hin. Grönland läuft ja nicht weg.', true);
+  updateHud();
+}
+function collectFlag(o) {
+  S.flags++; S.flagsTotal++; S.bonusKm += FLAG_KM;
+  Hype.sfx('coin');
+  pop('−' + FLAG_KM + ' km (per Dekret)', o.x - S.x, GROUND - 70, '#2f6fd6', 17);
+  confetti(o.x - S.x, GROUND - 30, 10);
+  if (S.flags >= 5) { S.flags = 0; startEscort(); }
+  else if (Math.random() < 0.35) think(pick(T_FLAG));
+}
+function startEscort() {
+  S.escort = { t: 0, state: 'enter', bx: -70, say: pick(ESCORT_SAYS) };
+  S.flash = 0.85;
+  Hype.sfx('win'); Hype.vibrate([40, 40, 40]);
+  pop('📸 OFFIZIELLES FOTO · 100 % ECHT', W / 2, 228, '#d6455d', 18, 2.2);
+  think(pick(T_ESCORT), true);
+}
+function startGlitch() {
+  S.glitch = 5;
+  for (let i = 0; i < 5; i++) setTimeout(() => Hype.tone(rand(200, 1600), 0.05, 'square', 0.04), i * 60);
+  pop('KI-ARTEFAKT ERKANNT', W / 2, 228, '#c03fd0', 20, 1.8);
+  think('Sechs Finger. Vorher hatte ich null.', true);
+}
+
+// ---------- Update ----------
+function collisions() {
+  const sl = S.sliding;
+  const bx0 = PX - (sl ? 22 : 12), bx1 = PX + (sl ? 21 : 12);
+  const by0 = S.py, by1 = S.py + (sl ? 19 : 44);
+  for (const o of S.objs) {
+    if (o.done) continue;
+    const sx = o.x - S.x;
+    if (sx > PX + 80 || sx + o.w < PX - 60) continue;
+    let b;
+    if (o.type === 'seal') b = [sx + 8, sx + 50, 0, 21];
+    else if (o.type === 'davos') b = [sx + 2, sx + 102, 36, 100];
+    else if (o.type === 'drone') { const d = droneY(o); b = [sx + 3, sx + 39, d, d + 18]; }
+    else if (o.type === 'glitch') b = [sx, sx + 30, o.y, o.y + 30];
+    else if (o.type === 'flag') { if (!o.planted) continue; b = [sx - 8, sx + 20, 0, 42]; }
+    else if (o.type === 'fish') b = [sx - 13, sx + 13, o.y - 9, o.y + 12];
+    else continue;
+    if (bx1 < b[0] || bx0 > b[1] || by1 < b[2] || by0 > b[3]) continue;
+    o.done = true;
+    if (o.type === 'flag') collectFlag(o);
+    else if (o.type === 'fish') {
+      S.lives = Math.min(3, S.lives + 1); Hype.sfx('good');
+      pop('+1 🐟', sx, GROUND - 110, '#2f6fd6', 22); think('Ein Fisch. Kurz ergibt alles Sinn.', true);
+    } else if (o.type === 'glitch') startGlitch();
+    else if (escortOn()) { o.bonk = S.t; pop('Diplomatische Immunität!', W / 2, 250, '#d6455d', 17); Hype.sfx('blip'); }
+    else hit(o.type, o);
+  }
+}
+function updateEscort(dt) {
+  const e = S.escort; if (!e) return;
+  e.t += dt;
+  if (e.state === 'enter') { e.bx += (PX - 50 - e.bx) * clamp(dt * 5, 0, 1); if (e.t > 0.7) e.state = 'hold'; }
+  else if (e.state === 'hold') { e.bx = PX - 50; if (e.t > 6.5) { e.state = 'leave'; Hype.tone(500, 0.2, 'triangle', 0.05, 300); } }
+  else { e.bx -= 320 * dt; if (e.bx < -100) { S.escort = null; think('Er ist weg. Die Berge sind noch da.', true); } }
+}
+function updateFlags(dt) {
+  for (const o of S.objs) {
+    if (o.type !== 'flag') continue;
+    if (!o.planted) {
+      if (o.hand > 0 || o.x - S.x < W - 30) {
+        o.hand += dt / 0.5;
+        if (o.hand >= 1) { o.hand = 1; o.planted = true; Hype.tone(300, 0.05, 'triangle', 0.04); puff(o.x - S.x, GROUND, 4, 30); }
+      }
+    } else if (o.up < 1) o.up += dt / 0.45;
+  }
+}
+const PENT = [220, 261.63, 293.66, 329.63, 392, 440, 523.25];
+function music(dt) {
+  S.mus -= dt;
+  if (S.mus <= 0) {
+    S.mus = 1.7;
+    S.musI = clamp(S.musI + pick([-2, -1, 1, 1, 2]), 0, PENT.length - 1);
+    Hype.tone(PENT[S.musI], 1.6, 'sine', 0.03);
+  }
+  S.drone -= dt;
+  if (S.drone <= 0) { S.drone = 6.8; Hype.tone(110, 3, 'sine', 0.025); }
+}
+function updateHud() {
+  const s = S.lives + '|' + km() + '|' + S.flags;
+  if (s === S.hud) return; S.hud = s;
+  $lives.textContent = '🐟'.repeat(Math.max(0, S.lives)) + '·'.repeat(Math.max(0, 3 - S.lives));
+  $km.textContent = fmt(km()) + ' km';
+  $flags.textContent = '🚩 ' + S.flags + '/5';
+}
+function update(dt) {
+  S.t += dt;
+  const L = clamp(S.t / 100, 0, 1);
+  S.shake = Math.max(0, S.shake - dt * 30);
+  S.flash = Math.max(0, S.flash - dt * 1.8);
+  S.inv = Math.max(0, S.inv - dt);
+  S.glitch = Math.max(0, S.glitch - dt);
+  S.hint = Math.max(0, S.hint - dt);
+  S.pops = S.pops.filter((p) => (p.t += dt) < p.dur);
+  S.parts = S.parts.filter((p) => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.r2 = (p.r2 || 0) + (p.vr || 0) * dt; return p.t < p.life; });
+  if (S.thought) { S.thought.t += dt; if (S.thought.t > S.thought.dur) S.thought = null; }
+  for (const f of S.flakes) {
+    f.x -= ((S.v || 0) * 0.22 * f.z + 10) * dt; f.y += f.s * dt; f.ph += dt;
+    if (f.y > H) { f.y = -5; f.x = rand(0, W + 60); }
+    if (f.x < -10) { f.x = W + 10; f.y = rand(0, H); }
+  }
+
+  if (S.phase === 'play') {
+    if (S.pressing) S.pressT += dt;
+    S.jumpBuf = Math.max(0, S.jumpBuf - dt);
+    S.coyote = Math.max(0, S.coyote - dt);
+    const want = S.pressing || S.keySlide;
+    const base = 150 + 125 * L;
+    const target = S.falling ? 0 : escortOn() ? 1.35 : S.sliding ? 1.55 : 1;
+    const rate = S.falling ? 8 : target > S.mul ? 2.5 : 0.9;
+    S.mul += (target - S.mul) * clamp(dt * rate, 0, 1);
+    S.v = base * S.mul;
+    S.x += S.v * dt; S.walked += S.v * dt;
+    S.waddle += dt * S.v / 20;
+    while (S.nextAt < S.x + W + 140) spawnNext(L);
+    S.objs = S.objs.filter((o) => o.x + o.w > S.x - 140);
+
+    if (!S.falling) {
+      if (S.jumpBuf > 0 && (S.onGround || S.coyote > 0)) doJump();
+      if (S.onGround && !supported()) { S.onGround = false; S.coyote = 0.1; S.vy = 0; }
+      if (!S.onGround) {
+        const g = 1800 * (S.glitch > 0 ? 0.7 : 1) * (want && S.vy < 0 ? 1.6 : 1);
+        S.vy -= g * dt; S.py += S.vy * dt;
+        if (S.py <= 0) {
+          if (supported()) {
+            if (S.vy < -250) puff(PX, GROUND, 6);
+            S.py = 0; S.vy = 0; S.onGround = true;
+          } else if (S.py < -6) startFall();
+        }
+      }
+      const sl = want && S.onGround && !S.falling;
+      if (sl && S.pressing && S.pressT > 0.18 && !S.slideSfx) { S.slideSfx = true; Hype.tone(320, 0.25, 'triangle', 0.05, 180); }
+      if (sl && S.keySlide && !S.sliding) Hype.tone(320, 0.25, 'triangle', 0.05, 180);
+      S.sliding = sl;
+      if (S.sliding && Math.random() < dt * 30) puff(PX - 20, GROUND - 2, 1, 40);
+      if (!S.falling) collisions();
+    } else {
+      S.falling.t += dt;
+      S.vy -= 1800 * dt; S.py += S.vy * dt;
+      if (S.falling.t > 1.0) afterFall();
+    }
+    updateEscort(dt);
+    updateFlags(dt);
+    if (S.phase === 'play') {
+      S.nextThought -= dt;
+      if (S.nextThought <= 0 && !S.thought) think(S.thoughts[S.thoughtIdx++ % S.thoughts.length]);
+      if (km() >= S.milestone) {
+        pop(fmt(S.milestone) + ' km! Noch ' + fmt(rest()) + ' km.', W / 2, 200, INK, 19, 2);
+        Hype.sfx('good'); S.milestone += 100;
+      }
+      music(dt);
+    }
+    updateHud();
+  } else if (S.phase === 'dying') {
+    S.endT += dt;
+    S.mul = Math.max(0, S.mul - dt * 1.5);
+    S.v = 150 * S.mul; S.x += S.v * dt;
+    if (!S.falling && S.py > 0) { S.vy -= 1800 * dt; S.py = Math.max(0, S.py + S.vy * dt); }
+    updateEscort(dt);
+    if (S.endT > 2.4 && !S.ended) { S.ended = true; S.phase = 'done'; finish(); }
+  }
+}
+
+// ---------- Zeichnen ----------
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#aebde6'); g.addColorStop(0.55, '#d9d3ee'); g.addColorStop(1, '#f7d8df');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND + 2);
+  const sg = ctx.createRadialGradient(92, 392, 0, 92, 392, 120);
+  sg.addColorStop(0, 'rgba(255,240,215,.95)'); sg.addColorStop(0.25, 'rgba(255,220,210,.6)'); sg.addColorStop(1, 'rgba(255,220,210,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0, 250, 240, 280);
+  // ferner, nie näher kommender Gipfel mit Grönland-Flagge
+  ctx.fillStyle = '#d3dcf2';
+  ctx.beginPath(); ctx.moveTo(250, 440); ctx.lineTo(318, 342); ctx.lineTo(336, 356); ctx.lineTo(390, 440); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f4f7fd';
+  ctx.beginPath(); ctx.moveTo(304, 362); ctx.lineTo(318, 342); ctx.lineTo(336, 356); ctx.lineTo(328, 366); ctx.lineTo(318, 360); ctx.lineTo(310, 368); ctx.closePath(); ctx.fill();
+  const fx = 318, fy = 342;
+  ctx.strokeStyle = '#6c7896'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 24); ctx.stroke();
+  const wv = Math.sin(S.t * 2.4) * 1.2;
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(fx + 1, fy - 24 + wv * 0.3, 18, 6);
+  ctx.fillStyle = '#d0103a'; ctx.fillRect(fx + 1, fy - 18 + wv * 0.3, 18, 6);
+  ctx.save(); ctx.beginPath(); ctx.rect(fx + 1, fy - 24, 18, 12); ctx.clip();
+  ctx.fillStyle = '#d0103a'; ctx.beginPath(); ctx.arc(fx + 8, fy - 18 + wv * 0.3, 4, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx + 8, fy - 18 + wv * 0.3, 4, 0, Math.PI); ctx.fill();
+  ctx.restore();
+}
+function ridge(off, base, a1, a2, a3, f1, f2, f3, s, top, col) {
+  const g = ctx.createLinearGradient(0, base - a1 * 2 - a2 * 2 - a3, 0, base);
+  g.addColorStop(0, top); g.addColorStop(0.45, col); g.addColorStop(1, col);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(0, GROUND + 2);
+  for (let x = 0; x <= W + 6; x += 6) {
+    const u = x + off;
+    const y = base - (a1 * (Math.sin(u * f1 + s) + 1) + a2 * (Math.sin(u * f2 + s * 2.1) + 1) + a3 * Math.abs(Math.sin(u * f3 + s * 3.3)));
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, GROUND + 2); ctx.closePath(); ctx.fill();
+}
+function drawGround() {
+  const g = ctx.createLinearGradient(0, GROUND, 0, H);
+  g.addColorStop(0, '#f6f9fd'); g.addColorStop(0.12, '#e3ecf7'); g.addColorStop(1, '#bcd0ea');
+  ctx.fillStyle = g; ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.strokeStyle = 'rgba(140,170,215,.35)'; ctx.lineWidth = 2;
+  for (const [yy, f, a] of [[560, 0.013, 5], [604, 0.009, 7], [655, 0.011, 6]]) {
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 8) { const u = x + S.x; const y = yy + Math.sin(u * f) * a; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  // Schnee-Buckel auf der Kante
+  ctx.fillStyle = '#ffffff';
+  for (let i = -1; i < 9; i++) {
+    const u = i * 60 - (S.x % 60);
+    ctx.beginPath(); ctx.ellipse(u + 30, GROUND + 1, 26, 4, 0, Math.PI, 0); ctx.fill();
+  }
+  for (const o of S.objs) {
+    if (o.type !== 'crev') continue;
+    const sx = o.x - S.x;
+    if (sx > W + 10 || sx + o.w < -10) continue;
+    const cg = ctx.createLinearGradient(0, GROUND, 0, H);
+    cg.addColorStop(0, '#8fb6df'); cg.addColorStop(0.35, '#3d6597'); cg.addColorStop(1, '#1b2f52');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.moveTo(sx - 2, GROUND - 1);
+    ctx.lineTo(sx + o.w + 2, GROUND - 1);
+    ctx.lineTo(sx + o.w - 4, GROUND + 40); ctx.lineTo(sx + o.w * 0.75, GROUND + 70);
+    ctx.lineTo(sx + o.w * 0.6, H); ctx.lineTo(sx + o.w * 0.4, H);
+    ctx.lineTo(sx + o.w * 0.22, GROUND + 64); ctx.lineTo(sx + 4, GROUND + 34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx - 2, GROUND); ctx.lineTo(sx + 4, GROUND + 34); ctx.moveTo(sx + o.w + 2, GROUND); ctx.lineTo(sx + o.w - 4, GROUND + 40); ctx.stroke();
+    if (escortOn()) {
+      ctx.strokeStyle = '#ffcf3a'; ctx.lineWidth = 4; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(sx - 4, GROUND); ctx.lineTo(sx + o.w + 4, GROUND); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function drawCounter() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
+  ctx.fillText('NOCH', W / 2, 572);
+  ctx.fillStyle = 'rgba(42,58,100,.92)'; ctx.font = '700 40px ' + MONO;
+  ctx.fillText(fmt(rest()) + ' km', W / 2, 610);
+  ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
+  ctx.fillText('BIS GRÖNLAND', W / 2, 648);
+  ctx.font = 'italic 600 14px ' + FONT; ctx.fillStyle = 'rgba(56,71,107,.55)';
+  ctx.fillText('(Antarktis → Grönland, ungefähr)', W / 2, 676);
+}
+function drawUSFlag(x, y, w, h, wv) {
+  ctx.save(); ctx.translate(x, y);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#d23a4c'; ctx.fillRect(0, i * h / 5 + Math.sin(S.t * 6 + i) * wv, w, h / 5 + 0.5); }
+  ctx.fillStyle = '#2f4a8a'; ctx.fillRect(0, 0, w * 0.42, h * 0.6);
+  ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) ctx.fillRect(2 + i * 3, 2 + j * 3.5, 1.2, 1.2);
+  ctx.restore();
+}
+function drawPlantedFlag(sx, by, o) {
+  ctx.strokeStyle = '#7a6a58'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, by); ctx.lineTo(sx, by - 38); ctx.stroke();
+  drawUSFlag(sx + 1, by - 38, 19, 12, 0.6);
+}
+function drawHand(x, yTip) {
+  ctx.fillStyle = '#22346b'; ctx.fillRect(x - 9, -20, 18, yTip - 10 + 20);
+  ctx.fillStyle = '#f4f2ee'; ctx.fillRect(x - 10, yTip - 16, 20, 6);
+  ell(x, yTip - 4, 8, 7, 0, '#f5b483');
+  ell(x - 6, yTip - 1, 3, 4, 0.3, '#e09a68');
+}
+function drawSeal(sx, o) {
+  const y = GROUND, b = o.bonk && S.t - o.bonk < 0.5 ? Math.sin((S.t - o.bonk) * 40) * 3 : 0;
+  ell(sx + 29, y - 11, 29, 11.5, 0, '#94a3bb');
+  ell(sx + 27, y - 6, 22, 6, 0, '#b9c5d8');
+  ell(sx + 50, y - 22 + b, 10, 9, 0, '#94a3bb');
+  ell(sx + 58, y - 21 + b, 4, 3, 0, '#a8b5ca');
+  ell(sx + 61, y - 22 + b, 1.6, 1.4, 0, '#2a2f3d');
+  ctx.strokeStyle = '#2a2f3d'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(sx + 51, y - 24 + b, 2.2, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,47,61,.5)';
+  ctx.beginPath(); ctx.moveTo(sx + 60, y - 20 + b); ctx.lineTo(sx + 68, y - 18 + b); ctx.moveTo(sx + 60, y - 19 + b); ctx.lineTo(sx + 67, y - 15 + b); ctx.stroke();
+  ell(sx + 38, y - 3, 7, 3, -0.4, '#7f8ea8');
+  ell(sx + 2, y - 6, 6, 3.5, 0.5, '#7f8ea8');
+  if (o.bonk && S.t - o.bonk < 1.2) { ctx.fillStyle = INK; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('Ö?', sx + 56, y - 44); }
+}
+function drawDavos(sx) {
+  ctx.fillStyle = '#8b7d70'; ctx.fillRect(sx + 6, GROUND - 112, 5, 112); ctx.fillRect(sx + 93, GROUND - 112, 5, 112);
+  ctx.fillStyle = 'rgba(60,70,110,.18)'; rr(sx + 3, GROUND - 97, 104, 64, 6); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(sx, GROUND - 100, 104, 64, 6); ctx.fill();
+  ctx.strokeStyle = '#2f5aa8'; ctx.lineWidth = 3; rr(sx + 3, GROUND - 97, 98, 58, 4); ctx.stroke();
+  ctx.fillStyle = '#2f5aa8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 22px ' + FONT; ctx.fillText('DAVOS →', sx + 52, GROUND - 78);
+  ctx.font = '700 14px ' + MONO; ctx.fillText('WEF 2026', sx + 52, GROUND - 54);
+}
+function drawDrone(sx, o) {
+  const y = GROUND - droneY(o) - 18;
+  ctx.strokeStyle = '#3b4256'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(sx + 4, y); ctx.lineTo(sx + 38, y); ctx.stroke();
+  const sp = Math.sin(S.t * 60) * 8;
+  ctx.strokeStyle = 'rgba(59,66,86,.6)';
+  ctx.beginPath(); ctx.moveTo(sx + 4 - sp, y - 3); ctx.lineTo(sx + 4 + sp, y - 3); ctx.moveTo(sx + 38 - sp, y - 3); ctx.lineTo(sx + 38 + sp, y - 3); ctx.stroke();
+  ctx.fillStyle = '#4a5370'; rr(sx + 8, y, 26, 11, 4); ctx.fill();
+  ell(sx + 21, y + 15, 6, 5, 0, '#2a2f3d'); ell(sx + 19, y + 15, 2.5, 2.5, 0, '#8fd0ff');
+  if (Math.sin(S.t * 10) > 0) ell(sx + 31, y + 4, 2, 2, 0, '#ff3b5c');
+  if (!o.flashed && sx < PX + 110 && sx > PX + 20) { o.flashed = true; S.flash = Math.max(S.flash, 0.35); Hype.tone(2400, 0.03, 'square', 0.04); }
+}
+function drawGlitch(sx, o) {
+  const y = GROUND - o.y - 30;
+  const cols = ['#ff3bd4', '#3bf0ff', '#ffe23b', '#1c1c2a', '#ffffff'];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    ctx.fillStyle = cols[(i * 3 + j + Math.floor(S.t * 12)) % cols.length];
+    ctx.fillRect(sx + i * 10 + rand(-1.5, 1.5), y + j * 10 + rand(-1.5, 1.5), 10, 10);
+  }
+  ctx.fillStyle = '#c03fd0'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('KI?', sx + 15, y - 10);
+}
+function drawFish(sx, o) {
+  const y = GROUND - o.y + Math.sin(S.t * 4 + o.seed) * 4;
+  ell(sx, y, 12, 6, 0, '#7fa8d8');
+  ctx.fillStyle = '#7fa8d8'; ctx.beginPath(); ctx.moveTo(sx - 10, y); ctx.lineTo(sx - 19, y - 6); ctx.lineTo(sx - 19, y + 6); ctx.closePath(); ctx.fill();
+  ell(sx + 6, y - 1.5, 1.6, 1.6, 0, '#1c2a45');
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, y, 9, Math.PI * 1.2, Math.PI * 1.7); ctx.stroke();
+}
+function drawObjects() {
+  for (const o of S.objs) {
+    const sx = o.x - S.x;
+    if (sx > W + 80 || sx + o.w < -80) continue;
+    if (o.type === 'seal') drawSeal(sx, o);
+    else if (o.type === 'davos') drawDavos(sx);
+    else if (o.type === 'drone') drawDrone(sx, o);
+    else if (o.type === 'glitch' && !o.done) drawGlitch(sx, o);
+    else if (o.type === 'fish' && !o.done) drawFish(sx, o);
+    else if (o.type === 'flag' && !o.done) {
+      if (o.planted) drawPlantedFlag(sx, GROUND, o);
+      else if (o.hand > 0) { const by = -20 + (GROUND + 20) * easeOut(o.hand); drawPlantedFlag(sx, by, o); drawHand(sx, by - 30); }
+      else continue;
+    }
+  }
+  // Hand zieht sich nach oben zurück
+  for (const o of S.objs) {
+    if (o.type !== 'flag' || !o.planted || o.up >= 1) continue;
+    const sx = o.x - S.x, by = GROUND - (GROUND + 60) * easeOut(o.up);
+    drawHand(sx, by - 30);
+  }
+}
+function drawPenguin(x, y, o) {
+  const f = (c) => o.tint || c;
+  ctx.save(); ctx.translate(x, y);
+  if (o.dead) { ctx.translate(16, -15); ctx.rotate(-Math.PI / 2 + 0.12); }
+  if (o.slide) {
+    ctx.translate(0, -12);
+    ell(-24, 6, 7, 3, 0.2, f('#f29b38'));
+    ell(0, 0, 26, 12, 0, f('#2b3142'));
+    ell(2, 5, 20, 6.5, 0, f('#f7f9fc'));
+    ell(-6, -5, 11, 3.5, -0.25, f('#232838'));
+    ell(16, -4, 3, 3.2, 0, f('#ffffff')); ell(17, -4, 1.5, 1.6, 0, f('#14161f'));
+    ctx.fillStyle = f('#2b3142'); ctx.beginPath(); ctx.arc(16, -4, 3.4, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    ctx.fillStyle = f('#f29b38'); ctx.beginPath(); ctx.moveTo(24, -4); ctx.lineTo(34, -1); ctx.lineTo(24, 1); ctx.closePath(); ctx.fill();
+    if (o.fingers) drawFingers(-16, -6, Math.PI);
+  } else {
+    ctx.rotate(o.rot || 0);
+    const l1 = o.lift1 || 0, l2 = o.lift2 || 0;
+    ell(-6, -2 - l1, 7, 3.4, 0, f('#f29b38'));
+    ell(6, -2 - l2, 7, 3.4, 0, f('#f29b38'));
+    ell(0, -25, 16, 24, 0, f('#2b3142'));
+    ell(4.5, -22, 11, 18, 0, f('#f7f9fc'));
+    ell(7, -38, 3.2, 3.4, 0, f('#ffffff')); ell(8, -37.5, 1.6, 1.7, 0, f('#14161f'));
+    ctx.fillStyle = f('#2b3142'); ctx.beginPath(); ctx.arc(7, -38, 3.6, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();   // müdes Lid
+    ctx.fillStyle = f('#f29b38'); ctx.beginPath(); ctx.moveTo(12, -37); ctx.lineTo(23, -33.5); ctx.lineTo(12, -32); ctx.closePath(); ctx.fill();
+    const fa = o.flap || 0.15;
+    ctx.save(); ctx.translate(-3, -30); ctx.rotate(fa);
+    ell(0, 10, 4.5, 12, 0, f('#232838'));
+    if (o.fingers) drawFingers(0, 21, Math.PI / 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawFingers(x, y, dir) {
+  ctx.strokeStyle = '#f3b7a8'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = dir + (i - 2.5) * 0.32;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); ctx.stroke();
+  }
+}
+function penguinOpts() {
+  const o = { fingers: S.glitch > 0 };
+  if (S.phase === 'dying' && !S.falling) { o.dead = true; return o; }
+  if (S.sliding) { o.slide = true; return o; }
+  if (!S.onGround || S.falling) { o.flap = S.vy > 0 ? -1.2 : -0.6 + Math.sin(S.t * 30) * 0.3; o.lift1 = 2; o.lift2 = 2; return o; }
+  const w = S.waddle;
+  o.rot = Math.sin(w) * 0.09 + 0.04;
+  o.lift1 = Math.max(0, Math.sin(w)) * 4; o.lift2 = Math.max(0, -Math.sin(w)) * 4;
+  o.flap = 0.15 + Math.sin(w) * 0.12;
+  return o;
+}
+function drawEscort() {
+  const e = S.escort; if (!e) return null;
+  const bx = e.bx, y = GROUND - Math.max(0, S.py);
+  const walking = S.v > 5 ? Math.sin(S.waddle * 0.8) : 0;
+  const hip = { x: bx, y: y - 52 }, neck = { x: bx + 3, y: y - 94 };
+  ctx.lineCap = 'round';
+  const leg = (dx, col) => { ctx.strokeStyle = col; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(bx + dx, y - 3); ctx.stroke(); ell(bx + dx + 4, y - 2, 8, 4, 0, '#111116'); };
+  leg(-walking * 11, '#1a2853'); leg(walking * 11, '#22346b');
+  // Fahnenarm (hinten)
+  const fh = { x: bx - 16, y: y - 70 };
+  ctx.strokeStyle = '#1a2853'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(neck.x, neck.y + 4); ctx.lineTo(fh.x, fh.y); ctx.stroke();
+  ctx.strokeStyle = '#7a6a58'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fh.x, fh.y + 8); ctx.lineTo(fh.x, fh.y - 62); ctx.stroke();
+  drawUSFlag(fh.x + 1, fh.y - 62, 30, 19, 1);
+  ell(fh.x, fh.y, 5, 5, 0, '#e09a68');
+  // Torso, Hemd, lange rote Krawatte
+  ctx.strokeStyle = '#22346b'; ctx.lineWidth = 28; ctx.beginPath(); ctx.moveTo(neck.x, neck.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
+  ctx.fillStyle = '#f4f2ee'; ctx.beginPath(); ctx.moveTo(neck.x + 4, neck.y - 4); ctx.lineTo(neck.x + 13, neck.y - 2); ctx.lineTo(neck.x + 8, neck.y + 12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e3262f'; ctx.beginPath(); ctx.moveTo(neck.x + 9, neck.y); ctx.lineTo(neck.x + 12, neck.y); ctx.lineTo(hip.x + 13, hip.y + 6); ctx.lineTo(hip.x + 10, hip.y + 11); ctx.lineTo(hip.x + 7, hip.y + 6); ctx.closePath(); ctx.fill();
+  // Kopf
+  const hx = bx + 6, hy = y - 110;
+  ctx.fillStyle = '#f5b483'; ctx.fillRect(hx - 4, hy + 6, 8, 10);
+  ell(hx, hy, 12.5, 13, 0, '#f5b483');
+  ell(hx + 12, hy + 1, 3, 2.4, 0, '#f5b483');
+  ell(hx - 3, hy + 1, 2.2, 3.2, 0, '#e09a68');
+  ctx.fillStyle = '#ffd23f';
+  ell(hx - 1, hy - 7, 13.5, 7.5, -0.12, '#ffd23f');
+  ctx.beginPath(); ctx.moveTo(hx - 13, hy - 3); ctx.quadraticCurveTo(hx - 3, hy - 22, hx + 18, hy - 8); ctx.quadraticCurveTo(hx + 6, hy - 9, hx - 5, hy - 2); ctx.closePath(); ctx.fill();
+  ell(hx - 11, hy, 4, 5.5, 0.3, '#ffd23f');
+  ell(hx + 5, hy - 1, 1.8, 1.8, 0, '#1a1a22');
+  ctx.strokeStyle = 'rgba(80,30,30,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(hx + 4, hy + 6); ctx.quadraticCurveTo(hx + 7, hy + 8, hx + 10, hy + 5); ctx.stroke();
+  if (e.state === 'hold' && e.t > 0.8 && e.t < 3.4) {
+    ctx.font = '800 14px ' + FONT; const tw = ctx.measureText(e.say).width + 18;
+    const bxs = clamp(hx - 20, 8, W - tw - 8), bys = hy - 62;
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(bxs, bys, tw, 28, 10); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx - 2, bys + 28); ctx.lineTo(hx + 8, bys + 28); ctx.lineTo(hx, bys + 40); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d6455d'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(e.say, bxs + 9, bys + 14);
+  }
+  return { sh: { x: neck.x + 2, y: neck.y + 6 } };
+}
+function drawEscortArm(info) {
+  if (!info || !S.escort) return;
+  const target = S.sliding ? { x: PX - 14, y: GROUND - 16 } : { x: PX - 4, y: GROUND - S.py - 14 };
+  const reach = S.escort.state !== 'leave' && S.escort.bx > PX - 80;
+  const hand = reach ? target : { x: info.sh.x + 18, y: info.sh.y + 30 };
+  ctx.strokeStyle = '#22346b'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(info.sh.x, info.sh.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+  ell(hand.x, hand.y, 5, 5, 0, '#f5b483');
+}
+function drawThought() {
+  const th = S.thought; if (!th) return;
+  const a = clamp(th.t / 0.25, 0, 1) * clamp((th.dur - th.t) / 0.35, 0, 1);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = 'italic 600 15px ' + FONT;
+  const lines = wrap(th.text, 236);
+  const lh = 20, bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 28, bh = lines.length * lh + 18;
+  const bx = clamp(PX + 70 - bw / 2, 10, W - bw - 10), by = 392 - bh;
+  ctx.fillStyle = 'rgba(255,255,255,.93)';
+  rr(bx, by, bw, bh, 16); ctx.fill();
+  const hy = GROUND - Math.max(0, S.py) - 54;
+  ell(PX + 22, Math.min(hy, 430), 5, 5, 0, 'rgba(255,255,255,.93)');
+  ell(PX + 34, Math.min(hy - 18, 412), 7, 6, 0, 'rgba(255,255,255,.93)');
+  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, bx + 14, by + 9 + lh / 2 + i * lh));
+  ctx.restore();
+}
+function drawPops() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of S.pops) {
+    const k = p.t / p.dur, a = clamp((1 - k) * 3, 0, 1), s = 0.7 + 0.3 * easeBack(p.t / 0.2);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(clamp(p.x, 70, W - 70), p.y - p.t * 24); ctx.scale(s, s);
+    ctx.font = `800 ${p.size}px ${FONT}`;
+    const ls = wrap(p.text, 340);
+    ls.forEach((l, i) => {
+      const yy = (i - (ls.length - 1) / 2) * (p.size + 4);
+      ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.strokeText(l, 0, yy);
+      ctx.fillStyle = p.color; ctx.fillText(l, 0, yy);
+    });
+    ctx.restore();
+  }
+}
+function drawParts() {
+  for (const p of S.parts) {
+    const a = clamp((p.life - p.t) / 0.3, 0, 1);
+    ctx.globalAlpha = a;
+    if (p.kind === 'puff') ell(p.x, p.y, p.r, p.r, 0, '#ffffff');
+    else if (p.kind === 'conf') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r2 || 0); ctx.fillStyle = p.c; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawFlakes(front) {
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of S.flakes) {
+    if ((f.z > 0.9) !== front) continue;
+    ctx.beginPath(); ctx.arc(f.x + Math.sin(f.ph) * 6, f.y, f.r, 0, 7); ctx.fill();
+  }
+}
+function glitchFx() {
+  if (S.glitch <= 0) return;
+  const k = cv.width / W;
+  for (let i = 0; i < 5; i++) {
+    const sy = rand(0, H - 20), sh = rand(4, 18);
+    try { ctx.drawImage(cv, 0, Math.floor(sy * k), cv.width, Math.max(1, Math.floor(sh * k)), rand(-14, 14), sy, W, sh); } catch (e) {}
+  }
+  ctx.save(); ctx.translate(W / 2, 300); ctx.rotate(-0.35);
+  ctx.fillStyle = 'rgba(192,63,208,.16)'; ctx.font = '800 34px ' + FONT; ctx.textAlign = 'center';
+  ctx.fillText('KI-GENERIERT ✦', 0, 0); ctx.fillText('KI-GENERIERT ✦', 0, 120);
+  ctx.restore();
+}
+function draw() {
+  if (!S) return;
+  ctx.save();
+  if (S.shake > 0) ctx.translate(rand(-S.shake, S.shake) * 0.5, rand(-S.shake, S.shake) * 0.5);
+  drawSky();
+  ridge(S.x * 0.03, 450, 18, 10, 26, 0.011, 0.023, 0.006, 1.3, '#f2f5fc', '#c7d1ec');
+  ridge(S.x * 0.09, 472, 14, 8, 20, 0.014, 0.031, 0.008, 4.2, '#f5f8fd', '#b2bfe2');
+  ridge(S.x * 0.22, 500, 8, 5, 10, 0.017, 0.04, 0.01, 2.7, '#ffffff', '#dbe4f4');
+  drawFlakes(false);
+  drawGround();
+  drawCounter();
+  drawObjects();
+  const esc = drawEscort();
+  // Pinguin
+  const py = GROUND - S.py;
+  const po = penguinOpts();
+  const blink = S.inv > 0 && Math.floor(S.t * 12) % 2 === 0;
+  ctx.save();
+  if (S.falling && S.falling.crev) {
+    const c = S.falling.crev, sx = c.x - S.x;
+    ctx.beginPath(); ctx.rect(-20, -20, W + 40, GROUND + 20); ctx.rect(sx, GROUND - 1, c.w, H); ctx.clip();
+  }
+  if (blink) ctx.globalAlpha = 0.4;
+  if (S.glitch > 0) {
+    ctx.globalAlpha = 0.5; drawPenguin(PX - 4, py, Object.assign({}, po, { tint: '#3bf0ff' }));
+    drawPenguin(PX + 4, py, Object.assign({}, po, { tint: '#ff3bd4' }));
+    ctx.globalAlpha = blink ? 0.4 : 1;
+  }
+  drawPenguin(PX, py, po);
+  ctx.restore();
+  drawEscortArm(esc);
+  drawParts();
+  drawFlakes(true);
+  ctx.restore();
+  glitchFx();
+  drawPops();
+  drawThought();
+  if (S.phase === 'play' && S.hint > 0) {
+    ctx.globalAlpha = clamp(S.hint, 0, 1);
+    ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const t = isTouch ? '👆 Tippen = Springen · Halten = Bauchrutschen' : 'Leertaste = Springen · ↓ halten = Rutschen';
+    const tw = ctx.measureText(t).width + 26;
+    ctx.fillStyle = 'rgba(56,71,107,.88)'; rr(W / 2 - tw / 2, 150, tw, 36, 18); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, W / 2, 169);
+    ctx.globalAlpha = 1;
+  }
+  if (S.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${S.flash * 0.85})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- Ende ----------
+function finish() {
+  const k = km(), r = rest();
+  let v;
+  if (k < 60) v = 'Nicht mal aus der Kolonie raus. Ehrlich gesagt: nachvollziehbar.';
+  else if (k < 200) v = 'Ein kurzer Spaziergang ins Nichts. Grönland bleibt ein Gerücht.';
+  else if (k < 450) v = 'Respekt. Weiter gekommen als die meisten Kaufangebote für Grönland.';
+  else if (k < 900) v = 'Der Pinguin hat Fragen gestellt, die keiner beantworten wollte. Und ist einfach weitergelaufen.';
+  else v = 'Legendär. Nur noch ' + fmt(r) + ' km – das ist praktisch schon ein Deal.';
+  const causes = { seal: 'eine sehr berechtigte Robbe', davos: 'Davos', drone: 'die Presse', crev: 'eine Gletscherspalte' };
+  const extra = `<br><small style="color:var(--muted);font-size:14px">Noch ${fmt(r)} km bis Grönland · ${S.flagsTotal} Fähnchen · ${S.thoughtsCount} existenzielle Gedanken · gestoppt von: ${causes[S.cause] || 'der Sinnfrage'}.</small>`;
+  Hype.end({
+    score: k, unit: 'km', verdict: v + extra,
+    shareText: `Mein Pinguin ist ${fmt(k)} km Richtung Grönland gewatschelt. Noch ${fmt(r)} km. Wozu eigentlich?`,
+  });
+}
+function start() {
+  runId++;
+  const my = runId;
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  S = makeState();
+  S.phase = 'play';
+  S.hud = '';
+  updateHud();
+  setTimeout(() => { if (my === runId && S.phase === 'play') think('Okay. Berge. Los.', true); }, 900);
+  let last = performance.now();
+  const loop = (now) => {
+    if (my !== runId) return;
+    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+    update(dt); draw();
+    if (S.phase !== 'done') requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+S = makeState();
+draw();
+addEventListener('resize', () => { if (S && S.phase !== 'play' && S.phase !== 'dying') requestAnimationFrame(draw); });
+
+Hype.init({
+  slug: 'pinguin-groenland',
+  title: 'Ab nach Grönland',
+  date: '23.01.2026',
+  news: 'Mitten im Grönland-Vorstoß postet das Weiße Haus ein KI-Bild: Trump Hand in Hand mit dem „Nihilisten-Pinguin“, US-Flagge Richtung Grönland-Flagge. Das Netz antwortet einstimmig: In Grönland gibt es keine Pinguine.',
+  howto: [
+    '👆 Tippen / Leertaste = über Spalten & Robben springen',
+    '🫃 Halten / ↓ = Bauchrutschen: schneller, unter Davos & Drohnen durch',
+    '🚩 Fähnchen = −10 km. Fünf davon = offizielles Foto mit Begleitung',
+    '🐟 Drei Fische Lebenswille. Ziel: so viele Kilometer wie möglich',
+  ],
+  startLabel: 'Loswatscheln',
+  onStart: start,
+});
+})();
+</script>
+</body>
+</html>

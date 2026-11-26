@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>250.000 Seiten</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  html, body { background: #0b1410; }
+  body { background: radial-gradient(ellipse at 50% 35%, #1d3529 0%, #0b1410 75%); }
+  #hudPage b { color: #ffd43b; }
+  .hype-card { border-color: #2f5a46; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudPage">Seite <b>1</b> von 250.000</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+(() => {
+'use strict';
+const W = 400, H = 700;
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const hudPage = document.getElementById('hudPage');
+const rnd = Hype.rand, pick = Hype.pick, clamp = Hype.clamp;
+
+const TOTAL = 250000, PX2PAGE = 0.6;
+const G = 1500, JUMP = -730, LEMMA_JUMP = -1080, BOOST_V = -1150, MAXV = 340;
+const CHALK = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
+const SERIF = "Georgia,'Times New Roman',serif";
+const MONO = "'JetBrains Mono',ui-monospace,Consolas,monospace";
+const SANS = "'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif";
+const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+const fmt = (n) => Math.floor(n).toLocaleString('de-DE');
+
+// ---------- Texte ----------
+const REVIEWS = ['Unklar.', 'Bitte zitieren Sie meine Arbeit.', 'Major Revision.', 'Bitte auf 10 Seiten kürzen.',
+  'Quelle?', 'Trivial?', 'Wo ist Seite 4.711?', 'Abbildungen fehlen.', 'Nicht gelesen. Ablehnung.',
+  'Englisch verbessern.', 'Warum nicht in Fortran?'];
+const TWEETS = [
+  { h: '@hypebro', t: 'Superintelligenz ist da. 🚀🚀🚀' },
+  { h: '@zukunft_jetzt', t: 'Mathematik ist jetzt offiziell gelöst. Thread 🧵' },
+  { h: '@10x_denker', t: '250.000 Seiten?! Hab’s in 3 Min. zusammengefasst.' },
+  { h: '@disruptor3000', t: 'Mathematiker:innen, wie fühlt ihr euch? 😬' },
+  { h: '@hypebro', t: 'Das ändert ALLES. Wirklich alles. 🤯' },
+  { h: '@agi_dienstag', t: 'AGI kommt Dienstag. Spätestens Mittwoch.' },
+  { h: '@prompt_papst', t: 'Nicht gelesen, aber: Gamechanger.' },
+];
+const AI_IDLE = ['Trust me.', 'Trust me.', 'Trust me.', 'Der Beweis ist korrekt. Lesen ist optional.',
+  'Seite 88.412 ist mein Lieblingskapitel.', 'Lean sagt ja. Ich sag auch ja.', 'Menschen lesen noch? Süß.',
+  'Ich hab’s geprüft. Mit mir selbst.', 'Kurzfassung: stimmt.', 'Die Lücke auf Seite 7 ist Absicht.',
+  'Lieber eine Zusammenfassung? Hat nur 80.000 Seiten.'];
+const AI_STOMP = ['Rebuttal akzeptiert.', 'Zitieren wird überbewertet.', 'Reviewer 2 hatte es verdient.'];
+const AI_COFFEE = ['Kaffee rein, Theoreme raus.', 'Biologischer Turbo. Niedlich.'];
+const AI_TWEET = ['So viel Hype. Ich werde rot.', 'Superintelligenz? Ich bin nur fleißig.', 'Bitte nicht teilen. Okay, doch.'];
+const MILES = [
+  [100, 'Abstract gelesen', 'Du darfst jetzt auf X mitdiskutieren.'],
+  [1000, 'Einleitung, Teil 1 von 9', 'Die Spannung steigt.'],
+  [2500, 'Hier hat Reviewer 1 aufgehört', 'Er schrieb: „Sieht gut aus.“'],
+  [5000, 'Erste Abbildung!', 'Es ist eine Tabelle.'],
+  [10000, 'Fußnote Nr. 3.000', 'Sie verweist auf Fußnote Nr. 2.999.'],
+  [25000, '10 % geschafft', 'Ab hier ist alles „offensichtlich“.'],
+  [50000, 'Lemma 12.001', '„Der Beweis sei dem Leser überlassen.“'],
+  [100000, 'Kapitel 2', 'Beginnt mit „Wie bereits gezeigt …“'],
+];
+const GLYPHS = ['ζ(s)', '∑', '∫', 'π(x)', '∀ε', '½', '∏', '≡', '∂', 'ρ', 'Γ', '⇒', '∎?'];
+const BG_FORMULAS = ['ζ(s) = Σ n⁻ˢ', 'Re(s) = ½', '∏ (1 − p⁻ˢ)⁻¹', 'π(x) ~ x / ln x', 'ρ = ½ + iγ',
+  'trivial (Übung)', 'siehe Anhang Q', 'Lemma 88.112', 'q.e.d.?', '∀ε > 0 ∃δ', 'Lean: ✓', '|ζ(½ + it)|',
+  'Γ(s/2)', 'n → ∞', 'Beweis: KI', 'wie man leicht sieht', '???', 'ζ(−2) = 0'];
+
+// ---------- Hilfen ----------
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function dot(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+function wrap(text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+// Tafel-Textur (einmalig)
+const bgTex = document.createElement('canvas'); bgTex.width = W; bgTex.height = H;
+(function () {
+  const b = bgTex.getContext('2d');
+  for (let i = 0; i < 80; i++) {
+    b.fillStyle = `rgba(255,255,255,${rnd(0.008, 0.03)})`;
+    b.beginPath(); b.ellipse(rnd(0, W), rnd(40, H - 40), rnd(10, 60), rnd(4, 18), rnd(0, 3), 0, 7); b.fill();
+  }
+  b.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    b.strokeStyle = 'rgba(255,255,255,0.022)'; b.lineWidth = rnd(18, 34);
+    const x = rnd(-40, W - 100), y = rnd(60, H - 60);
+    b.beginPath(); b.moveTo(x, y); b.bezierCurveTo(x + 60, y - 20, x + 120, y + 20, x + rnd(140, 220), y + rnd(-30, 30)); b.stroke();
+  }
+})();
+const SPAN = 1800;
+const bgItems = Array.from({ length: 22 }, (_, i) => ({
+  x: rnd(50, W - 50), y: (i / 22) * SPAN + rnd(-30, 30), text: pick(BG_FORMULAS),
+  size: rnd(16, 26), rot: rnd(-0.18, 0.18), a: rnd(0.07, 0.15),
+}));
+
+// ---------- Eingabe ----------
+const input = { keys: {}, touches: new Map(), mouseX: null };
+function isUi(e) { return e.target && e.target.closest && e.target.closest('a,button,.hype-overlay'); }
+addEventListener('pointerdown', (e) => {
+  if (isUi(e)) return;
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  if (e.pointerType === 'mouse') { input.mouseX = p.x; return; }
+  input.touches.set(e.pointerId, p.x < W / 2 ? -1 : 1);
+  if (state && !state.over) e.preventDefault();
+}, { passive: false });
+addEventListener('pointermove', (e) => {
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  if (e.pointerType === 'mouse') { input.mouseX = p.x; return; }
+  if (input.touches.has(e.pointerId)) input.touches.set(e.pointerId, p.x < W / 2 ? -1 : 1);
+});
+const lift = (e) => input.touches.delete(e.pointerId);
+addEventListener('pointerup', lift);
+addEventListener('pointercancel', lift);
+addEventListener('contextmenu', (e) => e.preventDefault());
+const KEYMAP = { arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r' };
+addEventListener('keydown', (e) => {
+  const k = KEYMAP[(e.key || "").toLowerCase()];
+  if (k) { input.keys[k] = true; input.mouseX = null; e.preventDefault(); }
+});
+addEventListener('keyup', (e) => { const k = KEYMAP[(e.key || "").toLowerCase()]; if (k) input.keys[k] = false; });
+addEventListener('blur', () => { input.keys = {}; input.touches.clear(); });
+
+function readInput() {
+  if (input.touches.size) { let last = 0; for (const v of input.touches.values()) last = v; return { dir: last, mx: null }; }
+  const k = (input.keys.r ? 1 : 0) - (input.keys.l ? 1 : 0);
+  if (k) return { dir: k, mx: null };
+  if (Hype.hasGyro) { let x = Hype.tilt.x; if (Math.abs(x) < 0.05) x = 0; return { dir: clamp(x * 1.6, -1, 1), mx: null }; }
+  if (input.mouseX !== null) return { dir: 0, mx: input.mouseX };
+  return { dir: 0, mx: null };
+}
+
+// ---------- Zustand ----------
+let state = null, raf = 0, runId = 0;
+
+function makeScrib(w, foot) {
+  const rows = foot ? [5.5] : [5, 10], out = [];
+  for (const y of rows) {
+    let x = 4;
+    while (x < w - (foot ? 6 : 18)) {
+      const len = rnd(4, 12);
+      out.push([x, y + rnd(-0.6, 0.6), Math.min(len, w - 6 - x), rnd(-0.8, 0.8)]);
+      x += len + rnd(2.5, 5);
+    }
+  }
+  return out;
+}
+function makePlat(type, x, y) {
+  const w = type === 'foot' ? 36 : type === 'title' ? W - 40 : rnd(58, 74);
+  const d = diffAt(y);
+  return {
+    type, x, y, w, rot: type === 'title' ? 0 : rnd(-0.05, 0.05), scrib: makeScrib(w, type === 'foot'),
+    glyph: pick(GLYPHS), vx: type === 'move' ? pick([-1, 1]) * rnd(50, 85) * (1 + d * 0.7) : 0,
+    broken: false, bt: 0, fallV: 0, spinDir: pick([-1, 1]), spring: 0, item: null, wob: 0,
+  };
+}
+function diffAt(y) { return clamp(-y / 32000, 0, 1); }
+function clampX(x, w) { return clamp(x, w / 2 + 8, W - w / 2 - 8); }
+
+function spawnRow() {
+  const s = state;
+  const d = diffAt(s.nextY);
+  s.nextY -= rnd(46 + 44 * d, 80 + 66 * d); // max ~146 < Sprunghöhe ~177
+  const y = s.nextY;
+  const pL = 0.06, pC = 0.05 + 0.22 * d, pF = 0.04 + 0.14 * d, pM = d > 0.1 ? 0.03 + 0.17 * d : 0;
+  const r = Math.random();
+  let type = 'norm';
+  if (r < pL) type = 'lemma';
+  else if (r < pL + pC) type = 'crumple';
+  else if (r < pL + pC + pF) type = 'foot';
+  else if (r < pL + pC + pF + pM) type = 'move';
+  if (type === 'crumple' && s.lastType === 'crumple') type = 'norm';
+  s.lastType = type;
+  const pl = makePlat(type, 0, y);
+  pl.x = clampX(rnd(0, W), pl.w);
+  if (type === 'norm' && -y > 900 && Math.random() < 0.035) pl.item = { off: rnd(-pl.w / 2 + 12, pl.w / 2 - 12), taken: false };
+  s.plats.push(pl);
+  if (Math.random() < 0.1 + 0.22 * d) { // Zusatzseite daneben (oft ein Entwurf)
+    const t2 = Math.random() < 0.6 ? 'crumple' : 'norm';
+    const x2 = clamp(pl.x + (pl.x < W / 2 ? 1 : -1) * rnd(110, 170), 40, W - 40);
+    if (Math.abs(x2 - pl.x) > 90) { const p2 = makePlat(t2, 0, y + rnd(-25, 15)); p2.x = clampX(x2, p2.w); s.plats.push(p2); }
+  }
+}
+
+function start() {
+  cancelAnimationFrame(raf);
+  runId++;
+  input.touches.clear();
+  state = {
+    run: runId, t: 0, last: performance.now(), over: false, ended: false, won: false,
+    p: { x: W / 2, y: 0, prevY: 0, vx: 0, vy: JUMP, face: 1, squash: 0, boost: 0, knocked: false, spin: 0, trail: 0 },
+    camY: -H + 140, plats: [], foes: [], parts: [], pops: [],
+    nextY: 0, lastType: 'norm', bestH: 0, bonus: 0,
+    revT: 3, tweetT: 6, inverted: 0, shake: 0, flash: 0,
+    mile: 0, banner: null, death: 'fall', killer: '', stomps: 0, coffees: 0, hudPages: -1,
+    ai: { say: null, sayT: 0, age: 0, next: 9, x: W / 2, y: 86 },
+  };
+  state.plats.push(makePlat('title', W / 2, 0));
+  while (state.nextY > state.camY - 300) spawnRow();
+  showBanner('Seite 1', 'Nur noch 249.999.');
+  aiSay('Trust me.', 2.6);
+  raf = requestAnimationFrame(loop);
+}
+
+function pages() { return Math.min(TOTAL, Math.floor(state.bestH * PX2PAGE) + state.bonus); }
+function aiSay(text, dur = 2.8) {
+  const a = state.ai; a.say = text; a.sayT = dur; a.age = 0;
+  Hype.tone(1300, 0.03, 'square', 0.02);
+}
+function showBanner(title, sub) { state.banner = { title, sub, t: 0, life: 2.4 }; }
+function pop(x, y, text, color = '#ffd43b', size = 17) { state.pops.push({ x, y, text, color, size, t: 0, life: 1.1 }); }
+function burst(x, y, n, kind, color) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), sp = rnd(40, 220);
+    state.parts.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === 'dust' ? 40 : 80), life: rnd(0.4, 0.9), t: 0,
+      size: kind === 'dust' ? rnd(1.5, 3.5) : rnd(3, 7), color, kind, rot: rnd(0, 6), vr: rnd(-8, 8),
+      ch: kind === 'emoji' ? pick(['🚀', '🤯', '✨', '🔥', '💯']) : '',
+    });
+  }
+}
+
+// ---------- Gegner ----------
+function spawnRev() {
+  const s = state, d = diffAt(-s.bestH);
+  const text = pick(REVIEWS);
+  ctx.font = `italic 700 16px ${SERIF}`;
+  const tw = ctx.measureText(text).width;
+  ctx.font = `800 14px ${SANS}`;
+  const w = Math.max(tw, ctx.measureText('Reviewer 2').width) + 24, h = 50;
+  const side = pick([-1, 1]);
+  s.foes.push({
+    kind: 'rev', text, w, h, x: side < 0 ? -w / 2 - 10 : W + w / 2 + 10, y: s.camY + rnd(110, H * 0.5),
+    vx: -side * rnd(55, 95) * (1 + 0.6 * d), t: rnd(0, 6), rot: rnd(-0.08, 0.08), dead: false, vy: 0, vr: 0,
+  });
+}
+function spawnTweet() {
+  const s = state, d = diffAt(-s.bestH);
+  const tw = pick(TWEETS);
+  ctx.font = `500 14px ${SANS}`;
+  const lines = wrap(tw.t, 168);
+  const w = 200, h = 34 + lines.length * 18;
+  const side = pick([-1, 1]);
+  s.foes.push({
+    kind: 'tweet', handle: tw.h, lines, w, h, x: side < 0 ? -w / 2 - 10 : W + w / 2 + 10, y: s.camY + rnd(120, H * 0.55),
+    vx: -side * rnd(40, 70) * (1 + 0.4 * d), t: rnd(0, 6), rot: rnd(-0.05, 0.05), dead: false, vy: 0, vr: 0,
+  });
+}
+
+// ---------- Update ----------
+function land(pl) {
+  const s = state, p = s.p;
+  p.y = pl.y; p.squash = 1;
+  if (pl.type === 'lemma') {
+    p.vy = LEMMA_JUMP; pl.spring = 1;
+    Hype.tone(260, 0.3, 'sine', 0.09, 1100);
+    pop(pl.x, pl.y - 30, 'Lemma!', '#9cc8ff');
+  } else {
+    p.vy = JUMP;
+    Hype.tone(rnd(480, 560), 0.07, 'triangle', 0.06, 820);
+  }
+  if (pl.type === 'crumple') {
+    pl.broken = true;
+    Hype.tone(150, 0.12, 'sawtooth', 0.05, 70); setTimeout(() => Hype.tone(110, 0.1, 'sawtooth', 0.04, 60), 60);
+    burst(pl.x, pl.y + 6, 7, 'scrap', '#ece0bf');
+  }
+  burst(p.x, p.y, 6, 'dust', '#ffffff');
+}
+function stomp(f) {
+  const s = state, p = s.p;
+  f.dead = true; f.vy = -120; f.vr = rnd(-5, 5);
+  p.vy = -840; p.squash = 1;
+  s.bonus += 150; s.stomps++;
+  pop(f.x, f.y - 30, 'Rebuttal! +150 Seiten', '#ff6b6b');
+  burst(f.x, f.y, 14, 'ink', '#d62839');
+  Hype.sfx('coin'); Hype.vibrate(25);
+  if (Math.random() < 0.5) aiSay(pick(AI_STOMP), 2.2);
+}
+function hit(f) {
+  const s = state, p = s.p;
+  p.knocked = true; p.vy = -180; p.vx = (p.x < f.x ? -1 : 1) * 140;
+  s.death = 'rev'; s.killer = f.text; s.shake = 14; s.flash = 0.35;
+  pop(p.x, p.y - 60, 'ABGELEHNT.', '#ff2e4d', 30);
+  burst(p.x, p.y - 20, 18, 'ink', '#d62839');
+  Hype.sfx('bad'); Hype.sfx('boom'); Hype.vibrate([60, 40, 90]);
+  aiSay('Trust me nächstes Mal.', 3);
+}
+function tweetHit(f) {
+  const s = state, p = s.p;
+  f.dead = true; f.gone = true;
+  burst(f.x, f.y, 14, 'emoji');
+  if (p.boost > 0) { pop(f.x, f.y, 'Hype ignoriert ☕', '#ffd43b'); Hype.sfx('blip'); return; }
+  s.inverted = 3.5; s.shake = 6;
+  showBanner('HYPE-RAUSCH!', 'Links ist jetzt rechts.');
+  Hype.tone(900, 0.5, 'sine', 0.07, 220); setTimeout(() => Hype.tone(700, 0.4, 'sine', 0.05, 1200), 120);
+  Hype.vibrate([30, 30, 30]);
+  aiSay(pick(AI_TWEET), 2.6);
+}
+
+function update(dt) {
+  const s = state, p = s.p;
+  s.t += dt;
+
+  // Steuerung
+  if (!p.knocked && !s.over) {
+    const { dir, mx } = readInput();
+    const inv = s.inverted > 0 ? -1 : 1;
+    let tv;
+    if (mx !== null) { const tx = inv < 0 ? W - mx : mx; tv = clamp((tx - p.x) * 7, -MAXV, MAXV); }
+    else tv = dir * MAXV * inv;
+    p.vx += (tv - p.vx) * Math.min(1, dt * 12);
+    if (Math.abs(p.vx) > 25) p.face = Math.sign(p.vx);
+  } else p.vx *= 0.985;
+
+  // Physik
+  p.prevY = p.y;
+  if (p.boost > 0) {
+    p.boost -= dt; p.vy = Math.min(p.vy, BOOST_V);
+    if (Math.random() < 0.7) s.parts.push({ x: p.x + rnd(-6, 6), y: p.y + 2, vx: rnd(-30, 30), vy: rnd(80, 160), life: 0.6, t: 0, size: rnd(4, 8), color: '#ffffff', kind: 'steam', rot: 0, vr: 0 });
+  } else p.vy += G * dt;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.x < -14) p.x += W + 28; else if (p.x > W + 14) p.x -= W + 28;
+  if (p.knocked) p.spin += dt * 9;
+  p.squash = Math.max(0, p.squash - dt * 5);
+
+  // Kreidespur beim Steigen
+  p.trail -= dt;
+  if (p.vy < -200 && p.trail <= 0 && !p.knocked) {
+    p.trail = 0.045;
+    s.parts.push({ x: p.x + p.face * 14, y: p.y - 44, vx: rnd(-10, 10), vy: rnd(10, 40), life: 0.5, t: 0, size: rnd(1.2, 2.4), color: '#ffffff', kind: 'dust', rot: 0, vr: 0 });
+  }
+
+  // Plattformen
+  for (const pl of s.plats) {
+    if (pl.type === 'move' && !pl.broken) {
+      pl.x += pl.vx * dt;
+      if (pl.x < pl.w / 2 + 4) { pl.x = pl.w / 2 + 4; pl.vx *= -1; }
+      if (pl.x > W - pl.w / 2 - 4) { pl.x = W - pl.w / 2 - 4; pl.vx *= -1; }
+    }
+    if (pl.broken) { pl.bt += dt; pl.fallV += G * 0.6 * dt; pl.y += pl.fallV * dt; }
+    if (pl.spring > 0) pl.spring = Math.max(0, pl.spring - dt * 4);
+  }
+  if (!p.knocked && p.vy > 0) {
+    for (const pl of s.plats) {
+      if (pl.broken || pl.y - s.camY > H - 4) continue; // nichts unterhalb des Bildschirms
+      if (p.prevY <= pl.y + 1 && p.y >= pl.y && Math.abs(p.x - pl.x) < pl.w / 2 + 9) { land(pl); break; }
+    }
+  }
+  // Kaffee
+  if (!p.knocked) {
+    for (const pl of s.plats) {
+      const it = pl.item;
+      if (!it || it.taken) continue;
+      const ix = pl.x + it.off, iy = pl.y - 10;
+      if (Math.abs(p.x - ix) < 20 && p.y > iy - 12 && p.y - 42 < iy + 10) {
+        it.taken = true; p.boost = 1.15; s.coffees++;
+        pop(ix, iy - 20, 'KOFFEIN!', '#ffd43b', 22);
+        Hype.tone(180, 0.6, 'sawtooth', 0.05, 900); Hype.sfx('coin'); Hype.vibrate(40);
+        if (Math.random() < 0.6) aiSay(pick(AI_COFFEE), 2.2);
+      }
+    }
+  }
+
+  // Gegner
+  const d = diffAt(-s.bestH);
+  if (!s.over) {
+    if (s.bestH > 900) { s.revT -= dt; if (s.revT <= 0) { spawnRev(); s.revT = rnd(5.5, 8.5) * (1 - 0.55 * d); } }
+    if (s.bestH > 2600) { s.tweetT -= dt; if (s.tweetT <= 0) { spawnTweet(); s.tweetT = rnd(9, 14) * (1 - 0.4 * d); } }
+  }
+  for (const f of s.foes) {
+    f.t += dt;
+    if (f.dead) { f.vy += G * 0.8 * dt; f.y += f.vy * dt; f.rot += f.vr * dt; f.x += f.vx * 0.3 * dt; continue; }
+    f.x += f.vx * dt;
+    const fy = f.y + Math.sin(f.t * 2.2) * 6;
+    f.cy = fy;
+    if (p.knocked || s.over) continue;
+    const l = f.x - f.w / 2, r = f.x + f.w / 2, t = fy - f.h / 2, b = fy + f.h / 2;
+    if (p.x + 10 > l && p.x - 10 < r && p.y > t && p.y - 40 < b) {
+      if (f.kind === 'rev') {
+        if (p.boost > 0) { f.dead = true; f.vy = -200; f.vr = rnd(-6, 6); f.vx *= 3; pop(f.x, fy, 'Weggekoffeiniert!', '#ffd43b'); Hype.sfx('coin'); }
+        else if (p.vy > 0 && p.prevY <= t + 12) stomp(f);
+        else hit(f);
+      } else tweetHit(f);
+    }
+  }
+  s.foes = s.foes.filter((f) => !f.gone && f.x > -f.w - 80 && f.x < W + f.w + 80 && f.y - s.camY < H + 220);
+
+  // Kamera, Höhe
+  if (!p.knocked && !s.over) {
+    const target = p.y - H * 0.46;
+    if (target < s.camY) s.camY += (target - s.camY) * Math.min(1, dt * 9);
+    s.bestH = Math.max(s.bestH, -p.y);
+  }
+  while (s.nextY > s.camY - 300) spawnRow();
+  s.plats = s.plats.filter((pl) => pl.y - s.camY < H + 120);
+
+  // Meilensteine
+  const pg = pages();
+  while (s.mile < MILES.length && pg >= MILES[s.mile][0]) {
+    showBanner(MILES[s.mile][1], MILES[s.mile][2]); Hype.sfx('good'); s.mile++;
+  }
+  if (pg !== s.hudPages) { s.hudPages = pg; hudPage.innerHTML = `Seite <b>${fmt(Math.max(1, pg))}</b> von 250.000`; }
+  if (pg >= TOTAL && !s.over) { s.won = true; finish(); }
+
+  // KI
+  const a = s.ai;
+  a.age += dt;
+  if (a.say) { a.sayT -= dt; if (a.sayT <= 0) a.say = null; }
+  else { a.next -= dt; if (a.next <= 0) { aiSay(pick(AI_IDLE)); a.next = rnd(7, 12); } }
+
+  // Effekte
+  s.inverted = Math.max(0, s.inverted - dt);
+  s.shake = Math.max(0, s.shake - dt * 30);
+  s.flash = Math.max(0, s.flash - dt);
+  if (s.banner) { s.banner.t += dt; if (s.banner.t > s.banner.life) s.banner = null; }
+  for (const q of s.parts) {
+    q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+    if (q.kind === 'scrap' || q.kind === 'ink' || q.kind === 'emoji') q.vy += 600 * dt;
+    else { q.vx *= 0.96; q.vy *= 0.96; }
+  }
+  s.parts = s.parts.filter((q) => q.t < q.life);
+  for (const q of s.pops) { q.t += dt; q.y -= 40 * dt; }
+  s.pops = s.pops.filter((q) => q.t < q.life);
+
+  // Absturz
+  if (!s.over && p.y - 50 > s.camY + H) finish();
+}
+
+function finish() {
+  const s = state;
+  if (s.over) return;
+  s.over = true;
+  if (s.won) { Hype.sfx('win'); Hype.vibrate([50, 50, 50, 50, 200]); }
+  else { Hype.sfx('lose'); Hype.vibrate(180); if (s.death === 'fall') aiSay('Ich hätte dich aufgefangen. Vermutlich.', 3); }
+  const run = s.run;
+  setTimeout(() => {
+    if (!state || state.run !== run) return;
+    s.ended = true;
+    const pg = pages();
+    Hype.end({
+      score: pg, unit: 'Seiten', verdict: verdictFor(pg, s),
+      shareText: `Ich bin bis Seite ${fmt(pg)} von 250.000 gekommen. Der Beweis stimmt, sagt die KI. Trust me.`,
+    });
+  }, s.won ? 1200 : 750);
+}
+
+function verdictFor(pg, s) {
+  if (s.won) return 'Q.E.D. Du hast alle 250.000 Seiten gelesen. Leider war die Zahl laut Autor ein Witz. Du hast den Witz trotzdem durchgelesen.';
+  let v;
+  if (pg < 300) v = 'Du hast das Abstract überflogen. Reicht locker für einen Experten-Thread auf X.';
+  else if (pg < 1500) v = 'Mehr gelesen als alle, die den Beweis bisher kommentiert haben. Zusammen.';
+  else if (pg < 5000) v = 'Du hast weiter gelesen als jeder Peer Reviewer. Bitte zitieren Sie sich ab jetzt selbst.';
+  else if (pg < 12000) v = 'Du kennst jetzt mehr vom Beweis als die meisten Menschen auf der Erde. Die KI nickt anerkennend.';
+  else if (pg < 30000) v = 'So weit hat noch kein Mensch gelesen. Die KI wird langsam nervös.';
+  else v = 'Du bist offiziell der menschenlesbare Beweis. Die Fields-Medaille kommt per Post. Vielleicht.';
+  const pre = s.death === 'rev' ? `Reviewer 2 schrieb „${s.killer}“ – und du warst raus. ` : '';
+  const pct = (pg / TOTAL * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const extra = s.stomps ? ` · ${s.stomps}× Reviewer 2 widerlegt` : '';
+  return `${pre}${v}<br><small style="color:var(--muted);font-size:14px">${pct} % gelesen${extra}. (Die 250.000 Seiten waren laut Autor übrigens ein Witz.)</small>`;
+}
+
+// ---------- Zeichnen ----------
+const PAPER = { norm: '#f6f0df', crumple: '#ece0bf', lemma: '#dfeafb', foot: '#f6f0df', move: '#fbe4dc', title: '#f8f3e6' };
+
+function drawBg(camY, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1f3b30'); g.addColorStop(1, '#152a20');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const off = ((-camY * 0.15) % H + H) % H;
+  ctx.drawImage(bgTex, 0, off - H, W, H); ctx.drawImage(bgTex, 0, off, W, H);
+  // kritische Gerade Re(s) = ½ mit Nullstellen
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 2; ctx.setLineDash([10, 9]);
+  ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
+  const zo = ((-camY * 0.2) % 110 + 110) % 110;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.font = `16px ${CHALK}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let y = zo - 110; y < H + 20; y += 110) ctx.fillText('×', W / 2, y);
+  // Formeln
+  ctx.fillStyle = '#ffffff';
+  for (const b of bgItems) {
+    const sy = ((b.y - camY * 0.35) % SPAN + SPAN) % SPAN - 100;
+    if (sy < -60 || sy > H + 60) continue;
+    ctx.save(); ctx.globalAlpha = b.a; ctx.translate(b.x, sy); ctx.rotate(b.rot);
+    ctx.font = `${b.size}px ${CHALK}`; ctx.fillText(b.text, 0, 0); ctx.restore();
+  }
+  // Holzrahmen links/rechts
+  ctx.fillStyle = '#5b3a22'; ctx.fillRect(0, 0, 6, H); ctx.fillRect(W - 6, 0, 6, H);
+  ctx.fillStyle = '#7a5032'; ctx.fillRect(6, 0, 2, H); ctx.fillRect(W - 8, 0, 2, H);
+}
+
+function drawPlat(pl, camY, t) {
+  const sy = pl.y - camY;
+  if (sy < -80 || sy > H + 40) return;
+  const w = pl.w, h = pl.type === 'foot' ? 11 : pl.type === 'title' ? 64 : 15;
+  ctx.save();
+  ctx.translate(pl.x, sy);
+  if (pl.broken) {
+    const k = Math.min(1, pl.bt * 4);
+    ctx.rotate(pl.bt * 6 * pl.spinDir);
+    ctx.globalAlpha = Math.max(0, 1 - pl.bt * 0.9);
+    const bw = w * (1 - k) + 18 * k, bh = h * (1 - k) + 18 * k;
+    ctx.fillStyle = PAPER.crumple; ctx.strokeStyle = '#b9a77a'; ctx.lineWidth = 1.2;
+    rr(-bw / 2, -bh / 2, bw, bh, 2 + 7 * k); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-bw * 0.3, -bh * 0.1); ctx.lineTo(0, bh * 0.2); ctx.lineTo(bw * 0.25, -bh * 0.2); ctx.moveTo(-bw * 0.1, -bh * 0.35); ctx.lineTo(bw * 0.05, 0); ctx.stroke();
+    ctx.restore(); return;
+  }
+  ctx.rotate(pl.rot);
+  let lift = 0;
+  if (pl.type === 'lemma') {
+    lift = pl.spring > 0 ? Math.sin(pl.spring * Math.PI) * 6 : 0;
+    ctx.strokeStyle = '#a9c4e6'; ctx.lineWidth = 2; ctx.beginPath();
+    const top = h + lift, bot = h + 14;
+    for (let i = 0; i <= 6; i++) { const yy = top + (bot - top) * i / 6, xx = i % 2 ? 7 : -7; i ? ctx.lineTo(xx, yy) : ctx.moveTo(0, yy); }
+    ctx.stroke();
+  }
+  ctx.translate(0, lift);
+  if (pl.type === 'crumple' && Math.abs(state.p.x - pl.x) < pl.w && Math.abs(state.p.y - pl.y) < 60) ctx.rotate(Math.sin(t * 40) * 0.02);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(-w / 2 + 3, 4, w, h, 2); ctx.fill();
+  ctx.fillStyle = PAPER[pl.type]; rr(-w / 2, 0, w, h, 2); ctx.fill();
+  if (pl.type !== 'title') {
+    ctx.fillStyle = 'rgba(0,0,0,.13)'; ctx.beginPath(); ctx.moveTo(w / 2 - 7, 0); ctx.lineTo(w / 2, 7); ctx.lineTo(w / 2 - 7, 7); ctx.closePath(); ctx.fill();
+  }
+  ctx.textBaseline = 'alphabetic';
+  if (pl.type === 'title') {
+    ctx.fillStyle = '#2a2722'; ctx.textAlign = 'center';
+    ctx.font = `700 15px ${SERIF}`; ctx.fillText('Ein Beweis der Riemannschen Vermutung', 0, 22);
+    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('Band 1 von 830 · ungelesen', 0, 42);
+    ctx.fillStyle = 'rgba(42,39,34,.5)'; ctx.font = `14px ${MONO}`; ctx.fillText('— verfasst mit einer KI —', 0, 58);
+    ctx.restore(); return;
+  }
+  ctx.strokeStyle = pl.type === 'lemma' ? 'rgba(40,70,120,.45)' : 'rgba(60,55,45,.45)'; ctx.lineWidth = 1;
+  const skip = pl.type === 'lemma' ? 26 : 0;
+  ctx.beginPath();
+  for (const sc of pl.scrib) {
+    if (sc[0] < skip && sc[1] < 7) continue;
+    ctx.moveTo(-w / 2 + sc[0], sc[1]); ctx.lineTo(-w / 2 + sc[0] + sc[2], sc[1] + sc[3]);
+  }
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  if (pl.type === 'lemma') {
+    ctx.fillStyle = '#2f5fa8'; ctx.font = `800 9px ${SANS}`; ctx.textAlign = 'left'; ctx.fillText('LEMMA', -w / 2 + 3, 8);
+  } else if (pl.type === 'foot') {
+    ctx.fillStyle = '#6b6353'; ctx.font = `9px ${SERIF}`; ctx.fillText('¹⁷', w / 2 - 8, 8);
+  } else if (pl.type === 'move') {
+    ctx.fillStyle = '#b5523b'; ctx.font = `800 9px ${SANS}`; ctx.textAlign = 'left'; ctx.fillText('‹ ANHANG ›', -w / 2 + 3, 8);
+  } else if (pl.type === 'crumple') {
+    ctx.strokeStyle = 'rgba(120,95,50,.55)'; ctx.beginPath();
+    ctx.moveTo(-w / 2 + 6, 2); ctx.lineTo(-w / 2 + 16, 12); ctx.lineTo(-4, 3); ctx.lineTo(8, 13); ctx.lineTo(w / 2 - 10, 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(214,40,57,.75)'; ctx.font = `800 8px ${SANS}`; ctx.fillText('ENTWURF', w / 2 - 22, 13);
+  } else {
+    ctx.fillStyle = '#4b4436'; ctx.font = `10px ${SERIF}`; ctx.fillText(pl.glyph, w / 2 - 12, 11);
+  }
+  ctx.restore();
+  if (pl.item && !pl.item.taken) drawMug(pl.x + pl.item.off, sy, t);
+}
+
+function drawMug(x, y, t) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = `rgba(255,212,59,${0.22 + 0.14 * Math.sin(t * 5)})`; dot(0, -10, 17);
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6;
+  for (let i = -1; i <= 1; i += 2) {
+    ctx.beginPath();
+    for (let k = 0; k <= 10; k++) { const yy = -20 - k * 1.6, xx = i * 3 + Math.sin(t * 6 + k * 0.7 + i) * 2.2; k ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(7, -9, 4.5, -1.3, 1.3); ctx.stroke();
+  ctx.fillStyle = '#fff'; rr(-8, -17, 15, 17, 3); ctx.fill();
+  ctx.fillStyle = '#d64545'; ctx.fillRect(-8, -11, 15, 4);
+  ctx.fillStyle = '#6b4226'; ctx.fillRect(-7, -17, 13, 2.5);
+  ctx.restore();
+}
+
+function drawRev(f, sy) {
+  ctx.save(); ctx.translate(f.x, sy); ctx.rotate(f.rot);
+  const w = f.w, h = f.h;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(-w / 2 + 3, -h / 2 + 4, w, h, 6); ctx.fill();
+  ctx.fillStyle = '#fff4ee'; rr(-w / 2, -h / 2, w, h, 6); ctx.fill();
+  ctx.strokeStyle = '#d62839'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#d62839'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 14px ${SANS}`; ctx.fillText('Reviewer 2', -w / 2 + 11, -h / 2 + 18);
+  ctx.font = `italic 700 16px ${SERIF}`; ctx.fillText(f.text, -w / 2 + 11, -h / 2 + 38);
+  ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let x = -w / 2 + 11; x < w / 2 - 12; x += 4) { const yy = -h / 2 + 43 + ((x / 4) % 2 ? 1.5 : -1.5); x === -w / 2 + 11 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+  ctx.stroke();
+  ctx.save(); ctx.translate(w / 2 - 4, -h / 2 - 2); ctx.rotate(0.7);
+  ctx.fillStyle = '#d62839'; ctx.fillRect(-3, -20, 6, 18); ctx.fillStyle = '#f4f2ee'; ctx.fillRect(-3, -22, 6, 3);
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(3, -2); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+function drawTweet(f, sy, t) {
+  ctx.save(); ctx.translate(f.x, sy); ctx.rotate(f.rot + Math.sin(t * 3 + f.t) * 0.02);
+  const w = f.w, h = f.h;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2 + 3, -h / 2 + 5, w, h, 12); ctx.fill();
+  ctx.fillStyle = '#16202c'; rr(-w / 2, -h / 2, w, h, 12); ctx.fill();
+  ctx.strokeStyle = '#ff5fd2'; ctx.lineWidth = 1.5; ctx.stroke();
+  const ag = ctx.createLinearGradient(-w / 2 + 8, -h / 2 + 6, -w / 2 + 30, -h / 2 + 28);
+  ag.addColorStop(0, '#ff5fd2'); ag.addColorStop(1, '#4dabf7');
+  ctx.fillStyle = ag; dot(-w / 2 + 19, -h / 2 + 17, 11);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `13px ${EMOJI}`; ctx.fillText('🚀', -w / 2 + 19, -h / 2 + 18);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#fff'; ctx.font = `800 14px ${SANS}`; ctx.fillText(f.handle, -w / 2 + 36, -h / 2 + 22);
+  const hw = ctx.measureText(f.handle).width;
+  ctx.fillStyle = '#4dabf7'; dot(-w / 2 + 44 + hw, -h / 2 + 17, 5);
+  ctx.fillStyle = '#fff'; ctx.font = `800 8px ${SANS}`; ctx.fillText('✓', -w / 2 + 41 + hw, -h / 2 + 20);
+  ctx.fillStyle = '#e7e9ea'; ctx.font = `500 14px ${SANS}`;
+  f.lines.forEach((l, i) => ctx.fillText(l, -w / 2 + 12, -h / 2 + 44 + i * 18));
+  ctx.restore();
+}
+
+function drawPlayer(sx, sy) {
+  const p = state.p;
+  ctx.save();
+  ctx.translate(sx, sy);
+  if (p.knocked) { ctx.translate(0, -22); ctx.rotate(p.spin); ctx.translate(0, 22); }
+  const sq = p.squash, st = clamp(-p.vy / 1400, 0, 0.12);
+  ctx.scale(p.face * (1 + 0.22 * sq - st * 0.5), 1 - 0.22 * sq + st);
+  const up = p.vy < 0;
+  ctx.lineCap = 'round';
+  // Beine + Schuhe
+  ctx.strokeStyle = '#2d2a3a'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  if (up) { ctx.moveTo(-4, -13); ctx.lineTo(-7, -6); ctx.moveTo(4, -13); ctx.lineTo(7, -7); }
+  else { ctx.moveTo(-4, -13); ctx.lineTo(-5, -3); ctx.moveTo(4, -13); ctx.lineTo(5, -3); }
+  ctx.stroke();
+  ctx.fillStyle = '#17151c';
+  ctx.beginPath(); ctx.ellipse(up ? -7 : -5, up ? -5 : -2, 4.2, 2.6, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(up ? 8 : 6, up ? -6 : -2, 4.2, 2.6, 0, 0, 7); ctx.fill();
+  // hinterer Arm
+  ctx.strokeStyle = '#80552f'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(-7, -26); ctx.lineTo(up ? -13 : -12, up ? -33 : -17); ctx.stroke();
+  // Strickjacke
+  ctx.fillStyle = '#9a6b45'; rr(-10, -31, 20, 20, 7); ctx.fill();
+  ctx.fillStyle = '#f4efe6'; ctx.beginPath(); ctx.moveTo(-4, -31); ctx.lineTo(5, -31); ctx.lineTo(0.5, -23); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(-0.5, -28, 2, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; dot(4, -20, 1.6); dot(4, -15, 1.6);
+  // Kreidestaub auf der Jacke
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; dot(-5, -18, 2.5); dot(-2, -14, 1.6);
+  // vorderer Arm mit Kreide
+  const hx = 14, hy = up ? -40 : -19;
+  ctx.strokeStyle = '#9a6b45'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(7, -27); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.fillStyle = '#f3c9a1'; dot(hx, hy, 2.9);
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-0.5); ctx.fillStyle = '#ffffff'; ctx.fillRect(-1.3, -8, 2.8, 6.5); ctx.restore();
+  // Kopf
+  ctx.fillStyle = '#f3c9a1'; dot(1, -41, 10);
+  ctx.fillStyle = '#f5f5f0';
+  [[-8, -45, 5], [-10, -39, 4.5], [-4, -50, 4.5], [3, -51, 3.6], [-9, -33, 3], [8, -49, 2.6]].forEach(([x, y, r]) => dot(x, y, r));
+  ctx.fillStyle = '#e8b48a'; dot(-4, -40, 2.4);
+  // Brille
+  ctx.strokeStyle = '#1d1b26'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(4, -42, 3.7, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(11.2, -42, 3.2, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(7.7, -42.3); ctx.lineTo(8, -42.3); ctx.moveTo(0.3, -42); ctx.lineTo(-4, -41); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(2.3, -44.6, 1.6, 1.6);
+  ctx.fillStyle = '#1d1b26';
+  if (p.knocked) { ctx.font = `700 7px ${SANS}`; ctx.textAlign = 'center'; ctx.fillText('×', 4.6, -39.5); ctx.fillText('×', 11.2, -39.5); }
+  else { dot(4.8, -41.6, 1.15); dot(11.6, -41.6, 1.05); }
+  // Nase, Schnurrbart, Mund
+  ctx.fillStyle = '#e0a77d'; dot(11.6, -38, 1.9);
+  ctx.fillStyle = '#f5f5f0'; ctx.beginPath(); ctx.ellipse(8.5, -35.2, 3.6, 1.6, 0.1, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7a3b2e';
+  if (p.knocked) dot(8.5, -32.5, 1.6); else if (up) { ctx.beginPath(); ctx.arc(8.3, -33.6, 2, 0.1, Math.PI - 0.1); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawAI(t) {
+  const a = state.ai;
+  const x = W / 2 + Math.sin(t * 0.7) * 110, y = 86 + Math.sin(t * 1.9) * 5;
+  a.x = x; a.y = y;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#f6f0df';
+  const out = 5 + Math.sin(t * 3) * 2.5;
+  ctx.fillRect(-10, 14, 20, out + 3);
+  ctx.shadowColor = '#7cffb2'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#0d1f17'; rr(-24, -17, 48, 34, 9); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#7cffb2'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(0, -24); ctx.stroke();
+  ctx.fillStyle = '#7cffb2'; dot(0, -26, 3);
+  const blink = (t % 3.7) < 0.12;
+  if (blink) { ctx.fillRect(-13, -3, 9, 2); ctx.fillRect(4, -3, 9, 2); }
+  else { ctx.fillRect(-13, -8, 9, 9); ctx.fillRect(4, -8, 9, 9); ctx.fillStyle = '#0d1f17'; ctx.fillRect(-9, -6, 3, 3); ctx.fillRect(8, -6, 3, 3); ctx.fillStyle = '#7cffb2'; }
+  ctx.fillRect(-6, 6, 10, 2); ctx.fillRect(4, 4, 2, 2);
+  ctx.restore();
+  if (a.say) drawBubble(a.say, x, y, Math.min(1, a.sayT * 4, a.age * 6), a.age);
+}
+function drawBubble(text, ax, ay, alpha, age) {
+  ctx.save();
+  ctx.font = `700 14px ${MONO}`;
+  const lines = wrap(text, 200);
+  const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22, bh = lines.length * 19 + 14;
+  const bx = clamp(ax - bw / 2, 12, W - bw - 12), by = ay + 30;
+  ctx.globalAlpha = Math.max(0, alpha);
+  ctx.fillStyle = 'rgba(10,26,19,.94)'; rr(bx, by, bw, bh, 8); ctx.fill();
+  ctx.strokeStyle = '#7cffb2'; ctx.lineWidth = 1.5; ctx.stroke();
+  const tx = clamp(ax, bx + 14, bx + bw - 14);
+  ctx.beginPath(); ctx.moveTo(tx - 6, by + 1); ctx.lineTo(tx, by - 7); ctx.lineTo(tx + 6, by + 1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7cffb2'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  let chars = Math.floor(age * 34);
+  lines.forEach((l, i) => { if (chars <= 0) return; ctx.fillText(l.slice(0, chars), bx + 11, by + 22 + i * 19); chars -= l.length + 1; });
+  ctx.restore();
+}
+
+function render() {
+  const s = state, p = s.p, t = s.t;
+  ctx.save();
+  if (s.shake > 0) ctx.translate(rnd(-s.shake, s.shake), rnd(-s.shake, s.shake));
+  if (s.inverted > 0) { ctx.translate(W / 2, H / 2); ctx.rotate(Math.sin(t * 5) * 0.015); ctx.translate(-W / 2, -H / 2); }
+  drawBg(s.camY, t);
+  for (const pl of s.plats) drawPlat(pl, s.camY, t);
+  for (const f of s.foes) {
+    const sy = (f.dead ? f.y : (f.cy ?? f.y)) - s.camY;
+    if (sy < -80 || sy > H + 80) continue;
+    f.kind === 'rev' ? drawRev(f, sy) : drawTweet(f, sy, t);
+  }
+  // Partikel
+  for (const q of s.parts) {
+    const a = 1 - q.t / q.life, sy = q.y - s.camY;
+    ctx.globalAlpha = Math.max(0, a);
+    if (q.kind === 'dust') { ctx.fillStyle = q.color; dot(q.x, sy, q.size); }
+    else if (q.kind === 'steam') { ctx.fillStyle = 'rgba(255,255,255,.5)'; dot(q.x, sy, q.size * (1 + q.t * 2)); }
+    else if (q.kind === 'ink') { ctx.fillStyle = q.color; dot(q.x, sy, q.size * 0.6); }
+    else if (q.kind === 'scrap') { ctx.save(); ctx.translate(q.x, sy); ctx.rotate(q.rot); ctx.fillStyle = q.color; ctx.fillRect(-q.size / 2, -q.size / 3, q.size, q.size * 0.66); ctx.restore(); }
+    else if (q.kind === 'emoji') { ctx.font = `18px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.ch, q.x, sy); }
+  }
+  ctx.globalAlpha = 1;
+  // Spieler (auch am Rand gespiegelt)
+  const psy = p.y - s.camY;
+  drawPlayer(p.x, psy);
+  if (p.x < 14) drawPlayer(p.x + W + 28, psy); else if (p.x > W - 14) drawPlayer(p.x - W - 28, psy);
+  if (p.boost > 0) { ctx.font = `20px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☕', p.x - p.face * 14, psy - 18); }
+  // Popups
+  for (const q of s.pops) {
+    const a = Math.min(1, (1 - q.t / q.life) * 3);
+    ctx.globalAlpha = a; ctx.font = `800 ${q.size}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const x = clamp(q.x, 90, W - 90), y = q.y - s.camY;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,20,15,.85)'; ctx.strokeText(q.text, x, y);
+    ctx.fillStyle = q.color; ctx.fillText(q.text, x, y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Bildschirm-Ebene
+  drawAI(t);
+  if (s.inverted > 0) {
+    ctx.fillStyle = `rgba(255,60,200,${0.07 + 0.05 * Math.sin(t * 8)})`; ctx.fillRect(0, 0, W, H);
+    ctx.font = `22px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < 6; i++) { const yy = ((t * 120 + i * 130) % (H + 40)) - 20; ctx.fillText(i % 2 ? '🚀' : '🤯', i % 2 ? 26 : W - 26, H - yy); }
+    ctx.font = `800 15px ${SANS}`; ctx.fillStyle = '#ff9be6';
+    ctx.fillText(`HYPE-RAUSCH · Steuerung verdreht · ${s.inverted.toFixed(1).replace('.', ',')} s`, W / 2, H - 40);
+  }
+  if (s.flash > 0) { ctx.fillStyle = `rgba(214,40,57,${s.flash})`; ctx.fillRect(0, 0, W, H); }
+  if (s.banner) {
+    const b = s.banner, a = Math.min(1, b.t * 4, (b.life - b.t) * 3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(W / 2, 210); ctx.rotate(-0.03);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 26px ${CHALK}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,35,26,.9)';
+    ctx.strokeText(b.title, 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, 0, 0);
+    if (b.sub) { ctx.font = `16px ${CHALK}`; ctx.strokeText(b.sub, 0, 32); ctx.fillStyle = '#ffd43b'; ctx.fillText(b.sub, 0, 32); }
+    ctx.restore();
+  }
+  // Fortschritt unten
+  const pct = (pages() / TOTAL * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  ctx.font = `15px ${CHALK}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(255,255,255,.7)';
+  ctx.fillText(`${pct} % gelesen`, 16, H - 14);
+  if (s.stomps) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,140,140,.85)'; ctx.fillText(`Widerlegt: ${s.stomps}`, W - 16, H - 14); }
+}
+
+function loop(now) {
+  const s = state;
+  if (!s || s.run !== runId) return;
+  const dt = Math.min(1 / 30, (now - s.last) / 1000); s.last = now;
+  update(dt);
+  render();
+  if (!s.ended) raf = requestAnimationFrame(loop);
+}
+
+// Standbild hinter dem Start-Overlay
+(function idle() {
+  ctx.fillStyle = '#1f3b30'; ctx.fillRect(0, 0, W, H);
+  drawBg(-H, 0);
+})();
+
+Hype.init({
+  slug: 'beweis-turm',
+  title: '250.000 Seiten',
+  date: '20.–23.11.2026',
+  gyro: true,
+  news: 'Ein Mathematiker präsentiert mit einer KI einen maschinengeprüften Beweis der Riemannschen Vermutung. Die Formal-Proof-Szene ist zuversichtlich – nur lesen kann ihn bisher kein Mensch (die virale Zahl „250.000 Seiten“ war laut Autor ein Witz).',
+  howto: [
+    '📱 Handy neigen – oder linke/rechte Bildschirmhälfte gedrückt halten',
+    '⌨️ Desktop: Pfeiltasten oder Maus',
+    '📄 Seiten tragen dich. <b>Lemma</b> federt, ☕ ist Turbo, <b>Entwürfe</b> halten nur einmal',
+    '🖍️ Reviewer 2 von oben zertreten – nie seitlich rammen. Hype-Tweets verdrehen dir den Kopf.',
+  ],
+  startLabel: 'Seite 1 aufschlagen',
+  onStart: start,
+});
+})();
+</script>
+</body>
+</html>
