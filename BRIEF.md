@@ -5,12 +5,21 @@ Read `CLAUDE.md` first (project idea, in German), then `shared/hype.js` (API doc
 ## Tech
 - One game = **one file** `games/<slug>/index.html` with inline CSS/JS. No build, no npm packages, no external images or sounds. Graphics via canvas, SVG, CSS or emoji; sound via `Hype.sfx` / `Hype.tone`.
 - Include: `<link rel="stylesheet" href="../../shared/hype.css">` and `<script src="../../shared/hype.js"></script>`.
-- `Hype.init({...})` for the start overlay (title, emoji, date, 1–2 sentences of news, 2–4 how-to lines), `Hype.end({...})` when the round ends. "Play again" calls `onStart` again, so `onStart` must fully reset state (stop old loops/timers, no duplicate listeners).
+- `Hype.init({...})` for the splash (title, emoji, date, `hook`), `Hype.end({...})` when the round ends. "Play again" calls `onStart` again, so `onStart` must fully reset state (stop old loops/timers, no duplicate listeners).
 - **Do NOT change files in `shared/`**, nor `index.html`. If something is missing, build it inside the game.
 - Must work on **phone (touch, portrait ~375×700) and desktop (mouse/keyboard)**. Use Pointer Events. No scrolling/zooming during play. Controls ≥ 44 px. Text at least 14 px.
 - Gyro: `Hype.init({gyro:true})`, then read `Hype.tilt.x/y`. Always offer a touch fallback too (e.g. hold left/right half of the screen). Don't treat the resting mouse position as input: only react to mouse movement during the round.
 - Round length about 30 s – 3 min. Difficulty ramps. Clear feedback (sound, short shake/flash, `Hype.vibrate`).
 - Check syntax: copy the script into a file in your scratchpad and run `node --check`. Do **not** use the browser (others build in parallel; the lead tests afterwards).
+
+## Splash and tutorial (nobody reads before playing)
+- The splash shows the title, **one big sentence** (`hook`) and the start button. That sentence is the whole link to the news: what happened, plain facts, max ~90 characters, no rules, no second sentence. No `news`, no `howto`.
+- The news must also be readable **from the game itself** within seconds: the setting, the characters and the first thing that happens should make the reference obvious without text.
+- **No rules up front.** The game teaches itself while it is being played:
+  - The first seconds are safe: one verb, nothing can go wrong yet. Introduce one mechanic at a time, each one when it first matters.
+  - Show, don't write: an animated ghost finger / key cap / arrow at the place where the input happens, a pulsing target, a demo move. At most 2–4 words per hint, via `Hype.hint('👆 tap to jump', { ms: 0 })`, cleared the moment the player has done it.
+  - Returning players are not coached again: use `Hype.firstRun` (true until the player has finished one round).
+  - Anything that cannot be taught this way is too complicated: simplify it or cut it.
 
 ## Language
 - **All player-facing text is English**: natural, idiomatic, internet-native. Not translated-sounding. Punchy and dry; fewer, better jokes beat many mediocre ones. `<html lang="en">`.

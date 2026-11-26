@@ -68,3 +68,11 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 - `rm-rf`: die rote Terminal-Kaskade beim Desaster zeigt immer Datenbank und Backups, egal welcher Befehl schuld war (der Brief danach stimmt).
 - `pattinson-jobs`: auf 320 px Breite werden vier dreizeilige Jobtitel abgeschnitten.
 - `proof-tower`, `escalator`, `wont-leave`: die Share-Zeile beginnt fast immer mit demselben Zeichen (erstes Ereignis ist fest).
+
+---
+
+# OFFENER AUFTRAG (Stand 26.11.2026)
+> Die ganzen Spiele haben aktuell sehr viel Text, den man durchlesen muss, bevor es startet. Mach die Spiele selbsterklärender und mit noch besser in das Gameplay eingeflochtenen Tutorials. Niemand möchte sechs Textboxen durchlesen, bevor er losspielt. Auch der Bezug zu den News muss sehr schnell intuitiv erfassbar werden oder höchstens mit einem groß angezeigten Satz auf dem Splashscreen erklärt werden.
+
+- Basis steht: `Hype.init({ hook })` zeigt einen kompakten Splash mit genau einem großen Satz (ohne How-to-Liste), `Hype.hint()` blendet kurze Hinweise im Spiel ein, `Hype.firstRun` erkennt Erstspieler. Regeln dazu stehen in `BRIEF.md` unter „Splash and tutorial“.
+- Offen: jedes Spiel von `news` + `howto` auf `hook` umstellen und das Tutorial in die erste Runde einbauen.

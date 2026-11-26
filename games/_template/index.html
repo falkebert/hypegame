@@ -22,6 +22,8 @@ let state = null;
 
 function start() {
   state = { score: 0, misses: 0, t: 30, target: newTarget(), running: true, last: performance.now() };
+  // The tutorial lives in the round, not on the splash: one coach mark, gone after the first hit.
+  if (Hype.firstRun) Hype.hint('👆 tap the yellow circle', { ms: 0 });
   requestAnimationFrame(loop);
 }
 function newTarget() { return { x: Hype.rand(40, W - 40), y: Hype.rand(80, H - 40), r: 30 }; }
@@ -30,7 +32,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (!state || !state.running) return;
   const p = Hype.toCanvas(cv, e.clientX, e.clientY);
   const t = state.target;
-  if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + 10) { state.score++; Hype.sfx('coin'); state.target = newTarget(); }
+  if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + 10) { state.score++; Hype.sfx('coin'); state.target = newTarget(); Hype.hint(null); }
   else { state.misses++; Hype.sfx('bad'); }
 });
 
@@ -60,8 +62,7 @@ Hype.init({
   title: 'Template',
   emoji: '🟡',
   date: 'Nov 26, 2026',
-  news: 'One or two sentences: what happened and why the internet is laughing.',
-  howto: ['👆 Tap the yellow circles', '⏱️ 30 seconds'],
+  hook: 'One sentence: what happened, and why the internet is laughing.',
   onStart: start,
 });
 </script>

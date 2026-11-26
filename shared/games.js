@@ -27,9 +27,9 @@ window.HYPE_GAMES = [
     chips:['Touch','Gyro','Keyboard','Mouse'] },
 
   { slug:'gta-flu', title:'The GTA Flu', topic:'GTA 6', date:'Nov 19, 2026', sort:'2026-11-19',
-    tagline:'Call in sick at 7:58 while the most anticipated game of the decade blares behind you.',
+    tagline:'Call in sick at 7:58 while the game of the decade wails sirens behind you.',
     genre:'Phone panic', emoji:'🤒', colors:['#2a0f57','#b0306b','#ff9e5e'],
-    newsQuery:'GTA 6 launch day sick days employees call in sick',
+    newsQuery:'GTA 6 launch GTA flu calling in sick',
     chips:['Touch','Keyboard','Sound','Vibration'] },
 
   { slug:'escalator', title:'Escalator Diplomacy', topic:'Summit', date:'Nov 19, 2026', sort:'2026-11-19',

@@ -5,10 +5,20 @@
  *   <script src="../../shared/hype.js"></script>
  *
  * API:
- *   Hype.init({ slug, title, emoji, date, news, howto:[..], startLabel, gyro:false, onStart })
- *     Shows the start overlay + back pill. onStart() runs when the player taps Start
+ *   Hype.init({ slug, title, emoji, date, hook, startLabel, gyro:false, onStart })
+ *     Shows the splash + back pill. onStart() runs when the player taps Start
  *     (a user gesture, so audio/gyro are unlocked) and again on every "Play again".
  *     `emoji` is one emoji that stands for the game; it leads the share text.
+ *     `hook` is THE one sentence that connects the game to the news (max ~90 characters,
+ *     plain facts, no rules). It is shown big. The splash has nothing else to read:
+ *     no how-to list. Teach the controls inside the round with Hype.hint (see below).
+ *     (Legacy: `news` + `howto` still render the old long card when `hook` is missing.)
+ *   Hype.hint(html, { ms:2200, pos:'bottom'|'top'|'center' })
+ *     Big in-game coach mark, e.g. Hype.hint('👆 tap to jump'). ms:0 keeps it up until the next
+ *     Hype.hint(...) or Hype.hint(null). Never blocks input. Use it for the tutorial: show a hint
+ *     when its moment comes, and clear it as soon as the player has done the thing.
+ *   Hype.firstRun   true until this player has finished one round of this game (localStorage).
+ *     Use it to make the first round gentler / more guided and to skip coaching for returning players.
  *   Hype.end({ score, unit, verdict, lowerIsBetter:false, shareEmoji })
  *     Shows the end overlay: score, best, verdict, share preview, Play again / Share / All games.
  *     The share text is built here, always in this shape (no pitch line, ever):
@@ -135,6 +145,20 @@
     document.body.appendChild(t); setTimeout(() => t.remove(), ms);
   };
 
+  // ---------- Coach mark ----------
+  let hintEl = null, hintTimer = 0;
+  H.firstRun = true;
+  H.hint = function (html, opts = {}) {
+    clearTimeout(hintTimer);
+    if (hintEl) { hintEl.remove(); hintEl = null; }
+    if (!html) return;
+    hintEl = el('div', { className: 'hype-hint hype-hint-' + (opts.pos || 'bottom') }, html);
+    hintEl.setAttribute('role', 'status');
+    document.body.appendChild(hintEl);
+    const ms = opts.ms == null ? 2200 : opts.ms;
+    if (ms > 0) { const mine = hintEl; hintTimer = setTimeout(() => { if (hintEl === mine) { mine.remove(); hintEl = null; } }, ms); }
+  };
+
   // ---------- Overlays ----------
   let startOv, endOv;
   H.init = function (c) {
@@ -148,8 +172,16 @@
     back.setAttribute('aria-label', 'Back to all games');
     document.body.appendChild(back);
 
+    try { H.firstRun = !localStorage.getItem('hype-played-' + c.slug); } catch (e) { H.firstRun = true; }
     startOv = el('div', { className: 'hype-overlay' });
-    startOv.innerHTML = `
+    startOv.innerHTML = c.hook ? `
+      <div class="hype-card hype-splash">
+        <span class="hype-tag">Breaking</span><span class="hype-date">${esc(c.date || '')}</span>
+        <h1 class="hype-title">${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span> ` : ''}${esc(c.title)}</h1>
+        <p class="hype-hook">${c.hook}</p>
+        <div class="hype-btns"><button class="hype-btn" data-act="start">${esc(c.startLabel || 'Play')}</button></div>
+        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact.</p>
+      </div>` : `
       <div class="hype-card">
         <span class="hype-tag">Breaking</span><span class="hype-date">${esc(c.date || '')}</span>
         <h1 class="hype-title">${esc(c.title)}</h1>
@@ -178,7 +210,7 @@
     const head = [cfg.emoji, cfg.title].filter(Boolean).join(' ');
     const lines = [head];
     if (shareEmoji) lines.push(String(shareEmoji).split('\n')[0]);
-    lines.push((isBest ? 'High score: ' : 'Score: ') + score + (unit ? ' ' + unit : ''));
+    lines.push((isBest ? 'High score: ' : 'Score: ') + score + (unit ? (/^%/.test(unit) ? '' : ' ') + unit : ''));
     lines.push('→ ' + url);
     return lines.join('\n');
   };
@@ -198,6 +230,8 @@
     try { best = JSON.parse(localStorage.getItem(key)); } catch (e) {}
     const isNew = typeof score === 'number' && (best === null || (lowerIsBetter ? score < best : score > best));
     if (isNew) { best = score; try { localStorage.setItem(key, JSON.stringify(score)); } catch (e) {} }
+    H.hint(null);
+    H.firstRun = false; try { localStorage.setItem('hype-played-' + cfg.slug, '1'); } catch (e) {}
     const share = H.shareText({ score, unit, isBest: isNew || score === best, shareEmoji });
     endOv.innerHTML = `
       <div class="hype-card">

@@ -67,6 +67,11 @@ button { font-family: inherit; }
 }
 .hype-date { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 8px; }
 .hype-title { font-size: clamp(28px, 7vw, 40px); line-height: 1; font-weight: 800; margin: 12px 0 8px; letter-spacing: -.02em; }
+/* splash: title small, the one news sentence big, then the button. Nothing else to read. */
+.hype-splash { text-align: left; padding: 26px 22px 22px; }
+.hype-splash .hype-title { font-size: clamp(17px, 4.4vw, 21px); line-height: 1.15; font-weight: 800; letter-spacing: -.01em; margin: 16px 0 8px; color: var(--zap); }
+.hype-hook { font-size: clamp(25px, 6.9vw, 36px); line-height: 1.06; font-weight: 800; letter-spacing: -.03em; margin: 0 0 22px; text-wrap: balance; }
+.hype-splash .hype-btn { min-height: 56px; font-size: 19px; }
 .hype-news { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 0 0 14px; }
 .hype-howto { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 6px; }
 .hype-howto li {
@@ -113,3 +118,18 @@ button { font-family: inherit; }
   padding: 6px 10px; border-radius: 999px; backdrop-filter: blur(6px);
 }
 .hype-disclaimer { font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.4; }
+
+/* in-game coach mark (Hype.hint) */
+.hype-hint {
+  position: fixed; left: 50%; z-index: 35; pointer-events: none;
+  max-width: min(88vw, 420px); padding: 10px 16px; border-radius: 14px; text-align: center;
+  background: rgba(14,14,19,.84); border: 1px solid rgba(255,255,255,.22); color: var(--text);
+  font-size: clamp(18px, 5vw, 24px); font-weight: 800; line-height: 1.15; letter-spacing: -.01em;
+  backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  transform: translateX(-50%); animation: hype-hint-in .22s cubic-bezier(.2,.9,.3,1.3);
+}
+.hype-hint-bottom { bottom: max(14%, 76px); }
+.hype-hint-top { top: 64px; }
+.hype-hint-center { top: 42%; }
+@keyframes hype-hint-in { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .hype-hint { animation: none; } }

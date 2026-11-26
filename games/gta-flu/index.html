@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Die GTA-Grippe</title>
+<title>The GTA Flu</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   body { background: #07050d; }
@@ -150,13 +150,23 @@
   #btnCover.urgent { animation: urgent .25s infinite alternate; }
   @keyframes urgent { to { box-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 0 4px rgba(255,212,59,.5), 0 0 22px rgba(255,212,59,.8); } }
   #controls.off { pointer-events: none; opacity: .4; }
+
+  /* ---------- Kleine Handys: Sprechblase soll den Fernseher nicht verdecken ---------- */
+  @media (max-height: 700px) {
+    #answers { height: 172px; padding: 6px 10px 8px; gap: 4px; }
+    .ans { min-height: 44px; font-size: 14px; padding: 5px 10px; }
+    #stage.asking #bubbleWrap { bottom: 178px; }
+    #bubble { font-size: 16px; padding: 9px 13px; min-height: 48px; }
+    .big { min-height: 64px; }
+    .big .ico { font-size: 22px; }
+  }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="topbar">
     <span id="bossFace">🙂</span>
-    <div id="suspBar"><div id="suspFill"></div><div id="suspTxt"><span>Chef-Misstrauen</span><span id="suspPct">0 %</span></div></div>
+    <div id="suspBar"><div id="suspFill"></div><div id="suspTxt"><span>Boss suspicion</span><span id="suspPct">0%</span></div></div>
   </div>
 
   <div id="stage">
@@ -266,7 +276,7 @@
           </g>
           <circle cx="96" cy="204" r="11" fill="#120826" stroke="#ff4fa3" stroke-width="1.5"/>
           <path d="M96 199 l3 7 l-3 -2 l-3 2 Z" fill="#fff"/>
-          <text x="316" y="92" font-size="10" font-weight="800" fill="#7dff9b" text-anchor="end" font-family="monospace">$ 4.200</text>
+          <text x="316" y="92" font-size="10" font-weight="800" fill="#7dff9b" text-anchor="end" font-family="monospace">$4,200</text>
           <text id="stars" x="316" y="105" font-size="10" fill="#fff" text-anchor="end" font-family="sans-serif">☆☆☆☆☆</text>
 
           <g id="evLayer">
@@ -277,7 +287,7 @@
             <text id="evIcon" x="200" y="128" font-size="34" text-anchor="middle" font-family="sans-serif">🚨</text>
             <g id="evBanner">
               <rect x="78" y="140" width="244" height="32" fill="#000" opacity=".72"/>
-              <text id="evLabel" x="200" y="162" font-size="18" font-weight="800" fill="#ff3b5c" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif" letter-spacing=".5">MISSION GESCHEITERT</text>
+              <text id="evLabel" x="200" y="162" font-size="18" font-weight="800" fill="#ff3b5c" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif" letter-spacing=".5">MISSION FAILED</text>
             </g>
           </g>
           <g id="warn"><circle cx="98" cy="98" r="12" fill="#ffd43b"/><text x="98" y="104.5" font-size="18" font-weight="900" text-anchor="middle" fill="#000" font-family="sans-serif">!</text></g>
@@ -285,11 +295,11 @@
           <g id="upd">
             <rect x="78" y="78" width="244" height="144" fill="#07070f"/>
             <circle id="updSpin" cx="200" cy="104" r="8" fill="none" stroke="#5ad1ff" stroke-width="2.5" stroke-dasharray="30 20"/>
-            <text x="200" y="132" font-size="12" fill="#cfd3ff" text-anchor="middle" font-family="sans-serif">Update wird heruntergeladen …</text>
+            <text x="200" y="132" font-size="12" fill="#cfd3ff" text-anchor="middle" font-family="sans-serif">Downloading update…</text>
             <text x="200" y="162" font-size="28" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif">149 GB</text>
             <rect x="110" y="174" width="180" height="8" rx="4" fill="#23233a"/>
             <rect id="updFill" x="110" y="174" width="1" height="8" rx="4" fill="#5ad1ff"/>
-            <text id="updTxt" x="200" y="200" font-size="11" fill="#9aa0c8" text-anchor="middle" font-family="monospace">0,0 % · noch 7 Std. 12 Min.</text>
+            <text id="updTxt" x="200" y="200" font-size="11" fill="#9aa0c8" text-anchor="middle" font-family="monospace">0.0% · 7 h 12 min left</text>
           </g>
         </g>
         <path d="M78 78 L190 78 L120 222 L78 222 Z" fill="#fff" opacity=".035"/>
@@ -328,24 +338,24 @@
     </div>
 
     <div id="answers">
-      <div id="ansHead"><span id="ansLbl">Antwort?</span><span id="muffle">✋ Er hört dich dumpf!</span><div id="ansTimer"><i></i></div></div>
+      <div id="ansHead"><span id="ansLbl">Your answer?</span><span id="muffle">✋ He can’t hear you!</span><div id="ansTimer"><i></i></div></div>
       <button class="ans" data-i="0"><kbd>1</kbd><span></span></button>
       <button class="ans" data-i="1"><kbd>2</kbd><span></span></button>
       <button class="ans" data-i="2"><kbd>3</kbd><span></span></button>
     </div>
 
-    <div id="stamp">AUFGEFLOGEN</div>
-    <div id="winCap">13 Jahre gewartet. Was sind da schon 7 Stunden?<small>Tippen zum Weiter</small></div>
+    <div id="stamp">BUSTED</div>
+    <div id="winCap">You waited 13 years. What’s another 7 hours?<small>Tap to continue</small></div>
   </div>
 
   <div id="controls">
     <div>
-      <div class="gauge" id="noiseGauge"><i id="noiseFill"></i><span id="noiseLbl">📺 TV-Lärm</span></div>
-      <button class="big" id="btnCover"><span class="ico">✋</span>Hörer zuhalten<small>halten · Leertaste</small></button>
+      <div class="gauge" id="noiseGauge"><i id="noiseFill"></i><span id="noiseLbl">📺 TV noise</span></div>
+      <button class="big" id="btnCover"><span class="ico">✋</span>Cover phone<small>hold · Space</small></button>
     </div>
     <div>
-      <div class="gauge" id="coughGauge"><i id="coughBand"></i><i id="coughFill"></i><span id="coughLbl">🤧 Husten</span></div>
-      <button class="big" id="btnCough"><span class="ico">🤧</span>Husten<small>halten · H</small></button>
+      <div class="gauge" id="coughGauge"><i id="coughBand"></i><i id="coughFill"></i><span id="coughLbl">🤧 Cough</span></div>
+      <button class="big" id="btnCough"><span class="ico">🤧</span>Cough<small>hold · H</small></button>
     </div>
   </div>
 </div>
@@ -362,104 +372,104 @@
   const PICKUP = 1.6;       // Chef nimmt ab
 
   // ---------------- Inhalte ----------------
-  const FIRST_Q = { q: 'Was hast du denn?', a: [
-    { t: 'Grippe. Hat mich voll erwischt.', k: 'g' },
-    { t: 'Irgendwas mit Magen. Glaub ich.', k: 'o' },
-    { t: 'Eine seltene Krankheit. Tritt nur alle 13 Jahre auf.', k: 'x', r: 'Alle 13 Jahre. Aha. Interessant.' } ] };
+  const FIRST_Q = { q: 'So what have you got?', a: [
+    { t: 'The flu. Hit me like a truck.', k: 'g' },
+    { t: 'Something stomach-y. I think.', k: 'o' },
+    { t: 'A rare condition. Only flares up every 13 years.', k: 'x', r: 'Every 13 years. Huh. Fascinating.' } ] };
 
   const QUESTIONS = [
-    { q: 'Ist das da im Hintergrund eine Polizeisirene?', a: [
-      { t: 'Draußen ist ein Unfall. Ganz schlimm.', k: 'g' },
-      { t: 'Das ist mein Tinnitus. Vom Fieber.', k: 'o' },
-      { t: 'Nein, das bin ich. Ich huste in Sirene.', k: 'x', r: 'Du hustest. In Sirene.' } ] },
-    { q: 'Warst du schon beim Arzt?', a: [
-      { t: 'Hab um zehn einen Termin.', k: 'g' },
-      { t: 'Ich google das gerade.', k: 'o' },
-      { t: 'Mein Arzt hat sich heute auch krankgemeldet. Komisch, oder?', k: 'x', r: 'Ja. SEHR komisch.' } ] },
-    { q: 'Wie lange fällst du denn aus?', a: [
-      { t: 'Zwei, drei Tage, schätze ich.', k: 'g' },
-      { t: 'Bis die Symptome weg sind.', k: 'o' },
-      { t: 'Bis ich die Story durch hab – äh, bis das Fieber runter ist.', k: 'x', r: 'Bis du WAS durch hast?' } ] },
-    { q: 'Hast du Fieber gemessen?', a: [
-      { t: '38,9. Steigend.', k: 'g' },
-      { t: 'Gefühlt so 40.', k: 'o' },
-      { t: '79,99.', k: 'x', r: '79,99?! Das ist kein Fieber, das ist ein Preisschild.' } ] },
-    { q: 'Komisch. Der halbe Flur hat sich heute krankgemeldet.', a: [
-      { t: 'Da geht echt was rum.', k: 'g' },
-      { t: 'Bestimmt das Kantinenessen.', k: 'o' },
-      { t: 'Ist halt GTA-Grip… äh, Grippesaison.', k: 'x', r: 'Die GTA-WAS?' } ] },
-    { q: 'Was klickt da so bei dir?', a: [
-      { t: 'Ich tippe meine Symptome bei Google ein.', k: 'g' },
-      { t: 'Meine Zähne. Schüttelfrost.', k: 'o' },
-      { t: 'Der Control… das Fieberthermometer!', k: 'x', r: 'Dein Fieberthermometer hat Tasten?' } ] },
-    { q: 'Ich hör da eine Katze. Hast du eine Katze?', a: [
-      { t: 'Ja, die pflegt mich gesund.', k: 'g' },
-      { t: 'Die ist auch krank. Liegt in der Familie.', k: 'o' },
-      { t: 'Ja! Man kann sie sogar streicheln! Spiel des Jahres!', k: 'x', r: 'Spiel des … was?' } ] },
-    { q: 'Wie alt bist du eigentlich nochmal?', a: [
-      { t: '36. Fühlt sich heute an wie 80.', k: 'g' },
-      { t: 'Wieso fragst du?', k: 'o' },
-      { t: 'Ich war 23, als Teil 5 rauskam.', k: 'x', r: 'Teil 5 von was? … Ach. AH.' } ] },
-    { q: 'Warum ruckelt deine Stimme so?', a: [
-      { t: 'Schlechter Empfang hier im Bett.', k: 'g' },
-      { t: 'Schüttelfrost, sorry.', k: 'o' },
-      { t: 'Die Basiskonsole schafft halt keine 60 FPS.', k: 'x', r: 'Die Basis-WAS?' } ] },
-    { q: 'Kannst du wenigstens von zu Hause Mails checken?', a: [
-      { t: 'Bildschirme machen mir gerade Kopfweh.', k: 'g' },
-      { t: 'Ich versuch’s heute Abend.', k: 'o' },
-      { t: 'Mein Bildschirm ist belegt – äh, kaputt.', k: 'x', r: 'Belegt. Von wem?' } ] },
-    { q: 'Hattest du für heute nicht Urlaub beantragt?', a: [
-      { t: 'Nein, das war Kevin.', k: 'g' },
-      { t: 'Der wurde abgelehnt. Und jetzt bin ich krank. Schicksal.', k: 'o' },
-      { t: 'Ja. Ich hab 13 Jahre auf diesen Tag gewartet.', k: 'x', r: '13 Jahre. Auf einen Donnerstag.' } ] },
-    { q: 'Hast du dir wenigstens was Warmes gemacht?', a: [
-      { t: 'Kamillentee und Zwieback.', k: 'g' },
-      { t: 'Pizza von gestern. Für die Vitamine.', k: 'o' },
-      { t: 'Ich hab Snacks für 72 Stunden gebunkert.', k: 'x', r: 'Für 72 Stunden. Planst du was?' } ] },
-    { q: 'Soll ich dir jemanden mit Suppe vorbeischicken?', a: [
-      { t: 'Lieb, aber ich will niemanden anstecken.', k: 'g' },
-      { t: 'Ich mach eh nicht auf. Wegen Viren.', k: 'o' },
-      { t: 'NEIN! Bitte nicht klingeln, ich bin beschäftigt – krank!', k: 'x', r: 'Beschäftigt krank. Verstehe.' } ] },
-    { q: 'Du warst doch gestern noch topfit?', a: [
-      { t: 'Kam ganz plötzlich. So gegen Mitternacht.', k: 'g' },
-      { t: 'Ich war nie wirklich fit.', k: 'o' },
-      { t: 'Ich hab die ganze Nacht durchgemacht – äh, durchgehustet!', k: 'x', r: 'Durchgemacht?' } ] },
+    { q: 'Is that a police siren in the background?', a: [
+      { t: 'There’s a crash outside. Really bad.', k: 'g' },
+      { t: 'That’s my tinnitus. From the fever.', k: 'o' },
+      { t: 'No, that’s me. I cough in siren.', k: 'x', r: 'You cough. In siren.' } ] },
+    { q: 'Have you seen a doctor yet?', a: [
+      { t: 'Got an appointment at ten.', k: 'g' },
+      { t: 'I’m googling it right now.', k: 'o' },
+      { t: 'My doctor called in sick today too. Weird, right?', k: 'x', r: 'Yes. VERY weird.' } ] },
+    { q: 'How long are you going to be out?', a: [
+      { t: 'Two, three days, I’d guess.', k: 'g' },
+      { t: 'Until the symptoms clear up.', k: 'o' },
+      { t: 'Until I finish the story… uh, until the fever breaks.', k: 'x', r: 'Until you finish the WHAT?' } ] },
+    { q: 'Did you take your temperature?', a: [
+      { t: '102. And climbing.', k: 'g' },
+      { t: 'Feels like 104.', k: 'o' },
+      { t: '79.99.', k: 'x', r: '79.99?! That’s not a fever, that’s a price tag.' } ] },
+    { q: 'Funny. Half the floor called in sick today.', a: [
+      { t: 'Something’s really going around.', k: 'g' },
+      { t: 'Probably the cafeteria food.', k: 'o' },
+      { t: 'Well, it’s GTA flu… uh, flu season.', k: 'x', r: 'It’s GTA WHAT?' } ] },
+    { q: 'What’s that clicking on your end?', a: [
+      { t: 'I’m typing my symptoms into Google.', k: 'g' },
+      { t: 'My teeth. I’ve got the chills.', k: 'o' },
+      { t: 'The control… the thermometer!', k: 'x', r: 'Your thermometer has buttons?' } ] },
+    { q: 'I hear a cat. Do you have a cat?', a: [
+      { t: 'Yeah, she’s nursing me back to health.', k: 'g' },
+      { t: 'She’s sick too. Runs in the family.', k: 'o' },
+      { t: 'Yes! And you can pet it! Game of the year!', k: 'x', r: 'Game of the… what?' } ] },
+    { q: 'Remind me, how old are you?', a: [
+      { t: '36. Today it feels like 80.', k: 'g' },
+      { t: 'Why do you ask?', k: 'o' },
+      { t: 'I was 23 when part five came out.', k: 'x', r: 'Part five of what? … Oh. OH.' } ] },
+    { q: 'Why is your voice so choppy?', a: [
+      { t: 'Bad reception here in bed.', k: 'g' },
+      { t: 'The chills. Sorry.', k: 'o' },
+      { t: 'The base console just can’t hit 60 FPS.', k: 'x', r: 'The base WHAT?' } ] },
+    { q: 'Can you at least check email from home?', a: [
+      { t: 'Screens give me a headache right now.', k: 'g' },
+      { t: 'I’ll try tonight.', k: 'o' },
+      { t: 'My screen is taken… uh, broken.', k: 'x', r: 'Taken. By what?' } ] },
+    { q: 'Didn’t you put in for vacation today?', a: [
+      { t: 'No, that was Kevin.', k: 'g' },
+      { t: 'It got denied. And now I’m sick. Fate.', k: 'o' },
+      { t: 'Yes. I’ve waited 13 years for this day.', k: 'x', r: '13 years. For a Thursday.' } ] },
+    { q: 'Are you at least eating something warm?', a: [
+      { t: 'Tea and dry toast.', k: 'g' },
+      { t: 'Last night’s pizza. For the vitamins.', k: 'o' },
+      { t: 'I stockpiled 72 hours of snacks.', k: 'x', r: '72 hours. Got plans?' } ] },
+    { q: 'Should I send someone over with soup?', a: [
+      { t: 'Sweet of you, but I don’t want to infect anyone.', k: 'g' },
+      { t: 'I’m not answering the door. Germs.', k: 'o' },
+      { t: 'NO! Don’t ring the bell, I’m busy… sick!', k: 'x', r: 'Busy sick. I see.' } ] },
+    { q: 'Weren’t you perfectly fine yesterday?', a: [
+      { t: 'Came out of nowhere. Around midnight.', k: 'g' },
+      { t: 'I was never really fine.', k: 'o' },
+      { t: 'I pulled an all-nighter… of coughing!', k: 'x', r: 'An all-nighter?' } ] },
   ];
 
-  const REACT_G = ['Okay. Na gut.', 'Hm. Verstehe.', 'Oh je. Klingt plausibel.', 'Na schön.', 'Okay, okay.'];
-  const REACT_O = ['Aha.', 'Mhm …', 'Wenn du meinst.', 'Soso.'];
+  const REACT_G = ['Okay. Fine.', 'Hm. I see.', 'Oh no. Sounds legit.', 'All right.', 'Okay, okay.'];
+  const REACT_O = ['Uh-huh.', 'Mhm…', 'If you say so.', 'Right.'];
 
   const COUGH_ASK = [
-    'Hm. Du klingst aber ganz schön fit.',
-    'Also, krank klingt irgendwie anders.',
-    'Sag mal … du hustest ja gar nicht.',
-    'Ehrlich? Du hörst dich topfit an.',
-    'Mein Neffe hat sich heute auch krankgemeldet. Komisch, ne?',
+    'Hm. You sound pretty healthy to me.',
+    'See, sick usually sounds different.',
+    'Funny… I haven’t heard you cough once.',
+    'Honestly? You sound great.',
+    'My nephew called in sick today too. Funny, huh?',
   ];
   const COUGH_RES = {
-    good: ['Uff. Okay, das klingt echt übel.', 'Oh. Oh je. Leg dich hin.', 'Gut, gut, ich glaub’s dir ja.'],
-    short: ['Das war ein Räuspern. Ich bin nicht blöd.', 'Das war alles? Ein Hüsterchen?'],
-    long: ['Soll ich einen Krankenwagen rufen?! … Moment, das klingt einstudiert.', 'Okay, OKAY! Das klingt wie aus einem Film.'],
-    none: ['Aha. Kein Husten. Interessant.', 'Hallo? Nichts? Na dann.'],
-    muffled: ['Hast du gerade gehustet? Klang wie unter Wasser.'],
+    good: ['Oof. Okay, that sounds rough.', 'Oh. Oh dear. Go lie down.', 'Fine, fine, I believe you.'],
+    short: ['That was a throat-clear. I’m not stupid.', 'That’s it? One tiny little cough?'],
+    long: ['Should I call an ambulance?! … Wait, that sounds rehearsed.', 'Okay, OKAY! That was a movie cough.'],
+    none: ['Huh. No cough. Interesting.', 'Hello? Nothing? All right then.'],
+    muffled: ['Did you just cough? Sounded like you were underwater.'],
   };
 
   const EVENTS = [
-    { id: 'siren', label: '★★★ FAHNDUNGSLEVEL', icon: '🚨', col: '#ff3b5c', dur: [1.6, 2.5], say: ['War das eine Sirene?!', 'Sind das Sirenen bei dir?'] },
-    { id: 'boom', label: 'KARAMBOLAGE!', icon: '💥', col: '#ffb03b', dur: [1.0, 1.5], say: ['Was ist denn bei dir explodiert?!', 'WAS WAR DAS?'] },
-    { id: 'fail', label: 'MISSION GESCHEITERT', icon: '', col: '#ff3b5c', dur: [1.5, 2.1], say: ['Welche Mission ist gescheitert?', 'Wer ist da gescheitert?'] },
-    { id: 'radio', label: '♪ FLAMINGO FM ♪', icon: '📻', col: '#ff86c2', dur: [2.2, 3.0], say: ['Läuft bei dir Musik? Mit Fieber?', 'Ist das Synthie-Pop?'] },
-    { id: 'cat', label: 'KATZE GESTREICHELT 1/400', icon: '🐈', col: '#ffd43b', dur: [1.2, 1.7], say: ['Miaut da was?', 'Ist das eine Katze?'] },
-    { id: 'trophy', label: 'TROPHÄE: BLAUMACHER (GOLD)', icon: '🏆', col: '#ffd43b', dur: [1.0, 1.4], say: ['Hat bei dir was geklingelt?', 'Was pingt da so?'] },
-    { id: 'heli', label: 'HUBSCHRAUBER IM ANFLUG', icon: '🚁', col: '#5ad1ff', dur: [1.9, 2.8], say: ['Wohnst du neben einem Hubschrauberlandeplatz?', 'Ist das ein Hubschrauber?!'] },
-    { id: 'shout', label: '„ANHALTEN! POLIZEI!“', icon: '📢', col: '#ff3b5c', dur: [1.2, 1.7], say: ['Wer schreit da „Polizei“?!', 'Wer brüllt da so?'] },
+    { id: 'siren', label: '★★★ WANTED', icon: '🚨', col: '#ff3b5c', dur: [1.6, 2.5], say: ['Was that a siren?!', 'Are those sirens on your end?'] },
+    { id: 'boom', label: 'PILE-UP!', icon: '💥', col: '#ffb03b', dur: [1.0, 1.5], say: ['What just blew up over there?!', 'WHAT WAS THAT?'] },
+    { id: 'fail', label: 'MISSION FAILED', icon: '', col: '#ff3b5c', dur: [1.5, 2.1], say: ['Which mission failed?', 'Who failed what now?'] },
+    { id: 'radio', label: '♪ FLAMINGO FM ♪', icon: '📻', col: '#ff86c2', dur: [2.2, 3.0], say: ['Are you playing music? With a fever?', 'Is that synth-pop?'] },
+    { id: 'cat', label: 'CAT PETTED 1/400', icon: '🐈', col: '#ffd43b', dur: [1.2, 1.7], say: ['Is something meowing?', 'Is that a cat?'] },
+    { id: 'trophy', label: 'TROPHY: PLAYED HOOKY (GOLD)', icon: '🏆', col: '#ffd43b', dur: [1.0, 1.4], say: ['Did something just ding?', 'What’s that pinging?'] },
+    { id: 'heli', label: 'CHOPPER INBOUND', icon: '🚁', col: '#5ad1ff', dur: [1.9, 2.8], say: ['Do you live next to a helipad?', 'Is that a helicopter?!'] },
+    { id: 'shout', label: '“PULL OVER! POLICE!”', icon: '📢', col: '#ff3b5c', dur: [1.2, 1.7], say: ['Who’s yelling “police”?!', 'Who’s shouting over there?'] },
   ];
 
   const BUST = {
-    noise: 'Schöne Grüße an dein Fahndungslevel. Um neun im Büro.',
-    answer: 'Weißt du was? Ich hab’s auch vorbestellt. Um neun im Büro.',
-    cough: 'Das war der schlechteste Husten seit 13 Jahren. Büro. Jetzt.',
-    silence: 'Du drückst mich weg? Ich drück dich gleich aus dem Dienstplan.',
+    noise: 'Say hi to your wanted level for me. Office. Nine sharp.',
+    answer: 'You know what? I pre-ordered it too. Office. Nine sharp.',
+    cough: 'Worst cough I’ve heard in 13 years. Office. Now.',
+    silence: 'Putting me on mute? I’ll put you on a performance plan.',
   };
 
   // ---------------- DOM ----------------
@@ -654,13 +664,13 @@
     const q = S.q; S.q = null;
     if (i >= 0) ansBtns.forEach((b, j) => b.classList.add(j === i ? 'picked' : 'dim'));
     later(() => stage.classList.remove('asking'), i >= 0 ? 260 : 0);
-    if (i < 0) { addSusp(14, 'answer', true); say('Hallo?! Das war eine einfache Frage.', 'angry'); Hype.sfx('bad'); }
-    else if (covered()) { addSusp(8, 'answer', true); say('Wie bitte? Du klingst ganz dumpf.'); Hype.sfx('bad'); }
+    if (i < 0) { S.log.push('🟥'); addSusp(14, 'answer', true); say('Hello?! It was a simple question.', 'angry'); Hype.sfx('bad'); }
+    else if (covered()) { S.log.push('🟥'); addSusp(8, 'answer', true); say('Come again? You sound like you’re inside a pillow.'); Hype.sfx('bad'); }
     else {
       const a = q.def.a[q.order[i]];
-      if (a.k === 'g') { addSusp(-10, 'answer', true); say(pick(REACT_G)); Hype.sfx('good'); }
-      else if (a.k === 'o') { addSusp(3, 'answer', true); say(pick(REACT_O)); Hype.sfx('blip'); }
-      else { addSusp(22, 'answer', true); say(a.r, 'angry'); Hype.sfx('bad'); }
+      if (a.k === 'g') { S.log.push('🟩'); addSusp(-10, 'answer', true); say(pick(REACT_G)); Hype.sfx('good'); }
+      else if (a.k === 'o') { S.log.push('🟨'); addSusp(3, 'answer', true); say(pick(REACT_O)); Hype.sfx('blip'); }
+      else { S.log.push('🟥'); addSusp(22, 'answer', true); say(a.r, 'angry'); Hype.sfx('bad'); }
     }
     scheduleBeat();
   }
@@ -673,14 +683,15 @@
     S.lastCough = S.t;
     coughBand.style.left = lo + '%'; coughBand.style.width = w + '%';
     coughGauge.classList.add('req'); btnCough.classList.add('req');
-    coughLbl.textContent = '🤧 Jetzt husten!';
+    coughLbl.textContent = '🤧 Cough now!';
     say(pick(COUGH_ASK));
     Hype.vibrate(40);
   }
   function endCoughReq(kind) {
     S.coughReq = null;
-    coughGauge.classList.remove('req'); btnCough.classList.remove('req'); coughLbl.textContent = '🤧 Husten';
+    coughGauge.classList.remove('req'); btnCough.classList.remove('req'); coughLbl.textContent = '🤧 Cough';
     const line = pick(COUGH_RES[kind]);
+    S.log.push(kind === 'good' ? '🤧' : '😶');
     if (kind === 'good') { addSusp(-16, 'cough', true); say(line); Hype.sfx('good'); }
     else { addSusp(kind === 'long' ? 16 : 12, 'cough', true); say(line, 'angry'); Hype.sfx('bad'); }
     scheduleBeat();
@@ -706,7 +717,7 @@
     } else if (f > 22 && S.t > S.coughCD && !covered()) {
       S.coughCD = S.t + 3;
       addSusp(3, 'cough', true);
-      bossLine(pick(['Gesundheit.', 'Ja, ich hör’s ja.', 'Übertreib mal nicht.']));
+      bossLine(pick(['Bless you.', 'Yes, yes, I heard.', 'Okay, don’t oversell it.']));
     }
   }
 
@@ -740,7 +751,7 @@
       lastCovered = cov; setMuffle(cov);
       btnCover.classList.toggle('held', cov); stage.classList.toggle('covered', cov);
       noiseGauge.classList.toggle('muted', cov); answersEl.classList.toggle('muffled', cov);
-      noiseLbl.textContent = cov ? '✋ gedämpft' : '📺 TV-Lärm';
+      noiseLbl.textContent = cov ? '✋ muffled' : '📺 TV noise';
     }
 
     if (S.phase === 'call') {
@@ -764,7 +775,7 @@
       if (!newest || ev.t < newest.t) newest = ev;
       if (ev.snd) try { ev.snd.gain.gain.setTargetAtTime(ev.loud * 0.24, AC.currentTime, 0.02); } catch (e) {}
       if (!cov) ev.leak += ev.loud * dt;
-      if (!ev.commented && ev.leak > 0.55) { ev.commented = true; bossLine(pick(ev.def.say)); shake(); Hype.vibrate(80); bump(); }
+      if (!ev.commented && ev.leak > 0.55) { ev.commented = true; S.log.push('📺'); bossLine(pick(ev.def.say)); shake(); Hype.vibrate(80); bump(); }
     }
     for (let i = S.events.length - 1; i >= 0; i--) if (S.events[i].t >= S.events[i].total) { const e = S.events[i]; e.snd && e.snd.stop(); S.events.splice(i, 1); }
     loud = Math.min(1.2, loud);
@@ -777,7 +788,7 @@
       S.silenceT += dt;
       if (S.silenceT > 1.1) {
         addSusp(7 * dt, 'silence', false);
-        if (!S.silenceWarned) { S.silenceWarned = true; bossLine('Hallo? … Hallo?? Bist du noch dran?'); bump(); }
+        if (!S.silenceWarned) { S.silenceWarned = true; S.log.push('✋'); bossLine('Hello? … Hello?? Are you still there?'); bump(); }
       }
     } else { S.silenceT = 0; if (!cov) S.silenceWarned = false; }
 
@@ -813,7 +824,7 @@
   function render(loud, newest, cov) {
     const s = S.susp;
     suspFill.style.width = s + '%';
-    suspPct.textContent = Math.round(s) + ' %';
+    suspPct.textContent = Math.round(s) + '%';
     suspBar.classList.toggle('danger', s > 72);
     setFace(s);
     noiseFill.style.width = Math.min(100, loud * 100) + '%';
@@ -862,10 +873,10 @@
     const sc = score(), fin = S.susp;
     S._score = sc;
     freeze();
-    say(fin > 45 ? 'Na gut. Gute Besserung. … Und mach den Fernseher leiser.' : sc > 80 ? 'Ach du Armer. Kurier dich richtig aus, ja?' : 'Na gut. Gute Besserung. Bis Montag.', fin > 45 ? 'angry' : '');
-    later(() => { say('📵 Anruf beendet · ' + callTime.textContent, 'phone'); blipTone(480, 0.15, 'sine', 0.1); later(() => blipTone(480, 0.15, 'sine', 0.1), 220); }, 2300);
+    say(fin > 45 ? 'Fine. Feel better. … And turn that TV down.' : sc > 80 ? 'Oh, you poor thing. Get some proper rest, okay?' : 'Fine. Feel better. See you Monday.', fin > 45 ? 'angry' : '');
+    later(() => { say('📵 Call ended · ' + callTime.textContent, 'phone'); blipTone(480, 0.15, 'sine', 0.1); later(() => blipTone(480, 0.15, 'sine', 0.1), 220); }, 2300);
     later(() => {
-      stamp.textContent = 'KRANKGESCHRIEBEN ✓';
+      stamp.textContent = 'SICK DAY ✓';
       stage.classList.add('won'); room.classList.add('upd');
       Hype.sfx('win'); Hype.vibrate([60, 40, 60]);
       let k = 0;
@@ -873,7 +884,7 @@
         if (!S || S.finished) return;
         k++; const pc = Math.min(0.3, k * 0.012);
         updFill.setAttribute('width', Math.max(1, 180 * pc / 100 * 8));
-        updTxt.textContent = pc.toFixed(1).replace('.', ',') + ' % · noch ' + (7 + (k % 3 === 0 ? 1 : 0)) + ' Std. ' + (12 + (k * 7) % 40) + ' Min.';
+        updTxt.textContent = pc.toFixed(1) + '% · ' + (7 + (k % 3 === 0 ? 1 : 0)) + ' h ' + (12 + (k * 7) % 40) + ' min left';
         later(tick, 180);
       };
       tick();
@@ -885,30 +896,38 @@
     const secs = Math.round(S.callT);
     const cause = S.cause || 'noise';
     freeze();
-    stamp.textContent = 'AUFGEFLOGEN';
+    stamp.textContent = 'BUSTED';
     stage.classList.add('busted');
     say(BUST[cause] || BUST.noise, 'angry');
     Hype.sfx('lose'); Hype.vibrate([120, 60, 220]); shake();
     later(() => finish(false, Math.round(clamp(secs / (DUR - PICKUP), 0, 1) * 30), secs), 2800);
   }
+  // Share-Zeile: Verlauf der Runde (Antworten, Husten, durchgesickerter Lärm) + Ausgang
+  function shareLine(won) {
+    const MAX = 11;
+    let a = S.log.slice();
+    if (a.length > MAX) { // zu viele Ereignisse: gleichmäßig auf 11 ausdünnen, Reihenfolge bleibt
+      const n = a.length;
+      a = Array.from({ length: MAX }, (_, i) => a[Math.floor((i + 0.5) * n / MAX)]);
+    }
+    return a.join('') + (won ? '🎮' : '🚨');
+  }
   function finish(won, sc, secs) {
     if (!S || S.finished) return;
     S.finished = true;
-    let verdict, share;
+    let verdict;
     if (won) {
-      verdict = sc >= 90 ? 'Oscarreif. Dein Chef will dir Suppe vorbeibringen. Bitte nicht aufmachen – du bist beschäftigt.'
-        : sc >= 75 ? 'Krankgeschrieben. Am Montag gibt’s ein „Na, wieder fit?“ mit hochgezogener Augenbraue.'
-        : sc >= 55 ? 'Durchgekommen. Knapp. Im Team-Chat kursiert schon ein 🚨-Emoji.'
-        : 'Technisch krankgeschrieben. Praktisch steht „Kurzes Gespräch“ in deinem Kalender.';
-      verdict += ' Das Update braucht übrigens noch 7 Stunden.';
-      share = `Ich hab mich bei „Die GTA-Grippe“ mit ${sc} % Glaubwürdigkeit krankgemeldet. 🤒🎮 Schaffst du das auch?`;
+      verdict = sc >= 90 ? 'Oscar-worthy. Your boss wants to drop off soup. Do not answer the door. You’re busy.'
+        : sc >= 75 ? 'Sick day secured. Monday comes with a “feeling better?” and one raised eyebrow.'
+        : sc >= 55 ? 'You got away with it. Barely. Someone already dropped a 🚨 in the team chat.'
+        : 'Technically out sick. Practically, there’s a “quick chat” on your calendar.';
+      verdict += ' The update still needs 7 hours, by the way.';
     } else {
-      verdict = secs < 20 ? `Nach ${secs} Sekunden aufgeflogen. Das ging schneller als jeder Ladebildschirm.`
-        : secs < 50 ? `${secs} Sekunden. 13 Jahre gewartet – und jetzt Meeting um neun.`
-        : `${secs} Sekunden! So kurz vor der Krankschreibung. Das ist bitterer als jede gescheiterte Mission.`;
-      share = `Mein Chef hat mich nach ${secs} Sekunden durchschaut. „Die GTA-Grippe“ – kommst du durch?`;
+      verdict = secs < 20 ? `Busted in ${secs} seconds. Faster than any loading screen.`
+        : secs < 50 ? `${secs} seconds. 13 years of waiting, and now a 9 a.m. meeting.`
+        : `${secs} seconds! So close to a sick day. Stings more than any failed mission.`;
     }
-    Hype.end({ score: sc, unit: '% Glaubwürdigkeit', verdict, shareText: share });
+    Hype.end({ score: sc, unit: '% believable', verdict, shareEmoji: shareLine(won) });
   }
 
   // ---------------- Start / Reset ----------------
@@ -923,7 +942,7 @@
     controls.classList.remove('off');
     asides.innerHTML = '';
     coughGauge.classList.remove('req'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('held', 'urgent');
-    coughLbl.textContent = '🤧 Husten'; stars.textContent = '☆☆☆☆☆';
+    coughLbl.textContent = '🤧 Cough'; stars.textContent = '☆☆☆☆☆';
     updFill.setAttribute('width', 1);
     S = {
       t: 0, last: performance.now(), running: true, phase: 'intro', finished: false,
@@ -932,12 +951,13 @@
       events: [], nextNoise: 6.2, lastEv: null,
       coughing: false, coughFill: 0, coughReq: null, coughLock: false, coughSnd: 0, coughCD: 0,
       silenceT: 0, silenceWarned: false,
+      log: [],
     };
-    say('📞 Tuuut …', 'phone'); playTuut();
+    say('📞 Ringing…', 'phone'); playTuut();
     later(() => {
       if (!S.running) return;
       S.phase = 'call'; stage.classList.add('live');
-      say('Brandt. Was gibt’s? Ich hab gleich ein Meeting.');
+      say('Brandt. What is it? I’ve got a meeting in two.');
     }, PICKUP * 1000);
     later(() => askQuestion(FIRST_Q), 4300);
     rafId = requestAnimationFrame(loop);
@@ -970,16 +990,17 @@
 
   Hype.init({
     slug: 'gta-flu',
-    title: 'Die GTA-Grippe',
-    date: '19.11.2026',
-    news: 'GTA 6 ist da – nach 13 Jahren Wartezeit, für 79,99 $ und mit gemeldeten 3,79 Mrd. $ Umsatz am ersten Tag. Im Netz grassiert die „GTA-Grippe“: Halb Internet meldet sich krank.',
+    title: 'The GTA Flu',
+    emoji: '🤒',
+    date: 'Nov 19, 2026',
+    news: 'GTA 6 is out: after a 13-year wait, for $79.99, with a reported $3.79 billion in day-one sales. The internet has come down with the “GTA flu”: half of it is calling in sick.',
     howto: [
-      '📞 Donnerstag, 7:58 Uhr. Du rufst den Chef an. Das Spiel läuft. Laut.',
-      '✋ <b>Hörer zuhalten</b> (halten / Leertaste), wenn der Fernseher losgeht – aber nicht in der Stille, sonst: „Hallo??“',
-      '💬 Fragen schnell beantworten (antippen / 1-2-3). Nicht übertreiben.',
-      '🤧 Wird er misstrauisch: <b>Husten</b> halten (H) und im grünen Bereich loslassen.',
+      '📞 Thursday, 7:58 a.m. You call your boss. The game is running. Loudly.',
+      '✋ <b>Cover the phone</b> (hold / Space) when the TV kicks off. But not during silence, or he goes “Hello??”',
+      '💬 Answer fast (tap / 1-2-3). Don’t oversell it.',
+      '🤧 If he gets suspicious: hold <b>Cough</b> (H) and let go in the green zone.',
     ],
-    startLabel: 'Anrufen',
+    startLabel: 'Call in sick',
     onStart: start,
   });
 })();
