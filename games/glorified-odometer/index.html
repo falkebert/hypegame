@@ -209,7 +209,7 @@ const DIRECT_V = 140;         // below this speed a finger on the glass moves th
 const FLING_MIN_PX = 240;     // finger px/s needed for a release to count as a flick
 const FLING_S0 = 350;         // px/s knee of the fling curve
 const FLING_POW = 1.5;        // fling = (px/s ÷ PX_PER_NUM) × (1 + (px/s ÷ S0)^POW). Higher = hard flicks worth more
-const FLING_STREAK = 0.2;     // each flick in a quick series is worth this much more…
+const FLING_STREAK = 0.2;     // each hard flick (2,500+ px/s) in a quick series is worth this much more…
 const FLING_STREAK_MAX = 4;   // …up to this many steps
 const FLING_STREAK_T = 0.6;   // s between flicks to keep the series going
 const FLING_STALE = 0.08;     // s; if the finger rested this long before lifting, it is a stop, not a flick
@@ -945,7 +945,8 @@ function release(e) {
   const dir = Math.sign(fs);
   S.streak = (now - S.lastFling < FLING_STREAK_T * 1000 && dir === S.flingDir) ? Math.min(FLING_STREAK_MAX, S.streak + 1) : 0;
   S.lastFling = now; S.flingDir = dir;
-  const f = (sp / PX_PER_NUM) * (1 + Math.pow(sp / FLING_S0, FLING_POW)) * (1 + FLING_STREAK * S.streak);
+  // the series bonus only applies to hard flicks, so gentle flicks stay predictable inside reading zones
+  const f = (sp / PX_PER_NUM) * (1 + Math.pow(sp / FLING_S0, FLING_POW)) * (1 + FLING_STREAK * S.streak * smooth(1200, 2500, sp));
   addImpulse(dir * f);
   Hype.tone(180 + 60 * S.streak, 0.07, 'triangle', 0.035, 420 + 120 * S.streak);
 }
