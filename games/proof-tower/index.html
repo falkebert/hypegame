@@ -26,7 +26,7 @@ const hudPage = document.getElementById('hudPage');
 const rnd = Hype.rand, pick = Hype.pick, clamp = Hype.clamp;
 
 const TOTAL = 250000, PX2PAGE = 0.6;
-const TRAIN_Y = 455; // screen height of the practice Reviewer 2 (between the page you stand on and the top of your jump)
+const TRAIN_DY = 45; // the practice Reviewer 2 hovers this far above the page you last stood on: inside your jump arc
 const G = 1500, JUMP = -730, LEMMA_JUMP = -1080, BOOST_V = -1150, MAXV = 340;
 const CHALK = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
 const SERIF = "Georgia,'Times New Roman',serif";
@@ -192,7 +192,7 @@ function makeTut() {
       { dy: 105, x: 250, w: 84 },
       { dy: 112, x: 170, w: 60, tag: 'mug' },        // the only way up: coffee on it
     ],
-    phase: 'course', mug: null, safeUntil: Infinity, netT: 0, jokeSaid: false, draftSaid: false,
+    phase: 'course', mug: null, base: null, draft: null, safeUntil: Infinity, netT: 0, jokeSaid: false, draftSaid: false,
     revAt: Infinity, rev: 0, revLeft: 2, revFoe: null, revWait: 0, bumpCd: 0,
     tweetAt: Infinity, tweetOn: false, tweetTaught: false,
   };
@@ -205,9 +205,10 @@ function spawnRow() {
     const m = tut.mug, p = s.p;
     if (p.boost <= 0 && (m.item.taken || p.y < m.y - 260)) {
       const side = pick([-1, 1]);
-      tut.rows.push({ dy: 95, x: 200, w: 120 }, { dy: 90, x: 200, w: 76, type: 'crumple' }, { dy: 55, x: 200 + side * 128, w: 80 });
+      // the next page is only reachable from the draft; a used-up draft is replaced when you land back on the base
+      tut.rows.push({ dy: 95, x: 200, w: 130, tag: 'base' }, { dy: 95, x: 200, w: 76, type: 'crumple', tag: 'draft' }, { dy: 105, x: 200 + side * 105, w: 84 });
       tut.phase = 'free';
-      tut.safeUntil = -s.nextY + 185 + 150; tut.revAt = -s.nextY + 185 + 320;
+      tut.safeUntil = -s.nextY + 190 + 150; tut.revAt = -s.nextY + 190 + 320;
     }
   }
   if (tut && tut.rows.length) {
@@ -216,6 +217,7 @@ function spawnRow() {
     const pl = makePlat(r.type || 'norm', r.x, s.nextY, r.w);
     if (r.tag === 'L') tut.L = pl; else if (r.tag === 'R') tut.R = pl;
     else if (r.tag === 'mug') { pl.item = { off: 0, taken: false, r: 34 }; tut.mug = pl; tut.phase = 'coffee'; }
+    else if (r.tag === 'base') tut.base = pl; else if (r.tag === 'draft') tut.draft = pl;
     s.lastType = pl.type; s.plats.push(pl);
     return;
   }
@@ -251,7 +253,7 @@ function start() {
   input.touches.clear();
   state = {
     run: runId, t: 0, last: performance.now(), over: false, ended: false, won: false,
-    p: { x: W / 2, y: 0, prevY: 0, vx: 0, vy: JUMP, face: 1, squash: 0, boost: 0, knocked: false, spin: 0, trail: 0 },
+    p: { x: W / 2, y: 0, baseY: 0, prevY: 0, vx: 0, vy: JUMP, face: 1, squash: 0, boost: 0, knocked: false, spin: 0, trail: 0 },
     camY: -H + 140, plats: [], foes: [], parts: [], pops: [],
     nextY: 0, lastType: 'norm', bestH: 0, bonus: 0,
     revT: 3, tweetT: 6, inverted: 0, shake: 0, flash: 0,
@@ -299,7 +301,7 @@ function spawnRev(train) {
     vx: -side * rnd(55, 95) * (1 + 0.6 * d), t: rnd(0, 6), rot: rnd(-0.08, 0.08), dead: false, vy: 0, vr: 0,
   };
   // first round: a slow practice reviewer that hovers at stomping height and cannot end the run
-  if (train) { f.train = true; f.y = s.camY + TRAIN_Y; f.vx = -side * 60; f.x = side < 0 ? -w / 2 + 6 : W + w / 2 - 6; }
+  if (train) { f.train = true; f.y = s.p.baseY - TRAIN_DY; f.vx = -side * 60; f.x = side < 0 ? -w / 2 + 6 : W + w / 2 - 6; }
   s.foes.push(f);
   return f;
 }
@@ -319,7 +321,7 @@ function spawnTweet() {
 // ---------- Update ----------
 function land(pl) {
   const s = state, p = s.p;
-  p.y = pl.y; p.squash = 1;
+  p.y = pl.y; p.baseY = pl.y; p.squash = 1;
   if (pl.type === 'lemma') {
     p.vy = LEMMA_JUMP; pl.spring = 1;
     Hype.tone(260, 0.3, 'sine', 0.09, 1100);
@@ -342,6 +344,7 @@ function land(pl) {
       else if (tut.R && pl.y <= tut.R.y) tut.ctrl = false;
     }
     if (pl.type === 'crumple' && !tut.draftSaid) { tut.draftSaid = true; pop(pl.x, pl.y - 34, 'Draft: holds once', '#ffd43b'); }
+    if (pl === tut.base && tut.draft.broken) { tut.draft = makePlat('crumple', pl.x, pl.y - 95, 76); s.plats.push(tut.draft); }
   }
 }
 function stomp(f) {
@@ -385,12 +388,12 @@ function tutUpdate(dt) {
     const f = tut.revFoe;
     if (!f) {
       tut.revWait -= dt;
-      if (tut.revWait <= 0 && p.boost <= 0 && !s.over) { tut.revFoe = spawnRev(true); Hype.hint('🥾 stomp from above', { ms: 0 }); }
+      if (tut.revWait <= 0 && p.boost <= 0 && !s.over) { tut.revFoe = spawnRev(true); Hype.hint('🥾 jump on it', { ms: 0 }); }
     } else if (f.dead || !s.foes.includes(f)) {
       tut.revFoe = null; Hype.hint(null);
       if (f.stomped || --tut.revLeft <= 0) { tut.rev = 2; s.revT = rnd(6, 8); tut.tweetAt = s.t + 4; }
       else tut.revWait = 2.5;
-    } else f.y += (s.camY + TRAIN_Y - f.y) * Math.min(1, dt * 5);
+    } else f.y += (p.baseY - TRAIN_DY - f.y) * Math.min(1, dt * 4);
   }
   // hype tweets: the first one comes alone
   if (tut.rev === 2 && !tut.tweetOn && s.t > tut.tweetAt) { tut.tweetOn = true; s.tweetT = 0; s.revT = Math.max(s.revT, 6); }
@@ -519,7 +522,7 @@ function update(dt) {
 
   // Meilensteine
   const pg = pages();
-  while (s.mile < MILES.length && pg >= MILES[s.mile][0]) {
+  while (s.mile < MILES.length && pg >= MILES[s.mile][0] && !(tut && tut.ctrl)) { // first round: no milestone banner over the first two moves
     showBanner(MILES[s.mile][1], MILES[s.mile][2]); Hype.sfx('good'); s.mile++; s.log.push('📖');
   }
   if (pg !== s.hudPages) { s.hudPages = pg; hudPage.innerHTML = `Page <b>${fmt(Math.max(1, pg))}</b> of 250,000`; }
@@ -883,8 +886,8 @@ function drawCoach(t) {
       ctx.fillStyle = `rgba(255,255,255,${down ? 0.16 : 0.05})`; dot(cx, cy - 6, 25);
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy - 6, 25, 0, 7); ctx.stroke();
       if (down) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy - 6, 25, -Math.PI / 2, -Math.PI / 2 + hold * Math.PI * 2); ctx.stroke(); }
-      ctx.font = `38px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('👆', cx + 3, cy + (down ? 12 : 22));
+      ctx.fillStyle = '#ffffff'; ctx.font = `40px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👆', cx + 4, cy + (down ? 14 : 24));
     } else if (kind === 'gyro') {
       // phone tipping toward that side
       const a = dir * (0.12 + 0.5 * (0.5 - 0.5 * Math.cos(t * 4.2)));

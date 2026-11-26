@@ -309,7 +309,7 @@ function tutAdvance() {
   if (s.tut.step === 1) { tutBegin(2); return; }
   s.tut = null;
   const left = s.goal - s.collected;
-  if (left > 0) { pop(294, 176, `${left} more to go!`, '#e2557a', 18); s.goalBump = 1; }
+  if (left > 0) { pop(294, 100, `${left} more to go!`, '#e2557a', 18); s.goalBump = 1; }
 }
 // Hype.hint, but placed relative to the canvas so it never sits on Punch, the HUD or the tiles in play.
 let coachY = null;
@@ -805,14 +805,18 @@ function drawPunch(t) {
     const a = Math.min(1, P.bubbleT * 4);
     ctx.save(); ctx.globalAlpha = a;
     ctx.font = `800 18px ${SANS}`;
-    const tw = Math.max(26, ctx.measureText(P.bubble).width + 20);
+    const want = P.bubble === WANT;
+    const tw = want ? 64 : Math.max(26, ctx.measureText(P.bubble).width + 20);
     const bx = PUNCH_X + 22, by = PUNCH_Y - 92;
     ctx.fillStyle = '#ffffff'; rr(ctx, bx, by, tw, 32, 16); ctx.fill();
     ctx.beginPath(); ctx.moveTo(bx + 8, by + 26); ctx.lineTo(bx + 2, by + 40); ctx.lineTo(bx + 20, by + 30); ctx.fill();
     ctx.strokeStyle = '#ffc2d4'; ctx.lineWidth = 2; rr(ctx, bx, by, tw, 32, 16); ctx.stroke();
     ctx.fillStyle = '#e2557a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `800 18px ${SANS}, ${EMOJI}`;
-    ctx.fillText(P.bubble, bx + tw / 2, by + 17);
+    if (want) {
+      drawPlush(ctx, bx + 23, by + 18, 0.56, Math.sin(t * 3) * 0.1);
+      ctx.fillStyle = '#ff7aa8'; heart(ctx, bx + 46, by + 16, 5 + Math.sin(t * 6) * 0.6);
+    } else ctx.fillText(P.bubble, bx + tw / 2, by + 17);
     ctx.restore();
   }
 }
@@ -827,14 +831,21 @@ function drawPanel(t) {
   ctx.strokeStyle = '#e3bd62'; ctx.lineWidth = 1.5;
   for (let i = 0; i < 16; i++) { const x = 20 + i * 11.5; ctx.beginPath(); ctx.moveTo(x, 214 + (i % 3) * 3); ctx.lineTo(x + 8, 206 + (i % 2) * 5); ctx.stroke(); }
   ctx.restore();
+  // Namensschild am Gehege
+  ctx.fillStyle = '#f3e2cc'; rr(ctx, 26, 60, 72, 26, 8); ctx.fill();
+  ctx.strokeStyle = '#cfab80'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#8a5a38'; ctx.font = `800 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('PUNCH', 62, 74);
   drawPunch(t);
   // Info rechts
   const x0 = 214;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#c0807a'; ctx.font = `800 14px ${SANS}`; ctx.fillText(`LEVEL ${s.level}`, x0, 80);
   drawPlush(ctx, x0 + 18, 118, 0.78, Math.sin(t * 2) * 0.08);
-  ctx.fillStyle = '#5a3328'; ctx.font = `800 34px ${SANS}`;
-  ctx.fillText(`${Math.min(s.collected, s.goal)}/${s.goal}`, x0 + 44, 130);
+  ctx.save(); ctx.translate(x0 + 44, 130); ctx.scale(1 + s.goalBump * 0.22, 1 + s.goalBump * 0.22);
+  ctx.fillStyle = s.goalBump > 0 ? '#e2557a' : '#5a3328'; ctx.font = `800 34px ${SANS}`;
+  ctx.fillText(`${Math.min(s.collected, s.goal)}/${s.goal}`, 0, 0);
+  ctx.restore();
   const bw = 160, fill = clamp(s.collected / s.goal, 0, 1);
   ctx.fillStyle = '#f9dfe4'; rr(ctx, x0, 144, bw, 12, 6); ctx.fill();
   if (fill > 0) { ctx.fillStyle = '#ff8fb1'; rr(ctx, x0, 144, Math.max(12, bw * fill), 12, 6); ctx.fill(); }
@@ -842,9 +853,11 @@ function drawPanel(t) {
   const low = s.moves <= 3;
   const pulse = low ? 0.5 + 0.5 * Math.sin(t * 8) : 0;
   ctx.fillStyle = low ? `rgb(255,${Math.round(150 - pulse * 50)},${Math.round(170 - pulse * 40)})` : '#ffe6bd';
-  rr(ctx, x0, 168, 100, 38, 19); ctx.fill();
+  ctx.save(); ctx.translate(x0 + 50, 187); ctx.scale(1 + s.movesBump * 0.14, 1 + s.movesBump * 0.14);
+  rr(ctx, -50, -19, 100, 38, 19); ctx.fill();
   ctx.fillStyle = low ? '#fff' : '#7a4a20'; ctx.font = `800 18px ${SANS}`; ctx.textAlign = 'center';
-  ctx.fillText(`Moves ${s.moves}`, x0 + 50, 193);
+  ctx.fillText(`Moves ${s.moves}`, 0, 6);
+  ctx.restore();
   ctx.fillStyle = '#ff5c8a'; heart(ctx, x0 + 122, 186, 8);
   ctx.fillStyle = '#e2557a'; ctx.textAlign = 'left'; ctx.font = `800 20px ${SANS}`;
   ctx.fillText(`${s.total}`, x0 + 136, 194);
@@ -883,9 +896,70 @@ function drawBoard(t) {
     const x = BX + s.sel.c * TS, y = BY + s.sel.r * TS;
     ctx.strokeStyle = '#ff7aa8'; ctx.lineWidth = 3; rr(ctx, x + 1, y + 1, TS - 2, TS - 2, 14); ctx.stroke();
   }
+  drawGuide();
+}
+// Ghost-finger timeline, 0..1 values for one loop: a = hand opacity, press, move = swipe progress.
+function guidePose() {
+  const u = state.tut;
+  if (!u || !u.wait) return null;
+  const k = u.t % TUT_LOOP, ease = (x) => x * x * (3 - 2 * x), seg = (a, b) => clamp((k - a) / (b - a), 0, 1);
+  return { a: Math.min(seg(0, 0.25), 1 - seg(1.2, 1.45)), press: Math.min(seg(0.25, 0.4), 1 - seg(1.15, 1.3)), move: ease(seg(0.45, 0.95)) * (1 - seg(1.3, 1.5)), fade: Math.min(1, u.t / 0.35) };
+}
+function drawHand(x, y, press, alpha) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.16); ctx.globalAlpha = alpha;
+  const sc = 1.05 - press * 0.1; ctx.scale(sc, sc);
+  const shapes = () => {
+    rr(ctx, -9, 28, 36, 32, 11); ctx.fill(); ctx.stroke();                 // Handfläche
+    for (const [kx, ky, kr] of [[11, 29, 6.5], [20, 31, 6]]) { ctx.beginPath(); ctx.arc(kx, ky, kr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(-12, 39, 6, 11, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); // Daumen
+    rr(ctx, -7.5, 0, 15, 40, 7.5); ctx.fill(); ctx.stroke();               // Zeigefinger
+  };
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#5a3328'; ctx.strokeStyle = '#5a3328'; ctx.lineWidth = 5; shapes();          // Umriss
+  ctx.fillStyle = '#fffaf4'; ctx.strokeStyle = '#fffaf4'; ctx.lineWidth = 0.01; shapes();       // Füllung
+  ctx.strokeStyle = 'rgba(90,51,40,.35)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-3, 9); ctx.lineTo(3, 9); ctx.stroke();                            // Fingernagel-Andeutung
+  ctx.restore();
+}
+function drawGuide() {
+  const T = tutWaiting(), g = guidePose();
+  if (!T || !g) return;
+  const t = state.time;
+  // alles außer den beteiligten Feldern abdunkeln
+  ctx.save();
+  ctx.globalAlpha = g.fade;
+  ctx.beginPath(); ctx.rect(BX, BY, COLS * TS, ROWS * TS);
+  for (const [r, c] of T.lit) ctx.rect(BX + c * TS, BY + r * TS, TS, TS);
+  ctx.fillStyle = 'rgba(255,244,236,.74)'; ctx.fill('evenodd');
+  // Zielfeld pulsiert
+  const d = cellXY(T.to.r, T.to.c), f = cellXY(T.from.r, T.from.c), pu = 0.5 + 0.5 * Math.sin(t * 6);
+  ctx.strokeStyle = `rgba(255,92,138,${0.55 + pu * 0.45})`; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -t * 18;
+  rr(ctx, d.x - TS / 2 + 2, d.y - TS / 2 + 2, TS - 4, TS - 4, 13); ctx.stroke(); ctx.setLineDash([]);
+  // Plüschi-Schritt: Pfeil zeigt, wohin er soll
+  if (T.plushAt) {
+    const q = cellXY(T.plushAt.r, T.plushAt.c), b = Math.sin(t * 5) * 3;
+    ctx.fillStyle = '#ff5c8a'; ctx.strokeStyle = '#fffaf4'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(q.x - 11, q.y + 20 + b); ctx.lineTo(q.x + 11, q.y + 20 + b); ctx.lineTo(q.x, q.y + 36 + b); ctx.closePath(); ctx.stroke(); ctx.fill();
+  }
+  // Geisterfinger macht den Zug vor
+  const hx = f.x + (d.x - f.x) * g.move, hy = f.y + (d.y - f.y) * g.move + 6;
+  if (g.press > 0 && g.a > 0) {
+    ctx.globalAlpha = g.fade * g.a * 0.5; ctx.strokeStyle = '#ff5c8a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(hx, hy, 12 + g.press * 8, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+  drawHand(hx, hy, g.press, g.a * g.fade);
 }
 function drawTile(tile, t, sel, hint) {
-  const x = BX + tile.x * TS + TS / 2, y = BY + tile.y * TS + TS / 2;
+  let x = BX + tile.x * TS + TS / 2, y = BY + tile.y * TS + TS / 2;
+  const T = tutWaiting();
+  if (T && !tile.tw && !drag) {
+    const g = guidePose(), isFrom = same(tile, T.from), isTo = same(tile, T.to);
+    if (g && (isFrom || isTo)) {
+      const k = g.move * (isFrom ? 0.42 : -0.16);
+      x += (T.to.c - T.from.c) * TS * k; y += (T.to.r - T.from.r) * TS * k;
+    }
+  }
   ctx.save(); ctx.translate(x, y);
   let sc = tile.scale;
   if (sel) sc *= 1.07 + Math.sin(t * 10) * 0.03;
@@ -940,16 +1014,35 @@ function render() {
   if (s.banner) {
     const b = s.banner, a = Math.min(1, b.t * 4, (b.life - b.t) * 3);
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
-    const y = BY + ROWS * TS / 2;
-    ctx.fillStyle = 'rgba(255,250,244,.92)'; rr(ctx, 50, y - 46, W - 100, 92, 24); ctx.fill();
+    ctx.font = `800 27px ${SANS}`;
+    const lines = wrap2(b.title, W - 84), y = BY + ROWS * TS / 2, h = 62 + lines.length * 32;
+    ctx.translate(0, (1 - Math.min(1, b.t * 5)) * 14);
+    ctx.fillStyle = 'rgba(255,250,244,.95)'; rr(ctx, 24, y - h / 2, W - 48, h, 24); ctx.fill();
     ctx.strokeStyle = '#ffc2d4'; ctx.lineWidth = 2; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#e2557a'; ctx.font = `800 30px ${SANS}`; ctx.fillText(b.title, W / 2, y - 12);
-    ctx.fillStyle = '#7a5248'; ctx.font = `700 16px ${SANS}`; ctx.fillText(b.sub, W / 2, y + 20);
+    ctx.font = `800 14px ${SANS}`;
+    const tw = ctx.measureText(b.tag).width + 24;
+    ctx.fillStyle = '#ff7aa8'; rr(ctx, W / 2 - tw / 2, y - h / 2 + 14, tw, 26, 13); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(b.tag, W / 2, y - h / 2 + 28);
+    ctx.fillStyle = '#4a2f27'; ctx.font = `800 27px ${SANS}`;
+    lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y - h / 2 + 66 + i * 32));
     ctx.restore();
   }
-  ctx.fillStyle = '#b0706a'; ctx.font = `700 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText('⬇  Plushies to the bottom row = cuddles  ⬇', W / 2, BY + ROWS * TS + 32);
+  if (!tutWaiting()) { // the ghost finger needs this strip while it is showing a move
+    ctx.fillStyle = '#b0706a'; ctx.font = `700 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('⬇  plushies to the bottom row  ⬇', W / 2, BY + ROWS * TS + 32);
+  }
+}
+// One line if it fits, otherwise the most even split into two (uses the current ctx.font).
+function wrap2(text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return [text];
+  const words = text.split(' '); let best = [text], bestW = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    const w = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+    if (w < bestW) { bestW = w; best = [a, b]; }
+  }
+  return best;
 }
 
 function loop(now) {
@@ -978,13 +1071,7 @@ Hype.init({
   title: 'A Plushie for Punch',
   emoji: '🦧',
   date: 'Feb 2026',
-  news: 'Punch, a baby monkey at a zoo in Japan, was rejected by his mother and latched onto a plush orangutan from a furniture store instead. The internet melted, the plushie sold out in several countries, and the maker donated a fresh supply.',
-  howto: [
-    '👆 Swap two neighbors: swipe, or tap one and then the other',
-    '🍌 Three of a kind in a row disappear',
-    '🦧 Four in a row = a plush orangutan! Get it to the <b>bottom row</b> and Punch gets his hug',
-    '💕 Collect enough plushies before you run out of moves',
-  ],
+  hook: 'Baby monkey Punch was rejected by his mom, so he clings to a plush orangutan instead.',
   startLabel: 'Start cuddling',
   onStart: start,
 });
