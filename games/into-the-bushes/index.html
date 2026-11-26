@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Into the Bushes</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body.hype-game { background: #1c3a24; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hype-hud { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 150px); }
+  .hype-hud > * { background: rgba(28,40,24,.78); border-color: rgba(255,241,214,.28); color: #fff1d6; white-space: nowrap; }
+  #hudFt { color: #ffcf5a; }
+  #hudTime.low { color: #ff7a5c; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudFt">0 ft</span><span id="hudTime">60s</span><span id="hudScheme">🖱 wiggle</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+'use strict';
+(() => {
+// =====================================================================
+//  TUNING. Everything the lead may want to touch after playtesting.
+// =====================================================================
+// --- round ---
+const ROUND_SECONDS = 60;        // length of the ceremony
+const GATE_FT = 300;             // distance of the garden gate; reaching it ends the round early
+const BONUS_FT_PER_SEC = 4;      // escaped: every second left on the clock is worth this many feet
+const PX_PER_FT = 9;             // scroll scale (visual only)
+const SPEED_MIN = 4;             // ft/s at the move threshold
+const SPEED_MAX = 12.5;          // ft/s at energy 1.0
+const END_SECONDS = 2.1;         // length of the end animation before the result card
+
+// --- energy (one value 0..1, fed by sensor, pointer and keys) ---
+const MOVE_THRESHOLD = 0.10;     // energy above this = Feathers waddles and the hedge rustles
+const FREEZE_THRESHOLD = 0.14;   // energy above this while watched = suspicion rises
+const ENERGY_WINDOW_MS = 110;    // input is looked at over this window; also ~how long he keeps moving after you stop
+const ENERGY_ATTACK = 0.025;     // s, smoothing when energy rises
+const ENERGY_RELEASE = 0.04;     // s, smoothing when energy falls
+// motion sensor (m/s², gravity removed)
+const MOTION_DEADZONE = 0.9;     // below this is hand tremor / sensor noise → energy 0
+const MOTION_FULL = 12;          // hard shake → energy 1.0 (a gentle wrist wiggle is ~6 → ~0.5)
+const MOTION_GRAVITY_TAU = 0.35; // s, high-pass used only when the device has no gravity-free acceleration
+const SENSOR_TIMEOUT_MS = 1000;  // no sensor data for this long → fall back to pointer/keys
+// pointer (CSS px per second)
+const PTR_DEADZONE = 60;         // a resting finger jitters; ignore it
+const PTR_FULL_MOUSE = 2200;     // mouse wiggle speed that counts as energy 1.0
+const PTR_FULL_TOUCH = 1100;     // finger scribble speed that counts as energy 1.0
+// keyboard
+const KEY_PER_PRESS = 0.5;       // energy added by one key press
+const KEY_FADE_MS = 240;         // each press fades out linearly over this time
+
+// --- watchers ---
+const SAFE_SECONDS = 4;          // nobody turns around during the first seconds
+const RAMP_SECONDS = 45;         // difficulty goes from "start" to "end" values over this time
+const TELEGRAPH_START = 0.7;     // s of warning before a stare, start of round
+const TELEGRAPH_END = 0.35;      // … end of ramp
+const STARE_MIN = 1.0;           // s, shortest stare
+const STARE_MAX_START = 1.7;     // s, longest stare at the start
+const STARE_MAX_END = 2.5;       // … at the end of the ramp
+const GAP_START = 2.6;           // s of free waddling between stares, start of round
+const GAP_END = 1.2;             // … end of ramp
+const GRACE = 0.12;              // s after a stare begins before movement counts
+const AGENT_AT = 12;             // s, the Secret Service agent joins
+const PHOTOG_AT = 24;            // s, the photographer joins
+const DOUBLE_FROM = 32;          // s, from here two watchers may turn in one go
+const DOUBLE_CHANCE = 0.4;
+const FAKEOUT_FROM = 36;         // s, from here a watcher may fake turning back
+const FAKEOUT_CHANCE = 0.22;
+const FAKEOUT_GRACE = 0.3;       // s of grace after the snap (there is no telegraph)
+const FAKEOUT_STARE = 0.9;       // s the snap-back stare lasts
+
+// --- suspicion ---
+const SUSPICION_FILL = 2.0;      // per second at energy 0.5 (×(0.5+energy)); full meter = one strike
+const SUSPICION_DRAIN = 0.10;    // per second while nobody looks
+const MAX_STRIKES = 3;
+const STRIKE_STUN = 1.4;         // s Feathers is exposed and cannot move after a strike
+
+// --- extras ---
+const CORN_FIRST_FT = 24;        // first corn pile
+const CORN_GAP_FT = [34, 52];    // spacing between piles (min, max)
+const CORN_BONUS_FT = 5;         // feet gained per pile
+const CORN_PECK_SECONDS = 0.35;  // pecking rustles the hedge for this long, whether you like it or not
+const CORN_PECK_ENERGY = 0.5;    // … at this energy
+const GUST_FROM = 16;            // s, wind gusts may appear from here
+const GUST_CHANCE = 0.35;        // chance that a long stare comes with a gust
+const GUST_SECONDS = 1.3;        // max gust length; it always dies before the stare ends
+const GUST_COOLDOWN = 9;         // s between gusts
+// =====================================================================
+
+const { clamp, rand, pick } = Hype;
+const lerp = (a, b, t) => a + (b - a) * t;
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const FONT = '"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif';
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const $ft = document.getElementById('hudFt'), $time = document.getElementById('hudTime'), $scheme = document.getElementById('hudScheme');
+const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+
+const C = {
+  ink: '#2a1c12', cream: '#fff1d6', orange: '#f39a2e', rust: '#b5521f', red: '#d9382a',
+  hedge0: '#173b22', hedge1: '#23532d', hedge2: '#2e6b38', hedge3: '#3f8a45', hedge4: '#57a552',
+  lawn: '#86ab52', lawn2: '#7a9f4a', fg: '#5f8f40', fg2: '#537f38', path: '#ead7ab', path2: '#d9c391',
+};
+
+// ---------- layout (full-bleed canvas, logical size at least 380×600) ----------
+let VW = 380, VH = 700, SC = 1, DPR = 1;
+const L = {};
+let skyGrad = null;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  SC = Math.min(w / 380, h / 600);
+  VW = w / SC; VH = h / SC;
+  cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
+  L.portrait = VH > VW * 1.1;
+  L.hedgeTop = Math.round(VH * (L.portrait ? 0.56 : 0.6));
+  L.hedgeH = 104;
+  L.hedgeBot = L.hedgeTop + L.hedgeH;
+  L.horizon = L.hedgeTop - 66;
+  L.fx = Math.round(VW * (L.portrait ? 0.37 : 0.34));
+  skyGrad = null;
+}
+addEventListener('resize', resize); resize();
+
+// =====================================================================
+//  INPUT → one energy value
+// =====================================================================
+const sensor = { buf: [], count: 0, last: -1e9, lastT: 0, g: null };
+const ptr = { buf: [], pos: new Map() };
+const keyBuf = [];
+let permPending = false;
+let st = null, raf = 0;
+const playing = () => !!st && st.phase === 'play' && !permPending;
+
+function onMotion(e) {
+  const now = performance.now();
+  const a = e.acceleration, g = e.accelerationIncludingGravity;
+  let ax, ay, az;
+  if (a && a.x != null && a.y != null) { ax = a.x; ay = a.y; az = a.z || 0; }
+  else if (g && g.x != null && g.y != null) {
+    // no gravity-free reading: estimate gravity with a low-pass and subtract it
+    const gz = g.z || 0;
+    if (!sensor.g) sensor.g = { x: g.x, y: g.y, z: gz };
+    const dtE = clamp((now - sensor.lastT) / 1000, 0.001, 0.1);
+    const k = 1 - Math.exp(-dtE / MOTION_GRAVITY_TAU);
+    sensor.g.x += (g.x - sensor.g.x) * k; sensor.g.y += (g.y - sensor.g.y) * k; sensor.g.z += (gz - sensor.g.z) * k;
+    ax = g.x - sensor.g.x; ay = g.y - sensor.g.y; az = gz - sensor.g.z;
+  } else return;                                   // event without data (desktop browsers do this)
+  sensor.lastT = now; sensor.last = now; sensor.count++;
+  const mag = Math.hypot(ax, ay, az);
+  sensor.buf.push({ t: now, v: clamp((mag - MOTION_DEADZONE) / (MOTION_FULL - MOTION_DEADZONE), 0, 1) });
+  if (sensor.buf.length > 80) sensor.buf.shift();
+}
+addEventListener('devicemotion', onMotion);
+const sensorLive = (now) => sensor.count >= 3 && now - sensor.last < SENSOR_TIMEOUT_MS;
+
+// iOS wants the permission request inside the tap on the start button.
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act=start]');
+  if (!b) return;
+  initAudio();
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      permPending = true;                           // the round waits until the system dialog is answered
+      DeviceMotionEvent.requestPermission()
+        .then((r) => { if (r === 'granted') addEventListener('devicemotion', onMotion); })
+        .catch(() => {})
+        .then(() => { permPending = false; if (st) st.last = performance.now(); });
+    }
+  } catch (_) { permPending = false; }
+}, true);
+
+addEventListener('pointerdown', (e) => { ptr.pos.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+addEventListener('pointermove', (e) => {
+  const p = ptr.pos.get(e.pointerId);
+  if (!p) { ptr.pos.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
+  const d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+  p.x = e.clientX; p.y = e.clientY;
+  if (!playing() || d <= 0 || d > 400) return;
+  const mouse = e.pointerType === 'mouse';
+  ptr.buf.push({ t: performance.now(), v: d / (mouse ? PTR_FULL_MOUSE : PTR_FULL_TOUCH), mouse });
+  if (ptr.buf.length > 160) ptr.buf.shift();
+});
+const dropPtr = (e) => { if (e.pointerType !== 'mouse') ptr.pos.delete(e.pointerId); };
+addEventListener('pointerup', dropPtr); addEventListener('pointercancel', dropPtr);
+addEventListener('contextmenu', (e) => { if (playing()) e.preventDefault(); });
+
+const MASH = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS']);
+addEventListener('keydown', (e) => {
+  if (!playing() || !MASH.has(e.code)) return;
+  e.preventDefault();
+  if (!e.repeat) { keyBuf.push(performance.now()); if (keyBuf.length > 40) keyBuf.shift(); }
+});
+
+// Returns the raw energy target and which input produced it.
+function sampleEnergy(now) {
+  while (sensor.buf.length && now - sensor.buf[0].t > ENERGY_WINDOW_MS) sensor.buf.shift();
+  let s = 0; for (const b of sensor.buf) if (b.v > s) s = b.v;        // sliding max bridges the dips of a wiggle
+  while (ptr.buf.length && now - ptr.buf[0].t > ENERGY_WINDOW_MS) ptr.buf.shift();
+  let sum = 0, mouse = !coarse; for (const b of ptr.buf) { sum += b.v; mouse = b.mouse; }
+  const dead = PTR_DEADZONE / PTR_FULL_TOUCH;
+  const p = clamp((sum / (ENERGY_WINDOW_MS / 1000) - dead) / (1 - dead), 0, 1);
+  while (keyBuf.length && now - keyBuf[0] > KEY_FADE_MS) keyBuf.shift();
+  let k = 0; for (const t of keyBuf) k += KEY_PER_PRESS * (1 - (now - t) / KEY_FADE_MS);
+  k = clamp(k, 0, 1);
+  let val = s, src = 'motion';
+  if (p > val) { val = p; src = mouse ? 'mouse' : 'touch'; }
+  if (k > val) { val = k; src = 'keys'; }
+  return { val, src };
+}
+const SCHEME_CHIP = { motion: '📱 motion', mouse: '🖱 wiggle', touch: '👆 scribble', keys: '⌨ mash' };
+const SCHEME_HINT = {
+  motion: 'shake your phone · or scribble',
+  mouse: 'shake the mouse · or mash space',
+  touch: 'scribble with a finger',
+  keys: 'mash space or the arrow keys',
+};
+
+// =====================================================================
+//  AUDIO: a soft rustle the shared tone helper cannot do
+// =====================================================================
+let actx = null, rustleGain = null, windGain = null;
+function initAudio() {
+  try {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      const len = actx.sampleRate * 1.5, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.6;
+      rustleGain = actx.createGain(); rustleGain.gain.value = 0;
+      src.connect(bp).connect(rustleGain).connect(actx.destination);
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      windGain = actx.createGain(); windGain.gain.value = 0;
+      src.connect(lp).connect(windGain).connect(actx.destination);
+      src.start();
+    }
+    if (actx.state === 'suspended') actx.resume();
+  } catch (_) { actx = null; }
+}
+function setNoise(rustle, wind) {
+  if (!actx || !rustleGain) return;
+  try {
+    rustleGain.gain.setTargetAtTime(rustle, actx.currentTime, 0.03);
+    windGain.gain.setTargetAtTime(wind, actx.currentTime, 0.08);
+  } catch (_) {}
+}
+const sfxTele = () => { Hype.tone(587, 0.09, 'triangle', 0.08); setTimeout(() => Hype.tone(880, 0.13, 'triangle', 0.09), 90); };
+const sfxGobble = () => { for (let i = 0; i < 6; i++) setTimeout(() => Hype.tone(520 - i * 34 + (i % 2) * 150, 0.07, 'sawtooth', 0.07), i * 62); };
+
+// =====================================================================
+//  STATE
+// =====================================================================
+const mkWatcher = (kind, anchor, at, label, side) => ({
+  kind, anchor, side, arriveAt: at, label, arrived: at <= 0, enter: 0, labelT: at <= 0 ? 3.2 : 0,
+  state: 'away', f: 0, timer: 0, tele: 0, stare: 0, grace: 0, willFake: false, snap: 0, x: 0, ph: anchor * 9,
+});
+const LINES = [
+  { at: 1.0, text: 'Where’s the other one?' },
+  { at: 7.5, text: 'Feathers ran into the bushes.' },
+  { at: 21, text: 'Good bird. Smart bird. We’ll find him.' },
+  { at: 37, text: 'He’s pardoned. Somebody tell him he’s pardoned.' },
+  { at: 51, text: 'Wrapping up. With or without the bird.' },
+];
+const UNSEEN = ['unseen', 'just a bush', 'nothing to see', 'very hedge', 'leaf behavior', 'shrub energy'];
+
+function start() {
+  cancelAnimationFrame(raf);
+  sensor.buf.length = 0; ptr.buf.length = 0; keyBuf.length = 0;
+  const corn = [];
+  for (let ft = CORN_FIRST_FT; ft < GATE_FT - 12; ft += rand(CORN_GAP_FT[0], CORN_GAP_FT[1])) corn.push({ ft, eaten: false });
+  st = {
+    phase: 'play', t: 0, dist: 0, dash: 0, energy: 0, move: 0, walk: 0,
+    suspicion: 0, strikes: 0, stun: 0, pop: 0, duck: 0, peek: 0, peck: 0, danger: 0, tick: 0,
+    watchers: [
+      mkWatcher('handler', 0.64, 0, 'TURKEY HANDLER', 1),
+      mkWatcher('agent', 0.13, AGENT_AT, 'SECRET SERVICE', -1),      // comes over from the stage
+      mkWatcher('photog', 0.88, PHOTOG_AT, 'PRESS POOL', 1),
+    ],
+    ev: null, nextEvAt: SAFE_SECONDS, evCount: 0, lastFirst: null, log: [],
+    corn, cornEaten: 0,
+    gust: 0, gustLen: 0, gustAt: -1, gustPlan: 0, lastGust: -99, gustSeen: 0,
+    lines: LINES.map((l) => ({ ...l })), bubble: null, heardGobble: false,
+    parts: [], pops: [], shake: 0, flash: 0, leafAcc: 0,
+    scheme: null, moved: false, idleT: 0,
+    endT: 0, endKind: null, stamped: false, finalFt: 0, bonus: 0, left: 0,
+    last: performance.now(), time: 0, hud: '',
+  };
+  for (const w of st.watchers) w.x = w.anchor * VW;
+  setNoise(0, 0);
+  raf = requestAnimationFrame(loop);
+}
+
+function pop(x, y, text, color = C.cream, size = 18, life = 1.1) { st.pops.push({ x, y, text, color, size, life, max: life }); }
+function burst(type, x, y, n, opt = {}) {
+  for (let i = 0; i < n; i++) {
+    const a = opt.up ? rand(-Math.PI * 0.95, -Math.PI * 0.05) : rand(0, Math.PI * 2), sp = rand(opt.s0 || 40, opt.s1 || 160);
+    st.parts.push({ type, x: x + rand(-8, 8), y: y + rand(-6, 6), vx: Math.cos(a) * sp + (opt.vx || 0), vy: Math.sin(a) * sp, rot: rand(0, 6), vr: rand(-7, 7),
+      life: rand(0.6, 1.2) * (opt.life || 1), max: 1.2, size: rand(5, 9) * (opt.size || 1), g: opt.g == null ? 260 : opt.g,
+      color: opt.colors ? pick(opt.colors) : C.hedge3 });
+  }
+  if (st.parts.length > 260) st.parts.splice(0, st.parts.length - 260);
+}
+
+// ---------- director: who turns around when ----------
+function startEvent() {
+  const ramp = clamp((st.t - SAFE_SECONDS) / RAMP_SECONDS, 0, 1);
+  const avail = st.watchers.filter((w) => w.arrived && w.enter <= 0 && w.state === 'away');
+  if (!avail.length) { st.nextEvAt = st.t + 0.4; return; }
+  const fresh = avail.filter((w) => w !== st.lastFirst);
+  const first = pick(fresh.length ? fresh : avail);
+  st.lastFirst = first;
+  const tele = lerp(TELEGRAPH_START, TELEGRAPH_END, ramp);
+  const stare = rand(STARE_MIN, lerp(STARE_MAX_START, STARE_MAX_END, ramp));
+  const ev = { ws: [first], hit: false, n: ++st.evCount };
+  const arm = (w, delay, dur) => { w.state = 'wait'; w.timer = delay; w.tele = tele; w.stare = dur; w.willFake = false; };
+  arm(first, 0, stare);
+  if (st.t >= DOUBLE_FROM && avail.length > 1 && Math.random() < DOUBLE_CHANCE) {
+    const second = pick(avail.filter((w) => w !== first));
+    arm(second, rand(0.3, 0.9), rand(STARE_MIN, lerp(STARE_MAX_START, STARE_MAX_END, ramp)));
+    ev.ws.push(second);
+  } else if (st.t >= FAKEOUT_FROM && Math.random() < FAKEOUT_CHANCE) first.willFake = true;
+  if (st.t >= GUST_FROM && stare >= 1.5 && st.t - st.lastGust > GUST_COOLDOWN && Math.random() < GUST_CHANCE) {
+    st.gustAt = st.t + tele + 0.3; st.gustPlan = Math.min(GUST_SECONDS, stare - 0.55);
+  }
+  st.ev = ev;
+}
+
+function updWatcher(w, dt) {
+  if (!w.arrived) {
+    if (st.t >= w.arriveAt) { w.arrived = true; w.enter = 1; w.labelT = 3.4; Hype.tone(330, 0.12, 'triangle', 0.06); }
+    return;
+  }
+  if (w.enter > 0) w.enter = Math.max(0, w.enter - dt / 1.3);
+  if (w.labelT > 0) w.labelT -= dt;
+  if (w.snap > 0) w.snap = Math.max(0, w.snap - dt * 4);
+  w.x = w.anchor * VW + Math.sin(st.t * 0.33 + w.ph) * 12 + w.side * w.enter * w.enter * (VW * (w.side > 0 ? 1 - w.anchor : w.anchor) + 70);
+  switch (w.state) {
+    case 'wait': w.timer -= dt; if (w.timer <= 0) { w.state = 'tele'; w.timer = w.tele; sfxTele(); Hype.vibrate(15); } break;
+    case 'tele':
+      w.timer -= dt; w.f = 0.3 * (1 - Math.max(0, w.timer) / w.tele);
+      if (w.timer <= 0) {
+        w.state = 'stare'; w.timer = w.stare; w.grace = GRACE;
+        Hype.tone(196, 0.2, 'sawtooth', 0.05);
+        if (w.kind === 'photog') { st.flash = 1; Hype.tone(2400, 0.03, 'square', 0.05); }
+      }
+      break;
+    case 'stare':
+      w.f = Math.min(1, w.f + dt / 0.09); w.grace -= dt; w.timer -= dt;
+      if (w.timer <= 0) { if (w.willFake) { w.willFake = false; w.state = 'fake'; w.timer = 0.3; } else w.state = 'back'; }
+      break;
+    case 'fake':
+      w.f = Math.max(0.45, w.f - dt / 0.3 * 0.55); w.timer -= dt;
+      if (w.timer <= 0) {
+        w.state = 'stare'; w.timer = FAKEOUT_STARE; w.grace = FAKEOUT_GRACE; w.snap = 1;
+        Hype.tone(880, 0.07, 'square', 0.07); Hype.vibrate(25);
+        pop(w.x, L.hedgeTop - 118, '?!', '#ffd43b', 26, 0.8);
+      }
+      break;
+    case 'alert': w.f = Math.min(1, w.f + dt / 0.09); w.timer -= dt; if (w.timer <= 0) w.state = 'back'; break;
+    case 'back': w.f -= dt / 0.28; if (w.f <= 0) { w.f = 0; w.state = 'away'; } break;
+  }
+}
+
+function strike() {
+  st.strikes++; st.suspicion = 0; st.stun = STRIKE_STUN; st.pop = 1; st.shake = 1; st.gust = 0; st.gustAt = -1;
+  if (st.ev) st.ev.hit = true;
+  for (const w of st.watchers) {
+    if (w.state === 'stare' || w.state === 'fake') { w.state = 'alert'; w.timer = STRIKE_STUN - 0.35; }
+    else if (w.state === 'wait' || w.state === 'tele') { w.state = 'back'; }
+    w.willFake = false;
+  }
+  sfxGobble(); Hype.vibrate([60, 40, 120]);
+  burst('feather', L.fx, L.hedgeTop - 24, 16, { up: true, s0: 90, s1: 260, g: 220, colors: [C.cream, C.orange, C.rust], size: 1.5, life: 1.2 });
+  burst('leaf', L.fx, L.hedgeTop, 14, { up: true, s0: 60, s1: 200, colors: [C.hedge2, C.hedge3, C.hedge4] });
+  pop(L.fx + 6, L.hedgeTop - 96, 'GOBBLE!', '#ffd43b', 34, 1.2);
+  if (!st.heardGobble && st.strikes < MAX_STRIKES) { st.heardGobble = true; st.bubble = { text: 'I heard a gobble.', t: 2.6, max: 2.6 }; }
+  if (st.strikes >= MAX_STRIKES) endRound('caught');
+}
+
+function endRound(kind) {
+  if (st.phase !== 'play') return;
+  st.phase = 'end'; st.endKind = kind; st.endT = END_SECONDS;
+  st.left = Math.max(0, ROUND_SECONDS - st.t);
+  st.finalFt = Math.min(GATE_FT, Math.floor(st.dist));
+  st.bonus = kind === 'escaped' ? Math.round(st.left * BONUS_FT_PER_SEC) : 0;
+  if (st.ev) { st.log.push(st.ev.hit ? 'hit' : 'ok'); st.ev = null; }
+  st.gust = 0; setNoise(0, 0);
+  if (kind === 'caught') { Hype.sfx('lose'); pop(L.fx, L.hedgeTop - 130, 'NETTED.', C.cream, 30, 1.6); }
+  else if (kind === 'escaped') {
+    Hype.sfx('win'); Hype.vibrate([30, 30, 30, 30, 90]);
+    pop(L.fx + 20, L.hedgeTop - 120, 'OUT THE GATE!', '#ffd43b', 26, 1.6);
+    burst('conf', L.fx + 30, L.hedgeTop - 30, 40, { up: true, s0: 120, s1: 340, g: 240, colors: [C.orange, C.cream, C.red, '#ffd43b'], life: 1.6 });
+    for (const w of st.watchers) if (w.state !== 'away') w.state = 'back';
+  } else {
+    Hype.tone(784, 0.5, 'sine', 0.09); setTimeout(() => Hype.tone(784, 0.6, 'sine', 0.07), 260);
+    pop(VW / 2, L.horizon - 96, 'CEREMONY OVER', C.cream, 26, 1.6);
+    for (const w of st.watchers) if (w.state !== 'away') w.state = 'back';
+  }
+}
+
+function finish() {
+  cancelAnimationFrame(raf); raf = 0; st.phase = 'done'; setNoise(0, 0);
+  const kind = st.endKind, ft = st.finalFt;
+  // one glyph per stare: 🌳 unseen, 👀 spotted; bucketed to at most 10
+  let cells = st.log.map((r) => r === 'hit');
+  if (cells.length > 10) {
+    const b = []; for (let i = 0; i < 10; i++) { const a = Math.floor(i * cells.length / 10), z = Math.floor((i + 1) * cells.length / 10); b.push(cells.slice(a, z).some(Boolean)); }
+    cells = b;
+  }
+  const tail = kind === 'escaped' ? '🦃' : kind === 'caught' ? '🥅' : '⏰';
+  const shareEmoji = cells.map((h) => (h ? '👀' : '🌳')).join('') + tail;
+  let score = ft, verdict;
+  if (kind === 'escaped') {
+    score = GATE_FT + st.bonus;
+    verdict = `Free bird. Technically still pardoned. Out the gate with ${Math.round(st.left)}s to spare (+${st.bonus} ft).`;
+  } else if (kind === 'caught') verdict = `Caught at ${ft} ft. Pardoned anyway. Enjoy Texas A&amp;M.`;
+  else verdict = ft < 15
+    ? `Ceremony over. You moved ${ft} ft. Pardoned anyway. An excellent bush.`
+    : `Ceremony over. Still in the hedge at ${ft} ft, pardoned in absentia. Texas A&amp;M is expecting you.`;
+  Hype.end({ score, unit: 'ft', verdict, shareEmoji });
+}
+
+// =====================================================================
+//  UPDATE (fixed sub-steps so slow frames do not change the game)
+// =====================================================================
+function update(dt, target) {
+  st.time += dt;
+  // particles and popups run in every phase
+  for (const p of st.parts) { p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.vx *= 1 - 1.2 * dt; }
+  st.parts = st.parts.filter((p) => p.life > 0);
+  for (const p of st.pops) { p.life -= dt; p.y -= 26 * dt; }
+  st.pops = st.pops.filter((p) => p.life > 0);
+  st.shake = Math.max(0, st.shake - dt * 3.2);
+  st.flash = Math.max(0, st.flash - dt * 4);
+  st.pop = Math.max(0, st.pop - dt / STRIKE_STUN);
+  if (st.bubble) { st.bubble.t -= dt; if (st.bubble.t <= 0) st.bubble = null; }
+
+  if (st.phase === 'end') {
+    st.endT -= dt;
+    st.move += (0 - st.move) * Math.min(1, dt * 10);
+    for (const w of st.watchers) { if (st.endKind === 'caught') { w.f = Math.min(1, w.f + dt / 0.12); w.state = 'alert'; w.timer = 9; } else updWatcher(w, dt); }
+    if (!st.stamped && st.endT < END_SECONDS - 0.7) { st.stamped = true; st.shake = 0.8; Hype.sfx('boom'); Hype.vibrate(70); }
+    if (st.endKind === 'escaped') st.dist += 12 * dt;          // he keeps running, out of frame
+    if (st.endT <= 0) finish();
+    return;
+  }
+  if (st.phase !== 'play') return;
+
+  st.t += dt;
+  const gate = st.dist >= GATE_FT;
+  if (st.t >= ROUND_SECONDS && !gate) { st.t = ROUND_SECONDS; endRound('time'); return; }
+
+  // energy: quick attack, quick release
+  const tau = target > st.energy ? ENERGY_ATTACK : ENERGY_RELEASE;
+  st.energy += (target - st.energy) * (1 - Math.exp(-dt / tau));
+  st.stun = Math.max(0, st.stun - dt);
+  st.peck = Math.max(0, st.peck - dt);
+  let e = st.stun > 0 ? 0 : Math.max(st.energy, st.peck > 0 ? CORN_PECK_ENERGY : 0);
+
+  // podium commentary
+  if (st.lines.length && st.t >= st.lines[0].at && !st.bubble) { const l = st.lines.shift(); st.bubble = { text: l.text, t: 3.8, max: 3.8 }; Hype.tone(240, 0.05, 'square', 0.03); }
+
+  // watchers
+  for (const w of st.watchers) updWatcher(w, dt);
+  if (!st.ev && st.t >= st.nextEvAt && st.stun <= 0) startEvent();
+  if (st.ev && st.ev.ws.every((w) => w.state === 'away')) {
+    st.log.push(st.ev.hit ? 'hit' : 'ok');
+    if (!st.ev.hit) { pop(L.fx, L.hedgeTop - 70, pick(UNSEEN), '#d8f5b0', 17, 1.0); Hype.tone(740, 0.07, 'sine', 0.06); }
+    st.ev = null;
+    const ramp = clamp((st.t - SAFE_SECONDS) / RAMP_SECONDS, 0, 1);
+    st.nextEvAt = st.t + lerp(GAP_START, GAP_END, ramp) * rand(0.75, 1.25);
+  }
+  const alertState = st.watchers.some((w) => w.state === 'tele' || w.state === 'stare' || w.state === 'fake');
+  const watched = st.watchers.some((w) => w.state === 'stare' && w.grace <= 0);
+
+  // gust: wind covers the rustling, then dies while they are still looking
+  if (st.gustAt >= 0 && st.t >= st.gustAt) { st.gust = st.gustPlan; st.gustLen = st.gustPlan; st.gustAt = -1; st.lastGust = st.t; st.gustSeen++; Hype.vibrate(20); }
+  if (st.gust > 0) st.gust = Math.max(0, st.gust - dt);
+  const cover = st.gust > 0;
+
+  // suspicion
+  let danger = 0;
+  if (watched && !cover && e > FREEZE_THRESHOLD) {
+    st.suspicion += SUSPICION_FILL * (0.5 + e) * dt; danger = 1;
+    st.tick -= dt; if (st.tick <= 0) { st.tick = 0.11; Hype.tone(900 + st.suspicion * 700, 0.04, 'square', 0.045); Hype.vibrate(12); }
+    if (st.suspicion >= 1) { strike(); if (st.phase !== 'play') return; e = 0; }
+  } else if (!watched) st.suspicion = Math.max(0, st.suspicion - SUSPICION_DRAIN * dt);
+  st.danger += (danger - st.danger) * Math.min(1, dt * 12);
+
+  // waddle
+  const moving = e > MOVE_THRESHOLD;
+  if (moving) {
+    const v = lerp(SPEED_MIN, SPEED_MAX, clamp((e - MOVE_THRESHOLD) / (1 - MOVE_THRESHOLD), 0, 1));
+    st.dist += v * dt; st.walk += dt * (7 + 9 * e); st.moved = true; st.idleT = 0;
+    st.leafAcc += dt * (5 + 22 * e);
+    while (st.leafAcc >= 1) { st.leafAcc -= 1; burst('leaf', L.fx + rand(-26, 26), L.hedgeTop + rand(-6, 10), 1, { up: true, s0: 40, s1: 120 + 90 * e, vx: -40, colors: [C.hedge2, C.hedge3, C.hedge4, '#d98a2b'] }); }
+  } else st.idleT += dt;
+  if (st.dash > 0) { const d = Math.min(st.dash, 22 * dt); st.dash -= d; st.dist += d; }
+  st.move += ((moving ? 1 : 0) - st.move) * Math.min(1, dt * 14);
+  st.duck += ((alertState ? 1 : 0) - st.duck) * Math.min(1, dt * 16);
+  const peekT = st.stun > 0 || alertState || st.peck > 0 ? 0 : st.move > 0.5 ? (Math.sin(st.walk * 0.33) > 0.15 ? 1 : 0) : (Math.sin(st.t * 1.3 + 1) > 0.8 ? 1 : 0);
+  st.peek += (peekT - st.peek) * Math.min(1, dt * (peekT ? 9 : 18));
+
+  // corn
+  for (const c of st.corn) {
+    if (!c.eaten && st.dist >= c.ft - 1.5) {
+      c.eaten = true; st.cornEaten++; st.peck = CORN_PECK_SECONDS; st.dash += CORN_BONUS_FT;
+      Hype.sfx('coin'); Hype.vibrate(20);
+      pop(L.fx + 40, L.hedgeBot - 16, `+${CORN_BONUS_FT} ft`, '#ffd43b', 20, 1.0);
+      burst('corn', L.fx + 44, L.hedgeBot + 12, 8, { up: true, s0: 60, s1: 170, colors: ['#ffd43b', '#f2b61e'], size: 0.6 });
+    }
+  }
+  if (st.dist >= GATE_FT) endRound('escaped');
+}
+
+function loop(now) {
+  raf = requestAnimationFrame(loop);
+  let dt = Math.min(0.25, Math.max(0, (now - st.last) / 1000)); st.last = now;
+  if (permPending) dt = 0;                            // waiting for the iOS motion dialog
+  const pnow = performance.now();
+  const inp = sampleEnergy(pnow);
+  if (st.phase === 'play' && inp.val > MOVE_THRESHOLD) st.scheme = inp.src;
+  const scheme = st.scheme || (sensorLive(pnow) ? 'motion' : coarse ? 'touch' : 'mouse');
+  let steps = Math.max(1, Math.ceil(dt / (1 / 30)));
+  for (let i = 0; i < steps && st.phase !== 'done'; i++) update(dt / steps, inp.val);
+  if (st.phase === 'done') return;
+  // sound bed
+  const mv = st.phase === 'play' ? st.move : 0;
+  setNoise(mv * (0.015 + 0.06 * st.energy) * (0.6 + 0.4 * Math.abs(Math.sin(st.walk))), st.gust > 0 ? 0.16 * Math.min(1, st.gust / 0.35) : 0);
+  // HUD
+  const ft = Math.min(GATE_FT, Math.floor(st.dist)), sec = Math.ceil(ROUND_SECONDS - st.t);
+  const hud = ft + '|' + sec + '|' + scheme;
+  if (hud !== st.hud) {
+    st.hud = hud; $ft.textContent = ft + ' ft'; $time.textContent = sec + 's'; $time.classList.toggle('low', sec <= 10);
+    $scheme.textContent = SCHEME_CHIP[scheme];
+  }
+  render(scheme);
+}
+
+// =====================================================================
+//  DRAWING
+// =====================================================================
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+function txt(s, x, y, size, color, align = 'center', outline = null, weight = 800) {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (outline) { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size * 0.22); ctx.strokeStyle = outline; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+function wrap(s, size, maxW) {
+  ctx.font = `800 ${size}px ${FONT}`;
+  const out = []; let line = '';
+  for (const w of s.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
+  if (line) out.push(line); return out;
+}
+const circ = (x, y, r, c) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = c; ctx.fill(); };
+const ell = (x, y, rx, ry, rot, c) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 6.2832); ctx.fillStyle = c; ctx.fill(); };
+
+// A turkey tail: the visual signature. pal = [featherA, featherB, innerRow, dotOnA, dotOnB]
+function drawFan(x, y, len, rot, spread, pal, n = 9) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  for (let pass = 0; pass < 2; pass++) {
+    const cnt = pass === 0 ? n : n - 1, ln = pass === 0 ? len : len * 0.66, w = ln * 0.27;
+    for (let i = 0; i < cnt; i++) {
+      ctx.save(); ctx.rotate((i / (cnt - 1) - 0.5) * 2 * spread);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-w, -ln * 0.62, 0, -ln); ctx.quadraticCurveTo(w, -ln * 0.62, 0, 0);
+      ctx.fillStyle = pass === 0 ? pal[i % 2] : pal[2]; ctx.fill();
+      if (pass === 0) { ctx.beginPath(); ctx.ellipse(0, -ln * 0.79, w * 0.26, w * 0.4, 0, 0, 6.2832); ctx.fillStyle = pal[3 + (i % 2)]; ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+const PAL_FEATHERS = [C.cream, C.orange, C.rust, C.orange, C.cream];
+const PAL_FREEDOM = ['#ffffff', '#efe6d2', '#d9cdb4', '#cfc3a8', '#ffffff'];
+
+function drawHead(x, y, s, lookX, open) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = C.orange; ctx.beginPath();                           // beak
+  if (open) { ctx.moveTo(8, -5); ctx.lineTo(22, -8); ctx.lineTo(9, -1); ctx.moveTo(8, 1); ctx.lineTo(20, 6); ctx.lineTo(8, 5); }
+  else { ctx.moveTo(8, -4); ctx.lineTo(21, 0); ctx.lineTo(8, 4); }
+  ctx.fill();
+  circ(0, 0, 11, C.cream);
+  ell(9, 7, 3.4, 7 + (open ? 2 : 0), -0.25, C.red);                    // wattle
+  circ(3 + lookX * 2, -3, 3.6, '#fff'); circ(4 + lookX * 3, -3, 1.9, C.ink);
+  ctx.restore();
+}
+
+function drawWhiteHouse(cx, by, time) {
+  ctx.fillStyle = '#fff6e2';
+  ctx.fillRect(cx - 118, by - 44, 236, 44); ctx.fillRect(cx - 122, by - 49, 244, 6);
+  ctx.fillRect(cx - 40, by - 56, 80, 56);
+  ctx.beginPath(); ctx.moveTo(cx - 46, by - 56); ctx.lineTo(cx + 46, by - 56); ctx.lineTo(cx, by - 78); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ecd9b6';
+  for (let i = 0; i < 5; i++) ctx.fillRect(cx - 33 + i * 15, by - 52, 6, 52);
+  for (let i = 0; i < 5; i++) { ctx.fillRect(cx - 108 + i * 14, by - 36, 6, 11); ctx.fillRect(cx - 108 + i * 14, by - 19, 6, 11); ctx.fillRect(cx + 46 + i * 14, by - 36, 6, 11); ctx.fillRect(cx + 46 + i * 14, by - 19, 6, 11); }
+  ctx.fillRect(cx - 1, by - 104, 2, 28);
+  const fw = Math.sin(time * 4) * 2;                                     // flag
+  ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(cx + 1, by - 104); ctx.quadraticCurveTo(cx + 9, by - 107 + fw, cx + 18, by - 103 - fw); ctx.lineTo(cx + 18, by - 93 - fw); ctx.quadraticCurveTo(cx + 9, by - 97 + fw, cx + 1, by - 94); ctx.fill();
+}
+
+function drawBack(time, cam) {
+  if (!skyGrad) { skyGrad = ctx.createLinearGradient(0, 0, 0, L.horizon); skyGrad.addColorStop(0, '#f2b872'); skyGrad.addColorStop(0.55, '#f8d59c'); skyGrad.addColorStop(1, '#fdeeca'); }
+  ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, VW, L.horizon + 2);
+  // low sun with slow rays
+  const sx = VW * 0.8, sy = L.horizon - 96;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(time * 0.05);
+  ctx.fillStyle = 'rgba(255,246,205,0.22)';
+  for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26, -VH * 0.7); ctx.lineTo(26, -VH * 0.7); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  circ(sx, sy, 74 + Math.sin(time * 1.3) * 3, 'rgba(255,246,205,0.35)'); circ(sx, sy, 50, '#fff6d2');
+  // paper clouds
+  for (let i = 0; i < 3; i++) {
+    const cw = VW + 240, x = ((hash(i + 3) * cw + time * (5 + i * 2) - cam * 0.02) % cw + cw) % cw - 120, y = 70 + hash(i + 7) * (L.horizon - 230);
+    ctx.fillStyle = 'rgba(255,248,228,0.75)'; rr(x - 50, y, 100, 20, 10); ctx.fill(); rr(x - 26, y - 12, 56, 20, 10); ctx.fill();
+  }
+  // White House, far back
+  drawWhiteHouse(VW * 0.52 - cam * 0.03 + 40, L.horizon + 2, time);
+  // autumn tree line
+  const tp = cam * 0.12, i0 = Math.floor((tp - 60) / 46), i1 = Math.ceil((tp + VW + 60) / 46);
+  const TREES = ['#c9662b', '#e09a3a', '#8f4a26', '#7f8a3c', '#d8822e'];
+  for (let i = i0; i <= i1; i++) {
+    const x = i * 46 - tp, r = 24 + hash(i) * 16;
+    if (Math.abs(x - (VW * 0.52 - cam * 0.03 + 40)) < 150) continue;      // keep the house clear
+    circ(x, L.horizon - r * 0.5 + 4, r, TREES[Math.floor(hash(i + 20) * TREES.length)]);
+  }
+  // back lawn
+  ctx.fillStyle = C.lawn; ctx.fillRect(0, L.horizon, VW, VH - L.horizon);
+  ctx.fillStyle = C.lawn2;
+  const sp = cam * 0.8, s0 = Math.floor(sp / 90);
+  for (let i = s0 - 1; i < s0 + VW / 90 + 2; i++) if (i % 2 === 0) { const x = i * 90 - sp; ctx.beginPath(); ctx.moveTo(x + 22, L.horizon); ctx.lineTo(x + 62, L.horizon); ctx.lineTo(x + 100, L.hedgeTop + 20); ctx.lineTo(x + 10, L.hedgeTop + 20); ctx.fill(); }
+  // bunting between poles
+  const bp = cam * 0.6, span = 230, b0 = Math.floor((bp - span) / span), by = L.horizon - 58;
+  const FL = [C.red, C.cream, '#3d5a9a'];
+  for (let i = b0; i <= b0 + Math.ceil(VW / span) + 2; i++) {
+    const x0 = i * span - bp, x1 = x0 + span;
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x0 - 2, by - 6, 4, L.hedgeTop - by + 10);
+    circ(x0, by - 8, 4, '#ffd43b');
+    for (let k = 1; k < 9; k++) {
+      const u = k / 9, x = lerp(x0, x1, u), sag = Math.sin(u * Math.PI) * 26 + Math.sin(time * 2 + i + k * 0.7) * 1.6, y = by + sag, sw = Math.sin(time * 2.6 + k + i) * 2.4 + (st.gust > 0 ? 7 : 0);
+      ctx.fillStyle = FL[(k + i * 2 + 300) % 3]; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.lineTo(x + sw, y + 20); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(90,60,30,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, by); ctx.quadraticCurveTo((x0 + x1) / 2, by + 52, x1, by); ctx.stroke();
+  }
+  // drifting autumn leaves
+  for (let i = 0; i < 9; i++) {
+    const w = VW + 80, x = ((hash(i + 40) * w + time * (14 + hash(i + 41) * 22) - cam * 0.25) % w + w) % w - 40;
+    const h = L.hedgeTop + 20, y = (hash(i + 42) * h + time * (20 + hash(i + 43) * 18)) % h;
+    ell(x + Math.sin(time * 2 + i) * 10, y, 5, 2.6, time * (1 + hash(i)) + i, i % 3 ? '#d8822e' : '#b5521f');
+  }
+}
+
+// The stage: a lectern, Freedom on his perch, and one empty perch.
+function drawPodium(sx, time) {
+  const by = L.hedgeTop + 20;
+  if (sx < -260 || sx > VW + 80) return;
+  // lectern, top left of the group
+  const lx = sx - 96;
+  ctx.fillStyle = '#26345c'; ctx.beginPath(); ctx.moveTo(lx - 22, by); ctx.lineTo(lx + 22, by); ctx.lineTo(lx + 27, by - 74); ctx.lineTo(lx - 27, by - 74); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#1b2647'; ctx.fillRect(lx - 30, by - 80, 60, 8);
+  circ(lx, by - 50, 12, C.cream); circ(lx, by - 50, 8, '#c9a54a');
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx - 6, by - 80); ctx.lineTo(lx - 10, by - 100); ctx.moveTo(lx + 6, by - 80); ctx.lineTo(lx + 10, by - 100); ctx.stroke();
+  circ(lx - 10, by - 102, 4, C.ink); circ(lx + 10, by - 102, 4, C.ink);
+  // table with two perches
+  const tx = sx - 14;
+  ctx.fillStyle = '#8b5e3c'; ctx.fillRect(tx - 48, by - 46, 104, 7); ctx.fillStyle = '#6f4a2e'; ctx.fillRect(tx - 42, by - 39, 6, 40); ctx.fillRect(tx + 44, by - 39, 6, 40);
+  ctx.fillStyle = '#c9342a'; ctx.fillRect(tx - 48, by - 39, 104, 14);
+  // Freedom, present and correct
+  const fb = Math.sin(time * 3) * 1.5;
+  drawFan(tx - 22, by - 52 + fb, 34, Math.sin(time * 1.7) * 0.05, 1.25, PAL_FREEDOM, 7);
+  ell(tx - 22, by - 54 + fb, 12, 11, 0, '#fff');
+  ctx.save(); ctx.translate(tx - 14, by - 70 + fb); ctx.scale(0.72, 0.72); drawHead(0, 0, 1, 1, false); ctx.restore();
+  // the empty perch
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,241,214,0.9)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(tx + 30, by - 58, 13, Math.PI, 0); ctx.stroke(); ctx.setLineDash([]);
+  txt('?', tx + 30, by - 60 + Math.sin(time * 4) * 2, 18, C.cream, 'center', 'rgba(42,28,18,0.5)');
+}
+
+function drawWatcher(w, time) {
+  if (!w.arrived) return;
+  const baseY = L.hedgeTop + 18;
+  let jump = 0;
+  if (w.state === 'alert') jump = -Math.abs(Math.sin(time * 15)) * 9;
+  if (w.snap > 0) jump -= w.snap * 12;
+  const bob = Math.sin(st.walk * 0.9 + w.ph) * 2.4 * Math.max(st.move, w.enter > 0 ? 1 : 0) + Math.sin(time * 2.1 + w.ph) * 1.1;
+  const c = Math.cos(w.f * Math.PI), front = c < 0;
+  const sx = Math.max(0.16, Math.abs(c)) * (front ? -1 : 1);
+  const scan = w.state === 'away' ? Math.sin(time * 0.9 + w.ph * 3) * 3 : 0;
+  ctx.save(); ctx.translate(w.x, baseY + bob + jump);
+  if (w.state === 'tele') ctx.rotate(Math.sin(time * 40) * 0.03);
+  ctx.scale(sx, 1);
+  const skin = w.kind === 'handler' ? '#e2a878' : w.kind === 'agent' ? '#96694a' : '#f1c9a5';
+  const body = w.kind === 'handler' ? '#5b7a99' : w.kind === 'agent' ? '#1f2433' : '#d8c08a';
+  const dark = w.kind === 'handler' ? '#4a6682' : w.kind === 'agent' ? '#161a26' : '#bfa670';
+  // net (handler): held over the shoulder, sways
+  if (w.kind === 'handler') {
+    const sw = Math.sin(time * 1.6) * 0.06 + (w.state === 'stare' || w.state === 'alert' ? -0.25 : 0);
+    ctx.save(); ctx.translate(24, -30); ctx.rotate(0.32 + sw);
+    ctx.strokeStyle = '#8b5e3c'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -64); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,241,214,0.35)'; ctx.beginPath(); ctx.moveTo(-17, -82); ctx.quadraticCurveTo(0, -30, 17, -82); ctx.fill();
+    ctx.strokeStyle = C.cream; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -82, 17, 9, 0, 0, 6.2832); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); for (let k = -1; k <= 1; k++) { ctx.moveTo(k * 9, -80); ctx.quadraticCurveTo(k * 5, -62, 0, -54); } ctx.stroke();
+    ctx.restore();
+  }
+  // arms + torso
+  ctx.fillStyle = w.kind === 'photog' ? '#7a4b8c' : dark;
+  rr(-29, -56, 12, 46, 6); ctx.fill(); rr(17, -56, 12, 46, 6); ctx.fill();
+  ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-23, 4); ctx.lineTo(23, 4); ctx.lineTo(21, -50); ctx.quadraticCurveTo(20, -60, 8, -60); ctx.lineTo(-8, -60); ctx.quadraticCurveTo(-20, -60, -21, -50); ctx.closePath(); ctx.fill();
+  if (front) {
+    if (w.kind === 'agent') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-7, -60); ctx.lineTo(7, -60); ctx.lineTo(0, -34); ctx.fill(); ctx.fillStyle = '#3a4a6b'; ctx.beginPath(); ctx.moveTo(-3, -58); ctx.lineTo(3, -58); ctx.lineTo(2, -30); ctx.lineTo(0, -26); ctx.lineTo(-2, -30); ctx.fill(); }
+    if (w.kind === 'handler') { ctx.fillStyle = C.cream; ctx.fillRect(-2, -58, 4, 60); ctx.fillStyle = dark; ctx.fillRect(-16, -30, 11, 9); }
+    if (w.kind === 'photog') { ctx.fillStyle = '#7a4b8c'; ctx.beginPath(); ctx.moveTo(-8, -60); ctx.lineTo(8, -60); ctx.lineTo(4, 4); ctx.lineTo(-4, 4); ctx.fill(); ctx.fillStyle = dark; ctx.fillRect(-18, -24, 11, 12); ctx.fillRect(7, -24, 11, 12); }
+  } else {
+    ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -56); ctx.lineTo(0, 2); ctx.stroke();
+    if (w.kind === 'photog') { ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, -56); ctx.lineTo(14, -6); ctx.stroke(); }
+  }
+  // head
+  ctx.translate(scan, 0);
+  ctx.fillStyle = skin; ctx.fillRect(-5, -66, 10, 10);
+  circ(0, -76, 15, skin);
+  if (w.kind === 'handler') {
+    ctx.fillStyle = '#e8b84a'; ctx.beginPath(); ctx.arc(0, -79, 15.5, Math.PI, 0); ctx.fill();
+    if (front) { rr(-18, -82, 36, 6, 3); ctx.fill(); } else { ctx.fillStyle = '#6b3a1e'; rr(-4, -78, 8, 22, 4); ctx.fill(); ctx.fillStyle = '#e8b84a'; ctx.fillRect(-15.5, -80, 31, 4); }
+  } else if (w.kind === 'agent') {
+    ctx.fillStyle = '#1a1410'; ctx.beginPath(); ctx.arc(0, -79, 15.5, Math.PI * 1.02, -0.06); ctx.fill();
+    if (!front) { ctx.beginPath(); ctx.arc(0, -76, 15.2, Math.PI * 0.9, Math.PI * 0.1, false); ctx.fill(); ctx.fillStyle = skin; ctx.fillRect(-9, -66, 18, 5); }
+    ctx.strokeStyle = C.cream; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(15, -76);                    // earpiece coil
+    for (let k = 0; k < 5; k++) ctx.quadraticCurveTo(19 - (k % 2) * 7, -73 + k * 4, 15, -70 + k * 4);
+    ctx.stroke(); circ(15, -76, 3, C.cream);
+  } else {
+    ctx.fillStyle = '#3a2a22'; ctx.beginPath(); ctx.arc(0, -78, 15.5, Math.PI, 0); ctx.fill(); circ(0, -94, 7, '#3a2a22');
+    if (!front) { ctx.beginPath(); ctx.arc(0, -76, 15.2, 0, Math.PI); ctx.fill(); }
+  }
+  if (front) {
+    const look = clamp((L.fx - w.x) / 120, -1, 1) * (front ? -1 : 1);
+    if (w.kind === 'agent') {
+      ctx.fillStyle = '#0c0d12'; rr(-14, -81, 28, 10, 4); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; const gl = ((time * 1.2 + w.ph) % 1) * 30 - 15; ctx.fillRect(clamp(gl, -12, 9), -80, 3, 8);
+      ctx.strokeStyle = '#5a3a28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5, -66); ctx.lineTo(5, -66); ctx.stroke();
+    } else if (w.kind === 'photog') {
+      ctx.fillStyle = '#22232b'; rr(-17, -84, 34, 20, 4); ctx.fill(); ctx.fillRect(-7, -90, 14, 7);
+      circ(0, -74, 9, '#3b3d4a'); circ(0, -74, 6, '#7fb5d6'); circ(-2, -76, 2, '#fff');
+      if (st.flash > 0.05) circ(0, -88, 10 + st.flash * 26, `rgba(255,255,255,${st.flash})`);
+    } else {
+      circ(-6, -77, 3.6, '#fff'); circ(6, -77, 3.6, '#fff'); circ(-6 + look * 1.6, -77, 1.9, C.ink); circ(6 + look * 1.6, -77, 1.9, C.ink);
+      ctx.strokeStyle = '#6b3a1e'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-7, -69); ctx.quadraticCurveTo(0, -73, 7, -69); ctx.stroke();
+      if (w.state === 'alert') circ(0, -65, 3, '#5a2a1c');
+    }
+  }
+  ctx.restore();
+  // telegraph badge (not mirrored)
+  const hy = baseY - 112 + jump;
+  if (w.state === 'tele') {
+    const k = 1 - w.timer / w.tele, s = 1 + Math.sin(k * Math.PI) * 0.35;
+    circ(w.x, hy, 15 * s, '#ffd43b'); txt('!', w.x, hy + 1, 24 * s, C.ink);
+  } else if (w.state === 'stare' || w.state === 'alert') {
+    // open eye badge
+    ctx.fillStyle = C.cream; ctx.beginPath(); ctx.moveTo(w.x - 16, hy); ctx.quadraticCurveTo(w.x, hy - 14, w.x + 16, hy); ctx.quadraticCurveTo(w.x, hy + 14, w.x - 16, hy); ctx.fill();
+    circ(w.x, hy, 6, C.ink); circ(w.x + 2, hy - 2, 2, '#fff');
+  }
+  if (w.labelT > 0) {
+    const a = clamp(w.labelT / 0.4, 0, 1) * clamp((3.4 - w.labelT) / 0.3, 0, 1);
+    ctx.globalAlpha = a; ctx.font = `800 14px ${FONT}`;
+    const tw = ctx.measureText(w.label).width + 16, lx = clamp(w.x, tw / 2 + 6, VW - tw / 2 - 6);
+    ctx.fillStyle = 'rgba(42,28,18,0.85)'; rr(lx - tw / 2, hy - 44, tw, 24, 12); ctx.fill();
+    txt(w.label, lx, hy - 31, 14, C.cream); ctx.globalAlpha = 1;
+  }
+}
+
+function drawFeathers(time) {
+  const x = L.fx, top = L.hedgeTop;
+  const esc = st.endKind === 'escaped' ? clamp((END_SECONDS - st.endT) / 0.9, 0, 1) : 0;
+  const bob = Math.sin(st.walk * 2) * 4 * st.move, sway = Math.sin(st.walk) * 0.16 * st.move;
+  const breathe = Math.sin(time * 2.4) * 0.03 * (1 - st.move) * (1 - st.duck);
+  const popUp = Math.sin(clamp(st.pop, 0, 1) * Math.PI) ** 0.5 * 44 || 0;
+  const cy = top + 22 + st.duck * 10 - popUp + bob;
+  const fx = x + esc * 140;
+  const shiver = st.pop > 0 ? Math.sin(time * 60) * 0.06 : 0;
+  // popped out: whole bird visible
+  if (popUp > 4 || esc > 0) {
+    drawFan(fx - 6, cy + 4, 70, sway + shiver - 0.1, 1.3, PAL_FEATHERS);
+    ell(fx + 6, cy + 2, 26, 22, 0, C.cream);
+    const flap = Math.sin(time * 34) * 0.5;
+    ctx.save(); ctx.translate(fx - 8, cy); ctx.rotate(-0.6 + flap); ell(-14, 0, 18, 8, 0, '#f0dcb4'); ctx.restore();
+    ctx.save(); ctx.translate(fx + 22, cy); ctx.rotate(0.6 - flap); ell(14, 0, 18, 8, 0, '#f0dcb4'); ctx.restore();
+    ctx.strokeStyle = C.cream; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx + 18, cy - 8); ctx.lineTo(fx + 24, cy - 34); ctx.stroke();
+    drawHead(fx + 26, cy - 40, 1.15, 0, true);
+    return;
+  }
+  drawFan(x, cy, 68, sway + breathe, 1.28 - st.duck * 0.16 + breathe, PAL_FEATHERS);
+  // head peeking over the hedge
+  if (st.peek > 0.02) {
+    const hy = top + 8 - st.peek * 30 + bob * 0.5, hx = x + 44;
+    ctx.strokeStyle = C.cream; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx - 6, top + 24); ctx.lineTo(hx, hy + 6); ctx.stroke();
+    drawHead(hx + 2, hy, 1, Math.sin(time * 3), false);
+  }
+}
+
+function drawHedge(time, cam) {
+  const top = L.hedgeTop, bot = L.hedgeBot, fx = L.fx, gateS = fx + GATE_FT * PX_PER_FT - cam;
+  const right = Math.min(VW + 30, gateS - 24);
+  if (right < -30) return;
+  const gustAmp = st.gust > 0 ? Math.min(1, st.gust / 0.35) : 0;
+  const rustle = st.phase === 'play' ? st.move * (0.4 + st.energy) : 0;
+  ctx.fillStyle = C.hedge1; ctx.fillRect(-10, top + 12, right + 10, bot - top - 12);
+  const step = 22, i0 = Math.floor((cam - fx - 40) / step), i1 = Math.floor((cam - fx + right) / step);
+  // bumpy top, two rows
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.fillStyle = pass ? C.hedge3 : C.hedge2;
+    for (let i = i0; i <= i1; i++) {
+      const sx = fx + i * step - cam, near = Math.max(0, 1 - Math.abs(sx - fx) / 70);
+      const j = Math.sin(time * 34 + i * 1.7) * 3.2 * rustle * near + Math.sin(time * 8 + i * 0.5) * 4 * gustAmp + Math.sin(time * 1.4 + i * 0.6) * 0.7;
+      const r = 15 + hash(i) * 9;
+      if (pass === 0) { ctx.beginPath(); ctx.arc(sx + j, top + 14 + hash(i + 50) * 5, r, 0, 6.2832); ctx.fill(); }
+      else if (hash(i + 80) > 0.35) { ctx.beginPath(); ctx.arc(sx + 5 + j, top + 8 + hash(i + 51) * 6 - near * rustle * 2, r * 0.5, 0, 6.2832); ctx.fill(); }
+    }
+  }
+  if (right < VW + 30) { ctx.fillStyle = C.hedge2; ctx.beginPath(); ctx.arc(right - 6, top + 40, 26, 0, 6.2832); ctx.arc(right - 4, bot - 24, 24, 0, 6.2832); ctx.fill(); }
+  // leaves
+  const LEAF = [C.hedge0, C.hedge2, C.hedge3, C.hedge2, C.hedge4, C.hedge3, C.hedge2];
+  const ls = 15, l0 = Math.floor((cam - fx - 20) / ls), l1 = Math.floor((cam - fx + right - 6) / ls);
+  for (let i = l0; i <= l1; i++) {
+    const sx = fx + i * ls - cam, near = Math.max(0, 1 - Math.abs(sx - fx) / 70);
+    for (let k = 0; k < 3; k++) {
+      const h1 = hash(i * 3 + k), h2 = hash(i * 7 + k * 13 + 5);
+      const jx = Math.sin(time * 30 + i + k) * 2.4 * rustle * near + Math.sin(time * 8 + i * 0.5 + k) * 3 * gustAmp;
+      ell(sx + h1 * ls + jx, top + 18 + h2 * (bot - top - 30), 6.5, 3.2, h1 * 6 + jx * 0.1, LEAF[Math.floor(h2 * 97) % 7]);
+    }
+    if (hash(i + 900) > 0.86) {                                           // late roses
+      const ry = top + 30 + hash(i + 901) * 48, rc = hash(i + 902) > 0.5 ? '#f4a0a8' : '#fbe3c0';
+      circ(sx, ry + Math.sin(time * 2 + i) * 0.8, 5.5, rc); circ(sx, ry + Math.sin(time * 2 + i) * 0.8, 2.2, hash(i + 902) > 0.5 ? '#d9596a' : '#e9b877');
+    }
+  }
+  ctx.fillStyle = 'rgba(15,40,22,0.55)'; ctx.fillRect(-10, bot - 12, right + 10, 12);
+}
+
+function drawGate(time, cam, frontPass) {
+  const gx = L.fx + GATE_FT * PX_PER_FT - cam;
+  if (gx > VW + 90) return;
+  const top = L.hedgeTop - 26, bot = L.hedgeBot + 6;
+  if (!frontPass) {
+    ctx.fillStyle = '#b9643c'; ctx.fillRect(gx + 74, top, 24, bot - top - 20); ctx.fillStyle = C.cream; ctx.fillRect(gx + 70, top - 8, 32, 10); circ(gx + 86, top - 14, 8, C.cream);
+    ctx.strokeStyle = '#fff6e2'; ctx.lineWidth = 4;                        // open gate leaf
+    for (let k = 0; k < 4; k++) { const x = gx + 30 + k * 11; ctx.beginPath(); ctx.moveTo(x, top + 22 - k * 3); ctx.lineTo(x, bot - 26); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(gx + 26, top + 36); ctx.lineTo(gx + 70, top + 30); ctx.moveTo(gx + 26, bot - 40); ctx.lineTo(gx + 70, bot - 34); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#c9744a'; ctx.fillRect(gx - 22, top, 26, bot - top);
+    ctx.fillStyle = '#b9643c'; for (let k = 0; k < 6; k++) ctx.fillRect(gx - 22 + (k % 2) * 13, top + 12 + k * 22, 13, 3);
+    ctx.fillStyle = C.cream; ctx.fillRect(gx - 27, top - 9, 36, 11); circ(gx - 9, top - 16, 9, C.cream);
+    ctx.fillStyle = 'rgba(42,28,18,0.88)'; rr(gx - 44, top - 58, 100, 28, 8); ctx.fill();
+    txt('GATE', gx + 6, top - 43, 16, '#ffd43b');
+    const a = Math.sin(time * 6) * 3; ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.moveTo(gx + 2, top - 24 + a); ctx.lineTo(gx + 14, top - 24 + a); ctx.lineTo(gx + 8, top - 14 + a); ctx.fill();
+  }
+}
+
+function drawForeground(time, cam) {
+  const bot = L.hedgeBot, fx = L.fx;
+  ctx.fillStyle = C.path; ctx.fillRect(0, bot, VW, 36);
+  ctx.fillStyle = C.path2;
+  const p0 = Math.floor((cam - fx) / 26) - 1;
+  for (let i = p0; i < p0 + VW / 26 + 3; i++) { const sx = fx + i * 26 - cam; ell(sx + hash(i + 300) * 20, bot + 8 + hash(i + 301) * 22, 3.5, 2, 0, C.path2); }
+  ctx.fillStyle = 'rgba(15,40,22,0.25)'; ctx.fillRect(0, bot, VW, 5);
+  ctx.fillStyle = C.fg; ctx.fillRect(0, bot + 36, VW, VH - bot - 36);
+  // grass tufts scroll a bit faster: cheap depth
+  const gp = cam * 1.25, g0 = Math.floor((gp - 30) / 38);
+  ctx.fillStyle = C.fg2;
+  for (let i = g0; i < g0 + VW / 38 + 3; i++) {
+    const x = i * 38 - gp + hash(i + 500) * 20, y = bot + 54 + hash(i + 501) * (VH - bot - 70), s = Math.sin(time * 2 + i) * 2;
+    ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x - 4 + s, y - 11); ctx.lineTo(x - 1, y); ctx.lineTo(x + 2 + s, y - 15); ctx.lineTo(x + 5, y); ctx.lineTo(x + 9 + s, y - 9); ctx.lineTo(x + 10, y); ctx.fill();
+  }
+  // distance stakes
+  for (let ft = 50; ft < GATE_FT; ft += 50) {
+    const sx = fx + ft * PX_PER_FT - cam; if (sx < -50 || sx > VW + 50) continue;
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(sx - 2, bot + 16, 4, 30);
+    ctx.fillStyle = C.cream; rr(sx - 30, bot - 4, 60, 24, 5); ctx.fill();
+    txt(ft + ' ft', sx, bot + 9, 14, C.ink);
+  }
+  // corn
+  for (const c of st.corn) {
+    if (c.eaten) continue;
+    const sx = fx + 44 + (c.ft - st.dist) * PX_PER_FT; if (sx < -30 || sx > VW + 30) continue;
+    const y = bot + 16, b = Math.sin(time * 5 + c.ft) * 1.5;
+    for (let k = 0; k < 6; k++) circ(sx - 10 + k * 4 + hash(k + c.ft) * 3, y + hash(k * 3 + c.ft) * 6 - (k % 2) * 3, 3.3, k % 2 ? '#ffd43b' : '#f2b61e');
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, y - 14 + b); ctx.lineTo(sx, y - 22 + b); ctx.moveTo(sx - 4, y - 18 + b); ctx.lineTo(sx + 4, y - 18 + b); ctx.stroke();
+  }
+  // pecking: the head comes out of the front of the hedge
+  if (st.peck > 0 && st.phase === 'play') {
+    const k = Math.sin((1 - st.peck / CORN_PECK_SECONDS) * Math.PI), hx = fx + 30 + k * 10, hy = bot - 20 + k * 22;
+    ctx.strokeStyle = C.cream; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx + 22, bot - 30); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.save(); ctx.translate(hx + 2, hy + 2); ctx.rotate(0.9); drawHead(0, 0, 0.95, 0, k > 0.5); ctx.restore();
+  }
+}
+
+function drawParts() {
+  for (const p of st.parts) {
+    const a = clamp(p.life / 0.3, 0, 1); ctx.globalAlpha = a;
+    if (p.type === 'leaf') ell(p.x, p.y, p.size, p.size * 0.5, p.rot, p.color);
+    else if (p.type === 'corn') circ(p.x, p.y, p.size * 0.6, p.color);
+    else if (p.type === 'conf') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); }
+    else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); const s = p.size; ctx.beginPath(); ctx.moveTo(0, s); ctx.quadraticCurveTo(-s * 0.5, 0, 0, -s); ctx.quadraticCurveTo(s * 0.5, 0, 0, s); ctx.fillStyle = p.color; ctx.fill(); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Tint + vision cones: nobody should have to guess whether they are being watched.
+function drawWatch(time) {
+  const eyes = st.watchers.filter((w) => w.arrived && (w.state === 'stare' || w.state === 'alert' || (w.state === 'tele' && w.f > 0.05)));
+  if (!eyes.length) return;
+  let a = 0; for (const w of eyes) a = Math.max(a, w.state === 'tele' ? w.f * 1.2 : 1);
+  ctx.fillStyle = `rgba(40,16,44,${0.3 * a})`; ctx.fillRect(0, 0, VW, VH);
+  for (const w of eyes) {
+    if (w.state === 'tele') continue;
+    const ex = w.x, ey = L.hedgeTop - 58, tx = L.fx + Math.sin(time * 2.2 + w.ph) * 34, half = 78;
+    const g = ctx.createLinearGradient(0, ey, 0, L.hedgeBot);
+    g.addColorStop(0, 'rgba(255,244,170,0.62)'); g.addColorStop(1, 'rgba(255,244,170,0.14)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ex - 5, ey); ctx.lineTo(ex + 5, ey); ctx.lineTo(tx + half, L.hedgeBot); ctx.lineTo(tx - half, L.hedgeBot); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,244,170,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -time * 30;
+    ctx.beginPath(); ctx.ellipse(tx, L.hedgeBot - 2, half, 9, 0, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (st.danger > 0.02) {
+    const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.72);
+    g.addColorStop(0, 'rgba(217,56,42,0)'); g.addColorStop(1, `rgba(217,56,42,${0.6 * st.danger})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
+}
+
+function drawGust(time) {
+  if (st.gust <= 0) return;
+  const a = Math.min(1, st.gust / 0.35) * Math.min(1, (st.gustLen - st.gust) / 0.15);
+  ctx.strokeStyle = `rgba(255,255,255,${0.5 * a})`; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const w = VW + 200, x = ((hash(i + 70) * w + time * (520 + hash(i + 71) * 300)) % w) - 100, y = 60 + hash(i + 72) * (L.hedgeBot - 40);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 30, y - 8, x + 64, y + Math.sin(time * 9 + i) * 5); ctx.stroke();
+    ell(x + 80, y + Math.sin(time * 12 + i) * 9, 6, 3, time * 9 + i, i % 2 ? '#d8822e' : C.hedge4);
+  }
+}
+
+function drawHintIcon(scheme, x, y, time) {
+  ctx.save(); ctx.translate(x, y);
+  const wig = Math.sin(time * 15);
+  ctx.strokeStyle = 'rgba(255,241,214,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  const arcs = () => { for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 26, 0, 9, s > 0 ? -0.9 : Math.PI - 0.9, s > 0 ? 0.9 : Math.PI + 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(s * 24, 0, 16, s > 0 ? -0.7 : Math.PI - 0.7, s > 0 ? 0.7 : Math.PI + 0.7); ctx.stroke(); } };
+  if (scheme === 'motion') {
+    arcs(); ctx.rotate(wig * 0.32);
+    ctx.fillStyle = C.ink; rr(-13, -23, 26, 46, 6); ctx.fill(); ctx.fillStyle = C.cream; rr(-10, -18, 20, 34, 3); ctx.fill(); circ(0, -5, 5, C.orange);
+  } else if (scheme === 'mouse') {
+    arcs(); ctx.translate(wig * 9, 0);
+    ctx.fillStyle = C.cream; rr(-13, -20, 26, 40, 12); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-13, -3); ctx.lineTo(13, -3); ctx.moveTo(0, -20); ctx.lineTo(0, -3); ctx.stroke();
+  } else if (scheme === 'touch') {
+    ctx.beginPath(); for (let k = 0; k <= 24; k++) { const u = k / 24, px = -30 + u * 60, py = Math.sin(u * Math.PI * 5) * 13; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+    const u = (time * 1.1) % 1, px = -30 + u * 60, py = Math.sin(u * Math.PI * 5) * 13;
+    circ(px, py, 12, 'rgba(255,241,214,0.35)'); circ(px, py, 8, C.cream);
+  } else {
+    const dn = wig > 0 ? 3 : 0;
+    ctx.fillStyle = 'rgba(42,28,18,0.6)'; rr(-34, -8, 68, 26, 7); ctx.fill();
+    ctx.fillStyle = C.cream; rr(-34, -14 + dn, 68, 26, 7); ctx.fill(); txt('SPACE', 0, -1 + dn, 14, C.ink);
+  }
+  ctx.restore();
+}
+
+function drawUI(time, scheme) {
+  const fx = L.fx, top = L.hedgeTop;
+  const tele = st.watchers.some((w) => w.state === 'tele'), stare = st.watchers.some((w) => w.state === 'stare' || w.state === 'fake');
+  const alertState = st.phase === 'play' && (tele || stare);
+  // podium bubble, from off-screen left
+  if (st.bubble) {
+    const b = st.bubble, a = clamp(b.t / 0.3, 0, 1) * clamp((b.max - b.t) / 0.2, 0, 1);
+    const maxW = Math.min(VW - 70, 300), lines = wrap(b.text, 17, maxW - 28), bw = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30), bh = lines.length * 22 + 18;
+    const bx = 22, byy = L.portrait ? 96 : 60, k = 0.9 + 0.1 * clamp((b.max - b.t) / 0.15, 0, 1);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(bx, byy + bh / 2); ctx.scale(k, k); ctx.translate(-bx, -(byy + bh / 2));
+    ctx.fillStyle = 'rgba(42,28,18,0.25)'; rr(bx + 3, byy + 4, bw, bh, 14); ctx.fill();
+    ctx.fillStyle = '#fffaf0'; rr(bx, byy, bw, bh, 14); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx + 2, byy + bh - 26); ctx.lineTo(bx - 20, byy + bh + 4); ctx.lineTo(bx + 16, byy + bh - 8); ctx.fill();
+    lines.forEach((l, i) => txt(l, bx + 15, byy + 20 + i * 22, 17, C.ink, 'left'));
+    ctx.restore();
+  }
+  // big FREEZE for the first stares, compact badge later
+  if (alertState && st.gust <= 0) {
+    if (st.evCount <= 3) {
+      const cy = L.portrait ? L.horizon - 150 : Math.max(120, L.horizon - 170), s = stare ? 1 : 0.86 + Math.sin(time * 24) * 0.05;
+      ctx.save(); ctx.translate(VW / 2, cy); ctx.rotate(-0.04 + (stare ? 0 : Math.sin(time * 30) * 0.02)); ctx.scale(s, s);
+      txt('FREEZE', 0, 0, 62, stare ? C.red : '#ffd43b', 'center', C.ink);
+      txt(stare ? 'you are a bush' : 'they’re turning', 0, 44, 18, C.cream, 'center', C.ink);
+      ctx.restore();
+    } else {
+      const w = 92; ctx.fillStyle = stare ? C.red : '#ffd43b'; rr(fx - w / 2, top - 96, w, 28, 14); ctx.fill();
+      txt('FREEZE', fx, top - 81, 16, stare ? '#fff' : C.ink);
+    }
+  }
+  if (st.gust > 0 && st.phase === 'play') {
+    const dying = st.gust < 0.4, blink = dying ? (Math.sin(time * 40) > 0 ? 1 : 0.35) : 1, w = 176;
+    ctx.globalAlpha = blink; ctx.fillStyle = dying ? '#ffd43b' : '#3f8a45'; rr(fx - w / 2 + 20, top - 100, w, 30, 15); ctx.fill();
+    txt(dying ? 'WIND DYING…' : 'WIND COVER · GO', fx + 20, top - 84, 16, dying ? C.ink : '#fff'); ctx.globalAlpha = 1;
+  }
+  // onboarding hint
+  const showHint = st.phase === 'play' && !alertState && st.stun <= 0 && (st.t < SAFE_SECONDS || !st.moved || st.idleT > 3.5);
+  if (showHint) {
+    const cy = L.portrait ? L.hedgeBot + 84 : Math.max(118, L.horizon - 170), cx = VW / 2;
+    const a = clamp(st.t / 0.4, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(42,28,18,0.78)'; rr(cx - 170, cy - 40, 340, 80, 18); ctx.fill();
+    drawHintIcon(scheme, cx - 122, cy, time);
+    txt('WIGGLE TO WADDLE', cx + 38, cy - 13, 21, '#ffd43b');
+    txt(SCHEME_HINT[scheme], cx + 38, cy + 15, 15, C.cream, 'center', null, 500);
+    ctx.globalAlpha = 1;
+  }
+  // suspicion meter + strikes
+  const mw = Math.min(220, VW - 150), mx = VW / 2 - mw / 2 - 20, my = VH - 58;
+  const jig = st.danger > 0.1 ? Math.sin(time * 70) * 2.5 : 0;
+  ctx.save(); ctx.translate(jig, 0);
+  ctx.fillStyle = 'rgba(42,28,18,0.8)'; rr(mx - 38, my - 16, mw + 50, 32, 16); ctx.fill();
+  const open = 0.35 + 0.65 * Math.max(st.suspicion, st.danger);                       // the eye opens as it fills
+  ctx.fillStyle = C.cream; ctx.beginPath(); ctx.moveTo(mx - 30, my); ctx.quadraticCurveTo(mx - 18, my - 12 * open, mx - 6, my); ctx.quadraticCurveTo(mx - 18, my + 12 * open, mx - 30, my); ctx.fill();
+  circ(mx - 18, my, 4.5 * open, C.ink);
+  ctx.fillStyle = 'rgba(255,241,214,0.22)'; rr(mx, my - 6, mw, 12, 6); ctx.fill();
+  if (st.suspicion > 0.01) { ctx.fillStyle = st.suspicion > 0.66 ? C.red : st.suspicion > 0.33 ? C.orange : '#ffd43b'; rr(mx, my - 6, Math.max(12, mw * Math.min(1, st.suspicion)), 12, 6); ctx.fill(); }
+  ctx.restore();
+  // strikes: three tail feathers, plucked one by one
+  for (let i = 0; i < MAX_STRIKES; i++) {
+    const x = mx + mw + 36 + i * 20, lost = i >= MAX_STRIKES - st.strikes;
+    ctx.save(); ctx.translate(x, my + 10); ctx.rotate((i - 1) * 0.22);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-8, -15, 0, -26); ctx.quadraticCurveTo(8, -15, 0, 0);
+    if (lost) { ctx.strokeStyle = 'rgba(255,241,214,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.fillStyle = i % 2 ? C.orange : C.cream; ctx.fill(); circ(0, -20, 2.4, C.red); }
+    ctx.restore();
+  }
+  // progress strip: podium → gate
+  const pw = Math.min(VW - 60, 420), px = VW / 2 - pw / 2, py = VH - 20, u = clamp(st.dist / GATE_FT, 0, 1);
+  ctx.fillStyle = 'rgba(42,28,18,0.55)'; rr(px, py - 3, pw, 6, 3); ctx.fill();
+  ctx.fillStyle = '#ffd43b'; rr(px, py - 3, Math.max(6, pw * u), 6, 3); ctx.fill();
+  ctx.fillStyle = '#c9744a'; ctx.fillRect(px + pw - 3, py - 10, 6, 16); ctx.fillStyle = C.cream; ctx.fillRect(px + pw - 4, py - 12, 8, 3);
+  drawFan(px + pw * u, py + 5, 15, Math.sin(st.walk) * 0.2 * st.move, 1.2, PAL_FEATHERS, 5);
+  // popups
+  for (const p of st.pops) {
+    const a = clamp(p.life / 0.25, 0, 1), s = 1 + clamp((p.max - p.life) / 0.12, 0, 1) * 0 + Math.max(0, 0.12 - (p.max - p.life)) * 4;
+    ctx.globalAlpha = a; txt(p.text, clamp(p.x, 60, VW - 60), p.y, p.size * s, p.color, 'center', C.ink); ctx.globalAlpha = 1;
+  }
+  // end: the net, then the stamp. He is pardoned either way.
+  if (st.phase === 'end') {
+    const el = END_SECONDS - st.endT;
+    if (st.endKind === 'caught') {
+      const k = clamp(el / 0.35, 0, 1), e = 1 - (1 - k) ** 3, ny = lerp(-80, top - 40, e);
+      ctx.strokeStyle = '#8b5e3c'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(fx - 54, ny - 6); ctx.lineTo(fx - 170, ny - 150); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,241,214,0.4)'; ctx.beginPath(); ctx.moveTo(fx - 56, ny); ctx.quadraticCurveTo(fx, ny - 86, fx + 62, ny); ctx.lineTo(fx + 62, ny + 62); ctx.lineTo(fx - 56, ny + 62); ctx.fill();
+      ctx.strokeStyle = C.cream; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let i = -3; i <= 3; i++) { ctx.moveTo(fx + 3 + i * 17, ny + 62); ctx.quadraticCurveTo(fx + 3 + i * 14, ny - 30, fx + 3, ny - 43); }
+      for (let j = 0; j < 4; j++) { ctx.moveTo(fx - 56, ny + 62 - j * 22); ctx.lineTo(fx + 62, ny + 62 - j * 22); }
+      ctx.stroke();
+      ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(fx - 56, ny + 62); ctx.lineTo(fx - 56, ny); ctx.quadraticCurveTo(fx, ny - 86, fx + 62, ny); ctx.lineTo(fx + 62, ny + 62); ctx.stroke();
+    }
+    if (el > 0.7) {
+      const k = clamp((el - 0.7) / 0.16, 0, 1), s = lerp(2.4, 1, k), cy = L.portrait ? L.horizon - 150 : Math.max(120, L.horizon - 160);
+      const words = st.endKind === 'escaped' ? ['FREE BIRD', 'still pardoned'] : ['PARDONED', 'ANYWAY'];
+      ctx.save(); ctx.translate(VW / 2, cy); ctx.rotate(-0.1); ctx.scale(s, s); ctx.globalAlpha = k;
+      ctx.fillStyle = 'rgba(255,250,240,0.94)'; rr(-150, -62, 300, 124, 14); ctx.fill();
+      ctx.strokeStyle = C.red; ctx.lineWidth = 5; rr(-142, -54, 284, 108, 10); ctx.stroke(); ctx.lineWidth = 2; rr(-134, -46, 268, 92, 7); ctx.stroke();
+      txt(words[0], 0, -17, 44, C.red);
+      txt(words[1], 0, 25, st.endKind === 'escaped' ? 24 : 36, C.red);
+      ctx.restore();
+    }
+  }
+  if (st.flash > 0.02) { ctx.fillStyle = `rgba(255,255,255,${0.55 * st.flash})`; ctx.fillRect(0, 0, VW, VH); }
+  if (permPending) { ctx.fillStyle = 'rgba(20,14,10,0.6)'; ctx.fillRect(0, 0, VW, VH); txt('Allow motion to play by shaking', VW / 2, VH / 2, 18, C.cream); }
+}
+
+function render(scheme) {
+  const time = st.time, cam = st.dist * PX_PER_FT;
+  ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
+  ctx.save();
+  if (st.shake > 0) ctx.translate(Math.sin(time * 90) * 7 * st.shake, Math.cos(time * 77) * 5 * st.shake);
+  drawBack(time, cam);
+  drawPodium(L.fx - cam - 66, time);
+  drawGate(time, cam, false);
+  for (const w of st.watchers) drawWatcher(w, time);
+  drawFeathers(time);
+  drawHedge(time, cam);
+  drawForeground(time, cam);
+  drawGate(time, cam, true);
+  drawParts();
+  drawWatch(time);
+  drawGust(time);
+  ctx.restore();
+  drawUI(time, scheme);
+}
+
+Hype.init({
+  slug: 'into-the-bushes',
+  title: 'Into the Bushes',
+  emoji: '🦃',
+  date: 'Nov 24, 2026',
+  news: 'At the White House turkey pardon only Freedom showed up. Where was the other bird? The president, to the crowd: “Feathers ran into the bushes.” He got pardoned anyway.',
+  howto: [
+    '🦃 You are Feathers. <b>Wiggle to waddle</b>: shake your phone, scribble on the screen, wiggle the mouse or mash Space.',
+    '👀 Somebody turns around? <b>Freeze.</b> Three gobbles and you’re netted.',
+    '🌽 Corn is free feet. 🍃 Wind covers your rustling, until it doesn’t.',
+    '🚪 Garden gate at 300 ft. The ceremony runs 60 seconds.',
+  ],
+  onStart: start,
+});
+})();
+</script>
+</body>
+</html>

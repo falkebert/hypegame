@@ -1,0 +1,1522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Rope Duty</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  html, body { background: #140d2a; }
+  body.hype-game { -webkit-touch-callout: none; }
+  #c {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; -webkit-touch-callout: none;
+    -webkit-user-select: none; user-select: none; outline: none;
+  }
+  .hype-hud span { min-width: 76px; text-align: center; font-variant-numeric: tabular-nums; }
+  .hype-overlay { background: rgba(12, 8, 26, .8); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud"><span id="hudTime">0.0 s</span></div>
+<script src="../../shared/hype.js"></script>
+<script>
+(function () {
+'use strict';
+
+// ======================================================================
+// TUNABLES. Pairs [a, b] ramp linearly from round start to RAMP_TIME.
+// ======================================================================
+const TUNE = {
+  // --- handles / reach ---
+  HANDLE_R: 38,            // handle radius in CSS px (76 px diameter)
+  MIN_DIST: 94,            // minimum centre-to-centre distance between handles, px
+  GRAB_PAD: 10,            // extra px around a handle in which a finger grabs it
+  STAY_PAD: 20,            // extra px before a holding finger counts as "slid off"
+  MAX_ROPES_TOUCH: 4,      // rope cap when playing with fingers
+  MAX_ROPES_KEYS: 5,       // rope cap when playing with the keyboard
+
+  // --- lift meter (percent, 100 = the pigeon leaves) ---
+  START_LIFT: 20,          // lift at round start
+  CALM_TIME: 2,            // seconds at the start in which lift cannot rise
+  FREE_RATE: [13, 20],     // lift %/s added per free rope
+  SINK_RATE: [7, 3.5],     // lift %/s lost while every rope is held
+  LIFT_FLOOR: [0, 30],     // the storm's baseline: lift never sinks below this (ramps with the storm)
+  WRONG_KEY_AFTER: 0.6,    // s a key that belongs to no rope may be held before it counts as half a free rope
+  RAMP_TIME: 60,           // s until the storm is at its pre-final level; the announcement comes here
+  FINAL_BASE: 1.0,         // after RAMP_TIME lift rises even with all ropes held (%/s) ...
+  FINAL_RAMP: 0.13,        // ... plus this much more per second (ends great rounds in the 60-90 s range)
+
+  // --- new ropes ---
+  ROPE_FIRST_AT: 13,       // s until rope 3 drops
+  ROPE_EVERY: 11,          // s between further ropes
+  ROPE_FALL: 1.1,          // s the handle takes to fall (the telegraph)
+  ROPE_GRACE: 1.7,         // s after landing before the new rope counts as free
+
+  // --- events (gusts and lightning) ---
+  FIRST_EVENT_AT: 5.5,     // s until the first gust
+  EVENT_GAP: [5.0, 2.8],   // s between events
+  EVENT_GAP_FINAL: 2.2,    // s between events after RAMP_TIME
+  OVERLAP_AFTER: 30,       // s after which a second event may overlap the first
+  OVERLAP_CHANCE: [0.2, 0.45], // chance of an overlapping event (ramps), final level uses OVERLAP_FINAL
+  OVERLAP_FINAL: 0.65,
+  FIRST_TIME_EXTRA: 0.7,   // extra telegraph seconds on the first gust and the first lightning
+
+  GUST_TELE: [0.8, 0.5],   // s the wind arrow shows before handles start moving
+  SLIDE_TIME: [1.15, 0.8], // s a slide takes (touch)
+  SLIDE_DIST: [46, 86],    // px a handle slides (touch): one finger width to two
+  SLIDE_MIN: 36,           // px: a handle with less room than this stays put in a gust
+  VARIED_GUST_AFTER: 20,   // s after which handles slide different distances in one gust
+  SWAP_TELE: [1.0, 0.65],  // s the key cap telegraphs before it flips (keyboard)
+  SWAP_GRACE: 0.55,        // s after the flip before the rope counts as free
+  DOUBLE_SWAP_AFTER: 35,   // s after which a gust may flip two key caps at once
+
+  BOLT_WARN: [0.8, 0.6],   // s of warning before the strike
+  BOLT_STRIKE: 0.6,        // s the strike lasts: the rope must be free for this window
+  BOLT_TOLERANCE: 0.1,     // s at the start of the strike that are forgiven
+  BOLT_REGRAB: 0.55,       // s after the strike before the rope counts as free
+  ZAP_LIFT: 15,            // lift % added when you hold through a strike
+  DOUBLE_BOLT_CHANCE: 0.4, // final level, 4+ ropes: chance that two ropes get struck together
+
+  DEPART_TIME: 3.8,        // s of the pigeon's exit before the result shows
+};
+
+const KEYS = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL'];
+const KEY_U = [0.02, 0.17, 0.32, 0.46, 0.60, 0.78, 0.96];   // rough left-to-right spot of each key
+const keyLabel = (code) => code.slice(3);
+const TAU = Math.PI * 2;
+const rand = Hype.rand, pick = Hype.pick, clamp = Hype.clamp, shuffle = Hype.shuffle;
+const lerp = (a, b, u) => a + (b - a) * u;
+const ease = (u) => u * u * (3 - 2 * u);
+const FONT = "'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace";
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const hudTime = document.getElementById('hudTime');
+
+const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
+let mode = coarse ? 'touch' : 'keys';     // active control scheme: 'touch' | 'keys'
+
+let W = 0, H = 0, dpr = 1, S = 1, R = TUNE.HANDLE_R, streetY = 0;
+let zone = null, col = null;
+let bg = null, neon = [], windowsLit = [];
+let st = null;                            // round state
+let clock = 0;                            // free-running animation clock (s)
+const pointers = new Map();               // pointerId -> {id, x, y, type, h}
+const keysDown = new Set();               // e.code of held home-row keys
+
+// mood (independent of the round)
+const rain = [], leaves = [], brollies = [], ripples = [], clouds = [];
+let cart = null, wind = { x: 0.25, y: 0 }, windTarget = { x: 0.25, y: 0 }, skyFlash = 0, brollyT = 3;
+
+// ----------------------------------------------------------------------
+// layout
+// ----------------------------------------------------------------------
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function computeZone() {
+  const colW = mode === 'keys' ? Math.min(W - 16, 640) : Math.min(W, 460);
+  col = { l: (W - colW) / 2, r: (W + colW) / 2, w: colW };
+  zone = { l: col.l + R + 12, r: col.r - R - 12, t: Math.min(H * 0.66, H - 270) + R * 0.5, b: H - R - 34 };
+  if (zone.b < zone.t + 70) zone.t = zone.b - 70;
+  if (zone.r < zone.l + 100) { zone.l = W / 2 - 50; zone.r = W / 2 + 50; }
+}
+
+function remapHandles(old) {
+  if (!st || !old) return;
+  // a relayout cancels running slides: nobody should chase a handle through a resize
+  st.events = st.events.filter((e) => e.type !== 'gust');
+  for (const h of st.handles) {
+    h.slide = null;
+    const u = clamp((h.x - old.l) / Math.max(1, old.r - old.l), 0, 1), v = clamp((h.y - old.t) / Math.max(1, old.b - old.t), 0, 1);
+    h.x = lerp(zone.l, zone.r, u); h.y = lerp(zone.t, zone.b, v);
+    if (h.state === 'falling') { h.lx = h.x; h.ly = h.y; }
+  }
+  // repair spacing if the new zone squeezed handles together
+  for (let i = 1; i < st.handles.length; i++) {
+    const h = st.handles[i], before = st.handles.slice(0, i);
+    if (before.some((o) => Math.hypot(o.x - h.x, o.y - h.y) < TUNE.MIN_DIST)) {
+      const s = pickSpot(before);
+      if (s) { h.x = s.x; h.y = s.y; if (h.state === 'falling') { h.lx = s.x; h.ly = s.y; } }
+    }
+  }
+}
+
+function layout() {
+  const old = zone ? Object.assign({}, zone) : null;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(240, window.innerWidth); H = Math.max(320, window.innerHeight);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  S = clamp(Math.min(W / 390, H / 780), 0.72, 1.35);
+  R = W < 350 ? 35 : TUNE.HANDLE_R;
+  streetY = Math.round(H * 0.6);
+  computeZone();
+  remapHandles(old);
+  buildBackdrop();
+  seedMood();
+}
+
+function setMode(m) {
+  if (m === mode) return;
+  const old = Object.assign({}, zone);
+  mode = m;
+  computeZone();
+  remapHandles(old);
+  if (st) { st.schemeT = 0; st.keyIdle = {}; }
+}
+
+// ----------------------------------------------------------------------
+// static backdrop: dusk sky, skyline, brownstones, wet street
+// ----------------------------------------------------------------------
+function buildBackdrop() {
+  bg = document.createElement('canvas');
+  bg.width = cv.width; bg.height = cv.height;
+  const g = bg.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const rnd = mulberry(20261125);
+  neon = []; windowsLit = [];
+
+  // sky: violet down to teal at the horizon
+  let gr = g.createLinearGradient(0, 0, 0, streetY);
+  gr.addColorStop(0, '#1c1140'); gr.addColorStop(0.42, '#3b2470'); gr.addColorStop(0.78, '#2a5b78'); gr.addColorStop(1, '#2f8a86');
+  g.fillStyle = gr; g.fillRect(0, 0, W, streetY + 2);
+  // last light behind the roofs
+  gr = g.createRadialGradient(W * 0.5, streetY, 10, W * 0.5, streetY, Math.max(W * 0.7, 300));
+  gr.addColorStop(0, 'rgba(255,170,120,.30)'); gr.addColorStop(0.5, 'rgba(120,220,200,.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, streetY);
+
+  // far skyline
+  let x = -20;
+  while (x < W + 20) {
+    const w = (26 + rnd() * 44) * S, h = (120 + rnd() * 170) * S;
+    g.fillStyle = 'rgba(52,40,104,.85)';
+    g.fillRect(x, streetY - h, w, h);
+    if (rnd() < 0.3) g.fillRect(x + w * 0.42, streetY - h - 26 * S, 3, 26 * S);   // antenna
+    g.fillStyle = 'rgba(255,214,150,.35)';
+    for (let i = 0; i < 9; i++) g.fillRect(x + 4 + rnd() * (w - 10), streetY - h + 8 + rnd() * (h - 60 * S), 3, 4);
+    x += w + rnd() * 10;
+  }
+
+  // near row of brownstones
+  x = -30 * S;
+  let n = 0;
+  while (x < W + 30) {
+    const w = (62 + rnd() * 34) * S, h = (84 + rnd() * 62) * S, top = streetY - h;
+    const shade = ['#1b1034', '#22143c', '#170d2c'][n % 3];
+    g.fillStyle = shade; g.fillRect(x, top, w, h + 4);
+    g.fillStyle = '#31204f'; g.fillRect(x - 3, top - 5 * S, w + 6, 7 * S);      // cornice
+    g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(x, top, 3, h);
+    // water tower on some roofs
+    if (rnd() < 0.34) {
+      const tx = x + w * (0.3 + rnd() * 0.4), tw = 20 * S, th = 22 * S, ty = top - 5 * S;
+      g.fillStyle = '#150c28';
+      g.fillRect(tx - tw * 0.4, ty - 12 * S, 2.5, 12 * S); g.fillRect(tx + tw * 0.4 - 2.5, ty - 12 * S, 2.5, 12 * S);
+      g.fillRect(tx - tw / 2, ty - 12 * S - th, tw, th);
+      g.beginPath(); g.moveTo(tx - tw / 2 - 2, ty - 12 * S - th); g.lineTo(tx, ty - 12 * S - th - 11 * S); g.lineTo(tx + tw / 2 + 2, ty - 12 * S - th); g.fill();
+    }
+    // windows
+    const cols = Math.max(2, Math.floor(w / (22 * S))), rows = Math.max(2, Math.floor((h - 34 * S) / (26 * S)));
+    const cw = w / cols;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const wx = x + c * cw + cw / 2 - 5 * S, wy = top + 12 * S + r * 26 * S, ww = 10 * S, wh = 15 * S;
+      const lit = rnd() < 0.42;
+      g.fillStyle = lit ? (rnd() < 0.3 ? '#ff9d5c' : '#ffc76e') : '#0d0820';
+      g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(wx + ww / 2 - 0.5, wy, 1, wh);
+      if (lit) windowsLit.push({ x: wx, y: wy, w: ww, h: wh, ph: rnd() * 10, tw: rnd() < 0.25 });
+    }
+    // stoop + door
+    g.fillStyle = '#0f0822'; g.fillRect(x + w * 0.38, streetY - 24 * S, w * 0.24, 24 * S);
+    g.fillStyle = '#2b1c47'; g.fillRect(x + w * 0.3, streetY - 6 * S, w * 0.4, 6 * S);
+    // neon shop light on some ground floors
+    if (rnd() < 0.55) {
+      const c = ['#ff4fa3', '#35e0d0', '#ffb347', '#b58cff'][Math.floor(rnd() * 4)];
+      const nx = x + w * (0.1 + rnd() * 0.12), nw = w * 0.2;
+      g.save(); g.shadowColor = c; g.shadowBlur = 14; g.fillStyle = c;
+      g.fillRect(nx, streetY - 30 * S, nw, 5 * S); g.restore();
+      neon.push({ x: nx + nw / 2, w: nw, c: c, ph: rnd() * 6 });
+    }
+    x += w + 2; n++;
+  }
+
+  // wet street
+  gr = g.createLinearGradient(0, streetY, 0, H);
+  gr.addColorStop(0, '#1d1438'); gr.addColorStop(0.25, '#161033'); gr.addColorStop(1, '#0c1a2a');
+  g.fillStyle = gr; g.fillRect(0, streetY, W, H - streetY);
+  g.fillStyle = 'rgba(120,230,215,.14)'; g.fillRect(0, streetY, W, 2);
+  // kerb + lane sheen
+  g.fillStyle = 'rgba(255,255,255,.035)';
+  for (let i = 0; i < 26; i++) { const yy = streetY + 14 + rnd() * (H - streetY - 20); g.fillRect(rnd() * W, yy, 30 + rnd() * 90, 1.5); }
+}
+
+function seedMood() {
+  rain.length = 0; leaves.length = 0; clouds.length = 0;
+  const nRain = Math.round(clamp(W * H / 5200, 60, 190));
+  for (let i = 0; i < nRain; i++) rain.push({ x: Math.random() * (W + 200) - 100, y: Math.random() * H, v: rand(620, 980), l: rand(10, 22), k: Math.random() });
+  for (let i = 0; i < 16; i++) leaves.push({ x: Math.random() * W, y: Math.random() * H, r: rand(3, 6), a: Math.random() * TAU, s: rand(0.6, 1.4), c: pick(['#ff9d5c', '#ffb347', '#e0683c', '#c9a23e']), k: Math.random() });
+  const nC = Math.max(6, Math.round(W / 120));
+  for (let i = 0; i < nC; i++) clouds.push({ x: (i / nC) * (W + 300) - 150, y: rand(-20, 46) * S, r: rand(70, 130) * S, v: rand(8, 22), ph: Math.random() * 6 });
+}
+
+// ----------------------------------------------------------------------
+// round state
+// ----------------------------------------------------------------------
+let handleSeq = 0;
+function makeHandle(x, y, key) {
+  return {
+    id: handleSeq++, x, y, key,
+    state: 'ready',           // 'ready' | 'falling'
+    fall: 0, lx: x, ly: y,    // fall progress and landing spot
+    grace: 0,                 // s during which a free handle is not counted
+    ptr: null, held: false, glow: 0, freeT: 0,
+    slide: null, bolt: null, swap: null, flip: 0, land: 0, zapT: 0,
+    ph: Math.random() * TAU,
+  };
+}
+
+function newRound(phase) {
+  pointers.clear(); keysDown.clear();
+  st = {
+    phase,                    // 'idle' | 'play' | 'depart' | 'over'
+    t: 0, lift: TUNE.START_LIFT, dispLift: TUNE.START_LIFT, liftRate: 0,
+    handles: [], events: [], popups: [], parts: [],
+    nextEventAt: TUNE.FIRST_EVENT_AT, nextRopeAt: TUNE.ROPE_FIRST_AT, pending: null,
+    eventCount: 0, lastType: null, lastDir: -1,
+    gusts: 0, zaps: 0, dodges: 0, maxRopes: 2,
+    seenGust: false, seenBolt: false, announced: false, annT: 0,
+    heldAllOnce: false, schemeT: 0, keyIdle: {}, wrongKeys: [],
+    caption: null, shake: 0, flash: 0, alarmT: 0, cooT: 0, wasFree: true,
+    departT: 0, score: 0, ended: false,
+    px: W / 2, py: H * 0.3, prot: 0, bulge: 0, hat: 0,
+  };
+  const v = mode === 'keys' ? 0.5 : 0.7, u = mode === 'keys' ? 0.3 : 0.14;
+  st.handles.push(makeHandle(lerp(zone.l, zone.r, u), lerp(zone.t, zone.b, v), 'KeyF'));
+  st.handles.push(makeHandle(lerp(zone.l, zone.r, 1 - u), lerp(zone.t, zone.b, v), 'KeyJ'));
+  cart = null;
+  hudTime.textContent = '0.0 s';
+}
+
+const ramp = (pair) => lerp(pair[0], pair[1], clamp(st.t / TUNE.RAMP_TIME, 0, 1));
+const isFinal = () => st.t >= TUNE.RAMP_TIME;
+const maxRopes = () => (mode === 'keys' ? TUNE.MAX_ROPES_KEYS : TUNE.MAX_ROPES_TOUCH);
+
+function pickSpot(others) {
+  let best = null;
+  for (let i = 0; i < 110; i++) {
+    const x = rand(zone.l, zone.r), y = rand(zone.t, zone.b);
+    let m = Infinity;
+    for (const o of others) {
+      const ox = o.slide ? o.slide.x1 : o.x, oy = o.slide ? o.slide.y1 : o.y;
+      m = Math.min(m, Math.hypot(x - ox, y - oy), Math.hypot(x - o.x, y - o.y));
+    }
+    if (m < TUNE.MIN_DIST + 6) continue;
+    const sc = Math.min(m, 170) + Math.random() * 14;
+    if (!best || sc > best.sc) best = { x, y, sc };
+  }
+  return best;
+}
+
+function freeKeys() {
+  const used = new Set(st.handles.map((h) => h.key));
+  for (const e of st.events) if (e.type === 'swap') for (const it of e.items) used.add(it.key);
+  return KEYS.filter((k) => !used.has(k));
+}
+function keyNear(x) {
+  const u = clamp((x - zone.l) / Math.max(1, zone.r - zone.l), 0, 1), fk = freeKeys();
+  let best = fk[0], bd = 9;
+  for (const k of fk) { const d = Math.abs(KEY_U[KEYS.indexOf(k)] - u); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+
+function popup(x, y, text, color, size, dur) {
+  st.popups.push({ x, y, text, color: color || '#fff', size: size || 16, t: 0, dur: dur || 1.1 });
+}
+function burst(x, y, n, color, speed, life) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, v = rand(0.3, 1) * (speed || 160);
+    st.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: rand(0.5, 1) * (life || 0.6), t: 0, c: color, r: rand(1.5, 3.5) });
+  }
+}
+function caption(text, dur, color) { st.caption = { text, t: 0, dur, color: color || '#ffd43b' }; }
+
+// ----------------------------------------------------------------------
+// ropes dropping in
+// ----------------------------------------------------------------------
+function dropRope() {
+  const spot = pickSpot(st.handles);
+  if (!spot) return false;
+  const h = makeHandle(spot.x, spot.y, keyNear(spot.x));
+  h.state = 'falling'; h.fall = 0; h.lx = spot.x; h.ly = spot.y;
+  st.handles.push(h);
+  st.maxRopes = Math.max(st.maxRopes, st.handles.length);
+  Hype.tone(900, 0.5, 'sine', 0.05, 240);
+  popup(st.px, st.py + 120 * S, 'rope ' + st.handles.length + ' incoming', '#ffe9a8', 16, 1.3);
+  return true;
+}
+
+// ----------------------------------------------------------------------
+// events
+// ----------------------------------------------------------------------
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.78, 0.62], [-0.78, 0.62], [0.78, -0.62], [-0.78, -0.62]];
+function room(h, d) {
+  let r = 1e9;
+  if (d[0] > 0) r = Math.min(r, (zone.r - h.x) / d[0]); else if (d[0] < 0) r = Math.min(r, (zone.l - h.x) / d[0]);
+  if (d[1] > 0) r = Math.min(r, (zone.b - h.y) / d[1]); else if (d[1] < 0) r = Math.min(r, (zone.t - h.y) / d[1]);
+  return Math.max(0, r);
+}
+function movesValid(moves, still) {
+  const us = [0.25, 0.5, 0.75, 1];
+  for (const u of us) {
+    const pts = moves.map((m) => [lerp(m.x0, m.x1, u), lerp(m.y0, m.y1, u)]).concat(still.map((h) => [h.x, h.y]));
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      if (Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) < TUNE.MIN_DIST) return false;
+    }
+  }
+  return true;
+}
+
+function spawnGustTouch(extra) {
+  const hs = st.handles;
+  if (!hs.length || hs.some((h) => h.state !== 'ready' || h.slide)) return false;
+  const maxD = ramp(TUNE.SLIDE_DIST), varied = st.t > TUNE.VARIED_GUST_AFTER;
+  // pick the wind direction that lets the most fingers travel
+  const opts = [];
+  DIRS.forEach((d, i) => {
+    if (i === st.lastDir) return;
+    const rooms = hs.map((h) => Math.min(maxD, room(h, d)));
+    opts.push({ d, i, rooms, movers: rooms.filter((r) => r >= TUNE.SLIDE_MIN).length, total: rooms.reduce((x, y) => x + y, 0) });
+  });
+  opts.sort((x, y) => y.movers - x.movers || y.total - x.total);
+  if (!opts.length || !opts[0].movers) return false;
+  const ch = pick(opts.filter((o) => o.movers === opts[0].movers).slice(0, 3));
+  const common = Math.min.apply(null, ch.rooms.filter((r) => r >= TUNE.SLIDE_MIN));
+  let moves = null;
+  for (let tries = 0; tries < 14 && !moves; tries++) {
+    const cand = [], still = [];
+    hs.forEach((h, k) => {
+      let di = ch.rooms[k] < TUNE.SLIDE_MIN ? 0 : (varied ? Math.max(TUNE.SLIDE_MIN, ch.rooms[k] * rand(0.6, 1)) : common);
+      if (tries > 0 && Math.random() < 0.12 * tries) di = 0;          // crowded: let fewer handles travel
+      if (di > 0) cand.push({ h, x0: h.x, y0: h.y, x1: h.x + ch.d[0] * di, y1: h.y + ch.d[1] * di }); else still.push(h);
+    });
+    if (cand.length && movesValid(cand, still)) moves = cand;
+  }
+  if (!moves) return false;
+  const e = { type: 'gust', t: 0, tele: ramp(TUNE.GUST_TELE) + extra, dur: ramp(TUNE.SLIDE_TIME), dir: ch.d, moves, done: false };
+  for (const m of moves) m.h.slide = m;
+  st.lastDir = ch.i;
+  st.events.push(e);
+  windTarget = { x: ch.d[0] * 1.6, y: ch.d[1] };
+  Hype.tone(240, e.tele + 0.5, 'sine', 0.05, 620);
+  Hype.tone(130, e.tele + 0.6, 'triangle', 0.04, 300);
+  if (!st.seenGust) { st.seenGust = true; caption('SLIDE', e.tele + e.dur, '#8ff3e6'); }
+  return true;
+}
+
+function spawnGustKeys(extra) {
+  const cand = st.handles.filter((h) => h.state === 'ready' && !h.bolt && !h.swap && h.grace <= 0);
+  const fk = shuffle(freeKeys());
+  if (!cand.length || !fk.length) return false;
+  const count = (st.t > TUNE.DOUBLE_SWAP_AFTER && cand.length >= 3 && fk.length >= 2 && Math.random() < 0.4) ? 2 : 1;
+  const items = shuffle(cand).slice(0, count).map((h, i) => ({ h, key: fk[i] }));
+  const dir = Math.random() < 0.5 ? [1, 0] : [-1, 0];
+  const e = { type: 'swap', t: 0, tele: ramp(TUNE.SWAP_TELE) + extra, dir, items, done: false };
+  for (const it of items) it.h.swap = it;
+  st.events.push(e);
+  windTarget = { x: dir[0] * 1.6, y: 0 };
+  Hype.tone(240, e.tele + 0.4, 'sine', 0.05, 620);
+  if (!st.seenGust) { st.seenGust = true; caption('NEW KEY', e.tele + 0.6, '#8ff3e6'); }
+  return true;
+}
+
+function spawnBolt(extra) {
+  const active = st.events.filter((e) => e.type === 'bolt').length;
+  const ready = st.handles.filter((h) => h.state === 'ready');
+  if (active >= Math.max(1, ready.length - 2) && active > 0) return false;
+  if (ready.length < 2) return false;
+  let cand = ready.filter((h) => !h.bolt && !h.swap && h.grace <= 0);
+  if (st.t < TUNE.OVERLAP_AFTER + 15) { const calm = cand.filter((h) => !h.slide); if (calm.length) cand = calm; }
+  if (!cand.length) return false;
+  const h = pick(cand);
+  const e = { type: 'bolt', t: 0, warn: ramp(TUNE.BOLT_WARN) + extra, strike: TUNE.BOLT_STRIKE, h, zapped: false, struck: false, done: false, seed: Math.random() * 99 };
+  h.bolt = e;
+  st.events.push(e);
+  [0, 90, 180].forEach((ms, i) => setTimeoutSafe(() => Hype.tone(1500 + i * 260, 0.045, 'square', 0.04), ms));
+  if (!st.seenBolt) { st.seenBolt = true; caption('LET GO', e.warn + e.strike, '#ffe14d'); }
+  return true;
+}
+
+// timeouts that die with the round they were started in
+function setTimeoutSafe(fn, ms) { const mine = st; setTimeout(() => { if (st === mine && st.phase === 'play') fn(); }, ms); }
+
+function spawnEvent(type) {
+  const first = type === 'gust' ? !st.seenGust : !st.seenBolt;
+  const extra = first ? TUNE.FIRST_TIME_EXTRA : 0;
+  let ok = false;
+  if (type === 'gust') ok = mode === 'keys' ? spawnGustKeys(extra) : spawnGustTouch(extra);
+  else {
+    ok = spawnBolt(extra);
+    if (ok && isFinal() && st.handles.length >= 4 && Math.random() < TUNE.DOUBLE_BOLT_CHANCE) spawnBolt(0);
+  }
+  if (ok) { st.eventCount++; st.lastType = type; }
+  return ok;
+}
+
+function direct(dt) {
+  // new ropes
+  if (st.t >= st.nextRopeAt) {
+    const gustOn = st.events.some((e) => e.type === 'gust');
+    if (st.handles.length >= maxRopes()) st.nextRopeAt = st.t + 2;
+    else if (gustOn) st.nextRopeAt = st.t + 0.3;
+    else st.nextRopeAt = dropRope() ? st.t + TUNE.ROPE_EVERY : st.t + 1.5;
+  }
+  // overlapping follow-up
+  if (st.pending && st.t >= st.pending.at) { spawnEvent(st.pending.type); st.pending = null; }
+  // main event beat
+  if (st.t >= st.nextEventAt) {
+    const falling = st.handles.some((h) => h.state === 'falling');
+    let type;
+    if (st.eventCount === 0) type = 'gust';
+    else if (st.eventCount === 1) type = 'bolt';
+    else type = Math.random() < 0.62 ? (st.lastType === 'gust' ? 'bolt' : 'gust') : st.lastType;
+    if (type === 'gust' && (falling || st.events.some((e) => e.type === 'gust' || e.type === 'swap'))) type = st.eventCount < 2 ? null : 'bolt';
+    if (type === null) { st.nextEventAt = st.t + 0.4; return; }
+    let ok = spawnEvent(type);
+    if (!ok) ok = spawnEvent(type === 'gust' ? 'bolt' : 'gust');
+    if (!ok) { st.nextEventAt = st.t + 0.5; return; }
+    const gap = isFinal() ? TUNE.EVENT_GAP_FINAL : ramp(TUNE.EVENT_GAP);
+    st.nextEventAt = st.t + gap * rand(0.86, 1.14);
+    if (st.t > TUNE.OVERLAP_AFTER) {
+      const ch = isFinal() ? TUNE.OVERLAP_FINAL : ramp(TUNE.OVERLAP_CHANCE);
+      if (Math.random() < ch) st.pending = { at: st.t + rand(0.35, 0.7), type: st.lastType === 'gust' ? 'bolt' : 'gust' };
+    }
+  }
+  // the announcement
+  if (!st.announced && st.t >= TUNE.RAMP_TIME) {
+    st.announced = true; st.annT = 5.5;
+    Hype.tone(784, 0.25, 'triangle', 0.09); setTimeoutSafe(() => Hype.tone(622, 0.4, 'triangle', 0.09), 260);
+    st.shake = Math.max(st.shake, 5);
+  }
+}
+
+function zap(e) {
+  const h = e.h;
+  e.zapped = true; st.zaps++;
+  st.lift = Math.min(100, st.lift + TUNE.ZAP_LIFT);
+  st.shake = 14; st.flash = 1; h.zapT = 0.6;
+  Hype.sfx('boom'); Hype.tone(1900, 0.25, 'sawtooth', 0.06, 200);
+  Hype.vibrate([70, 40, 150]);
+  popup(h.x, h.y - R - 46, 'ZAP  +' + TUNE.ZAP_LIFT + '%', '#ffe14d', 22, 1.3);
+  burst(h.x, h.y, 22, '#fff3a0', 320, 0.6);
+}
+
+function updateEvents(dt) {
+  for (const e of st.events) {
+    e.t += dt;
+    if (e.type === 'gust') {
+      const u = clamp((e.t - e.tele) / e.dur, 0, 1), k = ease(u);
+      for (const m of e.moves) { m.h.x = lerp(m.x0, m.x1, k); m.h.y = lerp(m.y0, m.y1, k); }
+      if (u >= 1) {
+        e.done = true; st.gusts++;
+        for (const m of e.moves) m.h.slide = null;
+        const kept = e.moves.every((m) => m.h.held);
+        if (kept) { popup(W / 2, zone.t - R - 34, 'smooth', '#8ff3e6', 18, 0.9); Hype.sfx('good'); }
+      }
+    } else if (e.type === 'swap') {
+      if (e.t >= e.tele) {
+        e.done = true; st.gusts++;
+        for (const it of e.items) {
+          it.h.key = it.key; it.h.swap = null; it.h.flip = 1;
+          it.h.grace = Math.max(it.h.grace, TUNE.SWAP_GRACE);
+          burst(it.h.x, it.h.y, 8, '#8ff3e6', 150, 0.4);
+        }
+        Hype.tone(520, 0.07, 'square', 0.05); Hype.tone(780, 0.09, 'square', 0.04);
+      }
+    } else if (e.type === 'bolt') {
+      const h = e.h;
+      if (!e.struck && e.t >= e.warn) {
+        e.struck = true; skyFlash = 1; st.shake = Math.max(st.shake, 6);
+        Hype.tone(95, 0.5, 'sawtooth', 0.09, 38);
+        ripples.push({ x: h.x, y: h.y, t: 0, big: true });
+      }
+      if (e.struck && !e.zapped && e.t >= e.warn + TUNE.BOLT_TOLERANCE && h.held) zap(e);
+      if (e.t >= e.warn + e.strike) {
+        e.done = true; h.bolt = null; h.grace = Math.max(h.grace, TUNE.BOLT_REGRAB);
+        if (!e.zapped) { st.dodges++; popup(h.x, h.y - R - 46, 'dodged', '#9dffb0', 18, 0.9); Hype.sfx('coin'); }
+      }
+    }
+  }
+  st.events = st.events.filter((e) => !e.done);
+}
+
+// ----------------------------------------------------------------------
+// input
+// ----------------------------------------------------------------------
+function bindPointers() {
+  for (const p of pointers.values()) {
+    if (p.h) {
+      const h = p.h;
+      if (h.state !== 'ready' || h.ptr !== p.id || Math.hypot(p.x - h.x, p.y - h.y) > R + TUNE.STAY_PAD) { if (h.ptr === p.id) h.ptr = null; p.h = null; }
+    }
+    if (!p.h) {
+      let best = null, bd = R + TUNE.GRAB_PAD;
+      for (const h of st.handles) {
+        if (h.state !== 'ready' || h.ptr !== null) continue;
+        const d = Math.hypot(p.x - h.x, p.y - h.y);
+        if (d <= bd) { bd = d; best = h; }
+      }
+      if (best) { best.ptr = p.id; p.h = best; }
+    }
+  }
+  // handles whose pointer vanished
+  for (const h of st.handles) if (h.ptr !== null && !pointers.has(h.ptr)) h.ptr = null;
+}
+
+function dropPointer(id) {
+  const p = pointers.get(id);
+  if (!p) return;
+  if (p.h && p.h.ptr === id) p.h.ptr = null;
+  pointers.delete(id);
+}
+function releaseAll() {
+  for (const id of Array.from(pointers.keys())) dropPointer(id);
+  keysDown.clear();
+}
+
+cv.addEventListener('pointerdown', (e) => {
+  if (!st || st.phase !== 'play') return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch');
+  pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType, h: null });
+  // touches are implicitly captured by the canvas; do not capture explicitly, hits are computed per frame
+  if (cv.hasPointerCapture && e.pointerType !== 'mouse' && cv.hasPointerCapture(e.pointerId)) { try { cv.releasePointerCapture(e.pointerId); } catch (err) {} }
+});
+window.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (p) { p.x = e.clientX; p.y = e.clientY; }
+});
+const endPointer = (e) => dropPointer(e.pointerId);
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+
+// keep the browser's own gestures out of the play area
+['touchstart', 'touchmove', 'touchend'].forEach((n) => cv.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('selectstart', (e) => e.preventDefault());
+cv.addEventListener('dblclick', (e) => e.preventDefault());
+
+window.addEventListener('keydown', (e) => {
+  if (KEYS.indexOf(e.code) < 0) return;
+  if (!st || st.phase !== 'play') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  setMode('keys');
+  keysDown.add(e.code);
+});
+window.addEventListener('keyup', (e) => { keysDown.delete(e.code); });
+window.addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+// which device pressed "Play"? mouse on a touch laptop means keyboard, a finger means fingers.
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest || !e.target.closest('[data-act=start],[data-act=again]')) return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch');
+  else if (e.pointerType === 'mouse') setMode('keys');
+}, true);
+
+// ----------------------------------------------------------------------
+// simulation
+// ----------------------------------------------------------------------
+function stepPlay(dt) {
+  st.t += dt; st.schemeT += dt;
+  bindPointers();
+
+  // falling ropes
+  for (const h of st.handles) {
+    if (h.state !== 'falling') continue;
+    h.fall += dt / TUNE.ROPE_FALL;
+    if (h.fall >= 1) {
+      h.state = 'ready'; h.grace = TUNE.ROPE_GRACE; h.land = 1;
+      Hype.tone(120, 0.2, 'sine', 0.22, 46); Hype.tone(70, 0.12, 'square', 0.06);
+      Hype.vibrate(25); st.shake = Math.max(st.shake, 7);
+      burst(h.x, h.y + R * 0.5, 14, '#d9cfa8', 190, 0.5);
+      ripples.push({ x: h.x, y: h.y, t: 0, big: true });
+      popup(h.x, h.y - R - 22, 'thud', '#ffe9a8', 16, 0.8);
+    }
+  }
+
+  // who is holding what
+  let free = 0, heldCount = 0;
+  for (const h of st.handles) {
+    const was = h.held;
+    h.held = h.state === 'ready' && (h.ptr !== null || (mode === 'keys' && keysDown.has(h.key)));
+    if (h.held && !was) {
+      Hype.tone(360 + (h.id % 5) * 55, 0.07, 'triangle', 0.08); Hype.vibrate(8);
+      burst(h.x, h.y, 5, '#ffcf7a', 110, 0.35);
+    } else if (!h.held && was) {
+      Hype.tone(h.bolt ? 620 : 210, 0.06, 'triangle', 0.05);
+    }
+    if (h.grace > 0) h.grace -= dt;
+    if (h.flip > 0) h.flip = Math.max(0, h.flip - dt * 4);
+    if (h.land > 0) h.land = Math.max(0, h.land - dt * 3);
+    if (h.zapT > 0) h.zapT -= dt;
+    h.glow = lerp(h.glow, h.held ? 1 : 0, 1 - Math.pow(0.0001, dt));
+    const counts = h.state === 'ready' && h.grace <= 0 && !h.bolt && !h.held;
+    h.freeT = counts ? h.freeT + dt : 0;
+    if (counts) free++;
+    if (h.held) heldCount++;
+  }
+  if (!st.heldAllOnce && heldCount >= 2) {
+    st.heldAllOnce = true;
+    popup(W / 2, zone.t - R - 40, "good. don't let go.", '#9dffb0', 18, 1.5);
+    Hype.sfx('good');
+  }
+
+  // keys that belong to no rope: you cannot just lean on the whole keyboard
+  st.wrongKeys = [];
+  if (mode === 'keys') {
+    for (const code of KEYS) {
+      const wanted = st.handles.some((h) => h.key === code || (h.swap && h.swap.key === code));
+      if (keysDown.has(code) && !wanted) {
+        st.keyIdle[code] = (st.keyIdle[code] || 0) + dt;
+        if (st.keyIdle[code] > TUNE.WRONG_KEY_AFTER) st.wrongKeys.push(code);
+      } else st.keyIdle[code] = 0;
+    }
+  }
+
+  direct(dt);
+  updateEvents(dt);
+
+  // lift
+  const base = isFinal() ? TUNE.FINAL_BASE + (st.t - TUNE.RAMP_TIME) * TUNE.FINAL_RAMP : -ramp(TUNE.SINK_RATE);
+  const loose = free + st.wrongKeys.length * 0.5;
+  let rate = loose > 0 ? Math.max(base, 0) + loose * ramp(TUNE.FREE_RATE) : base;
+  if (st.t < TUNE.CALM_TIME) rate = Math.min(rate, 0);
+  const floor = isFinal() ? 0 : ramp(TUNE.LIFT_FLOOR);
+  let nl = st.lift + rate * dt;
+  if (rate < 0) nl = Math.max(nl, Math.min(st.lift, floor));                 // sinking stops at the storm's baseline
+  if (rate <= 0 && st.lift < floor && st.t >= TUNE.CALM_TIME) { nl = Math.min(floor, st.lift + 4 * dt); rate = 4; }
+  if (rate < 0 && nl === st.lift) rate = 0;
+  st.liftRate = rate;
+  st.lift = clamp(nl, 0, 100);
+
+  // pigeon commentary + alarm
+  st.cooT -= dt;
+  const nowFree = free > 0;
+  if (nowFree !== st.wasFree && st.cooT <= 0 && st.t > 3) {
+    popup(st.px + 70 * S, st.py - 110 * S, nowFree ? 'coo.' : 'ugh.', nowFree ? '#ffd0ef' : '#cfc8ee', 17, 1.0);
+    if (nowFree) { Hype.tone(520, 0.16, 'sine', 0.06, 400); }
+    st.cooT = 3.5;
+  }
+  st.wasFree = nowFree;
+  st.alarmT -= dt;
+  if (st.lift > 70 && rate > 0 && st.alarmT <= 0) {
+    Hype.tone(700 + st.lift * 5, 0.05, 'square', 0.035);
+    st.alarmT = 0.5 - (st.lift - 70) / 90;
+  }
+
+  if (st.annT > 0) st.annT -= dt;
+  hudTime.textContent = st.t.toFixed(1) + ' s';
+
+  if (st.lift >= 100) beginDepart();
+}
+
+function beginDepart() {
+  st.phase = 'depart'; st.departT = 0;
+  st.score = Math.round(st.t * 10) / 10;
+  hudTime.textContent = st.score.toFixed(1) + ' s';
+  for (const e of st.events) { if (e.type === 'gust') for (const m of e.moves) m.h.slide = null; }
+  for (const h of st.handles) { h.bolt = null; h.swap = null; h.slide = null; h.held = false; h.ptr = null; h.grace = 0; h.dx0 = h.x - W / 2; }
+  st.events = []; st.pending = null; st.caption = null;
+  releaseAll();
+  st.shake = 10;
+  Hype.vibrate(180);
+  Hype.tone(260, 2.6, 'sine', 0.08, 1500);
+  [0, 420].forEach((ms) => setTimeout(() => Hype.tone(540, 0.2, 'sine', 0.07, 400), ms + 300));
+  popup(W / 2, H * 0.47, 'there it goes.', '#fff', 26, 3.2);
+}
+
+function stepDepart(dt) {
+  st.departT += dt;
+  if (st.departT >= TUNE.DEPART_TIME && !st.ended) {
+    st.ended = true; st.phase = 'over';
+    finish();
+  }
+}
+
+function finish() {
+  const s = st.score, sec = s.toFixed(1);
+  let verdict;
+  if (s < 10) verdict = 'Held ' + sec + ' s. The pigeon is over New Jersey now.';
+  else if (s < 30) verdict = 'Held ' + sec + ' s. The pigeon tipped its hat on the way out. They would have deflated it anyway.';
+  else if (s < TUNE.RAMP_TIME) verdict = 'Held ' + sec + ' s. They deflated it anyway.';
+  else verdict = 'Held ' + sec + ' s, right through the announcement. They deflated it anyway. See you Saturday.';
+  const share = '🎈'.repeat(clamp(st.maxRopes, 1, 5)) + '⚡'.repeat(Math.min(4, st.zaps)) + '💨'.repeat(Math.min(3, Math.floor(st.gusts / 3)));
+  Hype.sfx('lose');
+  Hype.end({ score: s, unit: 's', verdict, shareEmoji: share });
+}
+
+function stepMood(dt) {
+  clock += dt;
+  const storm = stormLevel();
+  // wind eases back to a breeze between gusts
+  const gusting = st && st.phase === 'play' && st.events.some((e) => e.type === 'gust' || e.type === 'swap');
+  if (!gusting) windTarget = { x: 0.3 + Math.sin(clock * 0.35) * 0.35 + storm * 0.25, y: 0 };
+  const k = 1 - Math.pow(0.02, dt);
+  wind.x = lerp(wind.x, windTarget.x, k); wind.y = lerp(wind.y, windTarget.y, k);
+  if (skyFlash > 0) skyFlash = Math.max(0, skyFlash - dt * 2.2);
+
+  const nR = Math.round(rain.length * clamp(0.3 + storm * 0.7, 0.3, 1));
+  for (let i = 0; i < nR; i++) {
+    const d = rain[i];
+    d.y += d.v * dt * (0.8 + storm * 0.4); d.x += wind.x * 260 * dt;
+    if (d.y > H) {
+      if (d.k < 0.2 && ripples.length < 26) ripples.push({ x: d.x, y: rand(streetY + 10, H), t: 0 });
+      d.y = -20; d.x = Math.random() * (W + 300) - 150;
+    }
+    if (d.x > W + 60) d.x -= W + 120; else if (d.x < -60) d.x += W + 120;
+  }
+  for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].t += dt * (ripples[i].big ? 1.6 : 2.4); if (ripples[i].t >= 1) ripples.splice(i, 1); }
+  for (const l of leaves) {
+    l.x += (wind.x * 190 + 40 * Math.sin(clock * 2 + l.k * 9)) * l.s * dt;
+    l.y += (30 + wind.y * 120 + 50 * Math.sin(clock * 3.1 + l.k * 20)) * l.s * dt;
+    l.a += dt * (3 + l.k * 5);
+    if (l.x > W + 20) { l.x = -15; l.y = Math.random() * H; } else if (l.x < -20) { l.x = W + 15; l.y = Math.random() * H; }
+    if (l.y > H + 10) l.y = -8; else if (l.y < -12) l.y = H + 8;
+  }
+  for (const c of clouds) { c.x += (c.v + wind.x * 26) * dt; if (c.x > W + c.r * 1.6) c.x = -c.r * 1.6; else if (c.x < -c.r * 1.7) c.x = W + c.r * 1.6; }
+
+  // umbrellas somebody is going to miss
+  brollyT -= dt * (0.5 + storm);
+  if (brollyT <= 0 && brollies.length < 4) {
+    const dir = wind.x >= 0 ? 1 : -1;
+    brollies.push({ x: dir > 0 ? -30 : W + 30, y: rand(H * 0.1, streetY - 20), vx: dir * rand(150, 280), a: rand(0, TAU), va: rand(-5, 5) || 2, c: pick(['#ff4fa3', '#35e0d0', '#ffd43b', '#ff6b4a', '#b58cff']), k: Math.random() * 9 });
+    brollyT = rand(3.5, 7);
+  }
+  for (let i = brollies.length - 1; i >= 0; i--) {
+    const b = brollies[i];
+    b.x += (b.vx + wind.x * 60) * dt; b.y += Math.sin(clock * 2.3 + b.k) * 50 * dt - 8 * dt; b.a += b.va * dt;
+    if (b.x < -60 || b.x > W + 60) brollies.splice(i, 1);
+  }
+  // the hot-dog cart has given up on gravity
+  if (st && st.phase === 'play' && !cart && (st.cartNext === undefined ? st.t > 26 : st.t > st.cartNext)) {
+    const dir = wind.x >= 0 ? 1 : -1;
+    cart = { x: dir > 0 ? -50 : W + 50, y: streetY + 6, vx: dir * rand(120, 170), vy: 0, a: 0, hop: 0 };
+    st.cartNext = st.t + rand(16, 24);
+  }
+  if (cart) {
+    cart.x += cart.vx * dt; cart.a += cart.vx * dt * 0.035;
+    cart.vy += 500 * dt; cart.hop += cart.vy * dt;
+    if (cart.hop > 0) { cart.hop = 0; cart.vy = -rand(90, 190); }
+    if (cart.x < -80 || cart.x > W + 80) cart = null;
+  }
+
+  if (!st) return;
+  for (let i = st.popups.length - 1; i >= 0; i--) { const p = st.popups[i]; p.t += dt; if (p.t >= p.dur) st.popups.splice(i, 1); }
+  for (let i = st.parts.length - 1; i >= 0; i--) {
+    const p = st.parts[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; p.vx *= 1 - 2 * dt;
+    if (p.t >= p.life) st.parts.splice(i, 1);
+  }
+  if (st.caption) { st.caption.t += dt; if (st.caption.t >= st.caption.dur) st.caption = null; }
+  if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 40);
+  if (st.flash > 0) st.flash = Math.max(0, st.flash - dt * 3);
+  st.dispLift = lerp(st.dispLift, st.lift, 1 - Math.pow(0.001, dt));
+
+  // the pigeon itself
+  const free = st.handles.some((h) => h.state === 'ready' && !h.held);
+  const sway = Math.sin(clock * 0.9) * (8 + stormLevel() * 10) * S + wind.x * 16 * S;
+  let tx = W / 2 + sway, ty = H * 0.3 - (st.dispLift / 100) * H * 0.07 + Math.sin(clock * 1.7) * 5 * S;
+  if (st.phase === 'depart' || st.phase === 'over') {
+    const u = st.phase === 'over' ? 1.2 : st.departT / TUNE.DEPART_TIME;
+    const k2 = u * u * (0.35 + 0.65 * u);                 // slow, then properly leaving
+    tx = W / 2 + sway + u * 40 * S * Math.sign(wind.x || 1);
+    ty = H * 0.23 - k2 * (H * 0.23 + 330 * S);
+    st.hat = clamp((st.departT - 0.9) / 0.5, 0, 1) * (1 - clamp((st.departT - 2.2) / 0.5, 0, 1));
+    for (const h of st.handles) {                          // handles are just luggage now
+      const hx = st.px + (h.dx0 || 0) * 0.62, hy = st.py + (250 + (h.id % 3) * 34) * S;
+      const f = 1 - Math.pow(0.03, dt);
+      h.x = lerp(h.x, hx + Math.sin(clock * 3 + h.ph) * 12, f * 0.5); h.y = lerp(h.y, hy, f * clamp(u * 1.6 - 0.1, 0, 1));
+    }
+  }
+  const f2 = 1 - Math.pow(0.004, dt);
+  st.px = lerp(st.px, tx, f2); st.py = lerp(st.py, ty, f2);
+  const strain = (!free && st.phase === 'play') ? Math.sin(clock * 31) * 0.012 : 0;
+  st.prot = lerp(st.prot, Math.cos(clock * 0.9) * 0.05 + wind.x * 0.05 + (free ? Math.sin(clock * 3.3) * 0.05 : 0), f2) + strain;
+  const gust = st.events.some((e) => e.type === 'gust' || e.type === 'swap') ? 1 : 0;
+  st.bulge = lerp(st.bulge, gust, 1 - Math.pow(0.01, dt));
+}
+
+function stormLevel() {
+  if (!st || st.phase === 'idle') return 0.25;
+  const t = st.phase === 'play' ? st.t : st.score || st.t;
+  return clamp(0.25 + 0.75 * t / TUNE.RAMP_TIME, 0.25, 1) + (t >= TUNE.RAMP_TIME ? 0.3 : 0);
+}
+
+function step(dt) {
+  if (st && st.phase === 'play') stepPlay(dt);
+  else if (st && st.phase === 'depart') stepDepart(dt);
+  stepMood(dt);
+}
+
+// ----------------------------------------------------------------------
+// drawing helpers
+// ----------------------------------------------------------------------
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); }
+function ell(x, y, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rot || 0, 0, TAU); }
+function rrect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function text(str, x, y, size, color, align, weight, font) {
+  ctx.font = (weight || 800) + ' ' + size + 'px ' + (font || FONT);
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+function textOutlined(str, x, y, size, color, align) {
+  ctx.font = '800 ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, size * 0.22); ctx.strokeStyle = 'rgba(14,8,32,.85)';
+  ctx.strokeText(str, x, y); ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+function boltGlyph(x, y, s, color) {
+  ctx.beginPath();
+  ctx.moveTo(x + 3 * s, y - 13 * s); ctx.lineTo(x - 8 * s, y + 2 * s); ctx.lineTo(x - 1 * s, y + 2 * s);
+  ctx.lineTo(x - 4 * s, y + 13 * s); ctx.lineTo(x + 8 * s, y - 3 * s); ctx.lineTo(x + 1 * s, y - 3 * s); ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+}
+
+// ----------------------------------------------------------------------
+// the pigeon. An original balloon: fat, lilac, smug, tiny top hat.
+// ----------------------------------------------------------------------
+function drawEye(ex, ey, side, mood, look, blink) {
+  const r = mood === 'panic' ? 15 : 13;
+  ctx.fillStyle = '#fffdf5'; circle(ex, ey, r); ctx.fill();
+  const ix = ex + look[0], iy = ey + look[1];
+  ctx.fillStyle = '#ff8a3c'; circle(ix, iy, mood === 'panic' ? 6.5 : 9); ctx.fill();
+  ctx.fillStyle = '#1a1026'; circle(ix, iy, mood === 'panic' ? 2.6 : 4.8); ctx.fill();
+  ctx.fillStyle = '#fff'; circle(ix - 2.6, iy - 3, 1.9); ctx.fill();
+  if (mood !== 'panic' || blink) {
+    ctx.save();
+    circle(ex, ey, r + 0.6); ctx.clip();
+    ctx.translate(ex, ey);
+    ctx.rotate(blink ? 0 : (mood === 'smug' ? side * 0.14 : -side * 0.44));
+    const cover = blink ? 2 * r + 8 : (mood === 'smug' ? r + 5 : r + 1);
+    ctx.fillStyle = '#a9a2d0'; ctx.fillRect(-r - 6, -r - 8, 2 * r + 12, cover);
+    ctx.fillStyle = '#4b4372'; ctx.fillRect(-r - 6, -r - 8 + cover - 2.2, 2 * r + 12, 2.2);
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#4b4372'; ctx.lineWidth = 2; circle(ex, ey, r); ctx.stroke();
+  // brows
+  ctx.strokeStyle = '#3b3460'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
+  if (mood === 'annoyed') { ctx.moveTo(ex + side * 13, ey - 23); ctx.lineTo(ex - side * 9, ey - 13); }
+  else if (mood === 'smug') { const up = side > 0 ? 7 : 0; ctx.moveTo(ex - 11, ey - 19 - up + (side > 0 ? 2 : 0)); ctx.quadraticCurveTo(ex, ey - 24 - up * 1.3, ex + 11, ey - 19 - up); }
+  else { ctx.moveTo(ex - 10, ey - 24); ctx.quadraticCurveTo(ex, ey - 31, ex + 10, ey - 24); }
+  ctx.stroke();
+}
+
+function drawPigeon(x, y, s, rot, mood, bulge, hat, nRopes) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  const breathe = Math.sin(clock * 2.1) * 0.012, gustWob = bulge * Math.sin(clock * 13) * 0.035;
+  ctx.scale(s * (1 + breathe + bulge * 0.05 + gustWob), s * (1 - breathe + bulge * 0.02 - gustWob));
+  const blink = (clock % 4.3) < 0.13 && mood !== 'panic';
+
+  // tail
+  ctx.fillStyle = '#6a638f';
+  ctx.beginPath(); ctx.moveTo(-58, 46); ctx.lineTo(-132, 74); ctx.lineTo(-124, 92); ctx.lineTo(-98, 88); ctx.lineTo(-92, 100); ctx.lineTo(-40, 80); ctx.closePath(); ctx.fill();
+  // feet
+  for (const fx of [-30, 30]) {
+    ctx.fillStyle = '#ff9a4d'; ell(fx, 88, 17, 9); ctx.fill();
+    ctx.strokeStyle = '#d96f2a'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(fx - 6, 84); ctx.lineTo(fx - 8, 95); ctx.moveTo(fx, 84); ctx.lineTo(fx, 97); ctx.moveTo(fx + 6, 84); ctx.lineTo(fx + 8, 95); ctx.stroke();
+  }
+  // body
+  let g = ctx.createRadialGradient(-34, -30, 8, 0, 6, 122);
+  g.addColorStop(0, '#e4defa'); g.addColorStop(0.55, '#b1aadb'); g.addColorStop(1, '#7c75aa');
+  ctx.fillStyle = g; ell(0, 6, 100, 84); ctx.fill();
+  // neon rim light from the street
+  ctx.save(); ell(0, 6, 100, 84); ctx.clip();
+  g = ctx.createLinearGradient(0, 40, 0, 92); g.addColorStop(0, 'rgba(53,224,208,0)'); g.addColorStop(1, 'rgba(53,224,208,.38)');
+  ctx.fillStyle = g; ctx.fillRect(-110, 30, 220, 70);
+  g = ctx.createLinearGradient(60, 0, 104, 0); g.addColorStop(0, 'rgba(255,79,163,0)'); g.addColorStop(1, 'rgba(255,79,163,.30)');
+  ctx.fillStyle = g; ctx.fillRect(40, -80, 70, 170);
+  // balloon seams
+  ctx.strokeStyle = 'rgba(70,58,120,.22)'; ctx.lineWidth = 2;
+  ell(0, 6, 48, 84); ctx.stroke(); ell(0, 6, 82, 84); ctx.stroke();
+  ctx.restore();
+  // belly
+  ctx.fillStyle = 'rgba(244,240,255,.30)'; ell(0, 34, 58, 44); ctx.fill();
+  // wings with the two classic bars
+  for (const sd of [-1, 1]) {
+    ctx.save(); ctx.translate(sd * 84, 8); ctx.rotate(sd * (-0.2 + Math.sin(clock * 2.6 + sd) * 0.05 - (mood === 'panic' ? 0.35 : 0)));
+    ctx.fillStyle = '#8780b3'; ell(0, 0, 27, 56); ctx.fill();
+    ctx.strokeStyle = '#4c466f'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-14, 14); ctx.lineTo(14, 20); ctx.moveTo(-11, 30); ctx.lineTo(11, 35); ctx.stroke();
+    ctx.restore();
+  }
+  // harness strap where the ropes tie on
+  ctx.strokeStyle = '#e8d3a0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(0, 62, 74, 20, 0, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+  const span = Math.min(34, 130 / Math.max(1, nRopes - 1));
+  for (let i = 0; i < nRopes; i++) { ctx.fillStyle = '#f7e7b9'; circle((i - (nRopes - 1) / 2) * span, 82, 4.5); ctx.fill(); }
+  // iridescent collar
+  g = ctx.createLinearGradient(-46, -60, 46, -60); g.addColorStop(0, '#3fd6c2'); g.addColorStop(0.5, '#8a6cff'); g.addColorStop(1, '#ff62c0');
+  ctx.globalAlpha = 0.85; ctx.fillStyle = g; ell(0, -62, 47, 21); ctx.fill(); ctx.globalAlpha = 1;
+  // head
+  g = ctx.createRadialGradient(-16, -116, 4, 0, -98, 54);
+  g.addColorStop(0, '#e2dcf8'); g.addColorStop(0.6, '#b3acd8'); g.addColorStop(1, '#8a83b6');
+  ctx.fillStyle = g; circle(0, -98, 46); ctx.fill();
+  // eyes
+  let look = [0, 4];
+  if (mood === 'smug') look = [3 + Math.sin(clock * 0.8) * 2, 2]; else if (mood === 'panic') look = [Math.sin(clock * 40) * 2.5, Math.cos(clock * 33) * 2.5]; else look = [0, 5];
+  drawEye(-19, -105, -1, mood, look, blink);
+  drawEye(19, -105, 1, mood, look, blink);
+  // beak
+  ctx.fillStyle = '#f6f2ff'; ell(0, -90, 10, 5.5); ctx.fill();
+  if (mood === 'panic') {
+    ctx.fillStyle = '#f2b05e'; ctx.beginPath(); ctx.moveTo(-10, -88); ctx.lineTo(10, -88); ctx.lineTo(0, -76); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a2030'; ctx.beginPath(); ctx.moveTo(-8, -78); ctx.lineTo(8, -78); ctx.lineTo(0, -62); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e09a48'; ctx.beginPath(); ctx.moveTo(-6, -66); ctx.lineTo(6, -66); ctx.lineTo(0, -58); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = '#f2b05e'; ctx.beginPath(); ctx.moveTo(-10, -88); ctx.lineTo(10, -88); ctx.lineTo(0, -67); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#b9762c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-6, -80); ctx.lineTo(6, -80); ctx.stroke();
+    ctx.strokeStyle = '#4b4372'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath();
+    if (mood === 'smug') { ctx.moveTo(8, -73); ctx.quadraticCurveTo(17, -70, 22, -78); }      // the smirk
+    else { ctx.moveTo(-15, -68); ctx.quadraticCurveTo(0, -73, 15, -68); }                     // the frown
+    ctx.stroke();
+  }
+  if (mood === 'panic') {                                                                     // sweat
+    ctx.fillStyle = '#9fe9ff';
+    for (let i = 0; i < 3; i++) { const a = clock * 6 + i * 2.1, dx = (i - 1) * 44, dy = -138 + (a % 1.2) * 22; ctx.beginPath(); ctx.moveTo(dx, dy - 7); ctx.quadraticCurveTo(dx + 5, dy + 3, dx, dy + 4); ctx.quadraticCurveTo(dx - 5, dy + 3, dx, dy - 7); ctx.fill(); }
+  }
+  // gloss
+  ctx.fillStyle = 'rgba(255,255,255,.30)'; ell(-46, -26, 17, 36, -0.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.42)'; ell(-22, -124, 12, 6.5, -0.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; circle(-60, -52, 4); ctx.fill();
+  // the hat. Tiny. Non-negotiable.
+  ctx.save();
+  ctx.translate(12, -139 - hat * 26); ctx.rotate(0.2 + hat * 0.5 + Math.sin(clock * 2.1) * 0.03);
+  ctx.fillStyle = '#17112b'; ell(0, 0, 30, 6.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-19, -34); ctx.lineTo(19, -34); ctx.lineTo(17, 0); ctx.closePath(); ctx.fill();
+  ell(0, -34, 19, 4.5); ctx.fillStyle = '#2a2145'; ctx.fill();
+  ctx.fillStyle = '#ff4fa3'; ctx.fillRect(-17.6, -11, 35.2, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(-13, -30, 4, 17);
+  ctx.restore();
+  ctx.restore();
+}
+
+function attachPoint(i, n) {
+  const span = Math.min(34, 130 / Math.max(1, n - 1));
+  const ax = (i - (n - 1) / 2) * span * S, ay = 82 * S;
+  const c = Math.cos(st.prot), s = Math.sin(st.prot);
+  return [st.px + ax * c - ay * s, st.py + ax * s + ay * c];
+}
+
+// ----------------------------------------------------------------------
+// ropes + handles
+// ----------------------------------------------------------------------
+function handlePos(h) {
+  if (h.state === 'falling') {
+    const u = h.fall, k = u * u;
+    const a = [st.px, st.py + 80 * S];
+    return [lerp(a[0], h.lx, u), lerp(a[1], h.ly, k)];
+  }
+  let jx = 0, jy = 0;
+  if (h.held && st.phase === 'play') { jx = Math.sin(clock * 43 + h.ph) * 1.3; jy = Math.cos(clock * 37 + h.ph) * 1.3; }
+  if (h.zapT > 0) { jx += Math.sin(clock * 90) * 4; jy += Math.cos(clock * 77) * 4; }
+  return [h.x + jx, h.y + jy - h.land * 6];
+}
+
+function drawRope(h, i, n) {
+  const a = attachPoint(i, n), p = handlePos(h);
+  const bx = p[0], by = p[1] - (h.state === 'falling' ? 0 : R * 0.82);
+  const dx = bx - a[0], dy = by - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  const loose = h.state === 'falling' ? 1 : 1 - h.glow;
+  const warn = h.bolt && !h.bolt.struck, strike = h.bolt && h.bolt.struck;
+  const pts = 14;
+  ctx.beginPath();
+  for (let k = 0; k <= pts; k++) {
+    const u = k / pts, env = Math.sin(u * Math.PI);
+    const whip = loose * env * (Math.sin(u * 9 - clock * 13 + h.ph) * 15 + Math.sin(u * 4 + clock * 7 + h.ph * 2) * 9) * S
+      + (1 - loose) * env * Math.sin(u * 30 + clock * 50) * 1.2
+      + env * wind.x * 10 * loose;
+    const sag = loose * env * 10 * S;
+    const X = a[0] + dx * u + nx * whip, Y = a[1] + dy * u + ny * whip + sag;
+    if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(20,12,40,.55)'; ctx.lineWidth = 6; ctx.stroke();
+  let c = h.held ? '#ffe2a6' : '#d9c594';
+  if (warn) c = (Math.floor(clock * 14) % 2) ? '#fff06a' : '#ffb300';
+  if (strike) c = '#ffffff';
+  if (warn || strike) { ctx.save(); ctx.shadowColor = '#ffe14d'; ctx.shadowBlur = 16; ctx.strokeStyle = c; ctx.lineWidth = 4.5; ctx.stroke(); ctx.restore(); }
+  else { ctx.strokeStyle = c; ctx.lineWidth = 3.5; ctx.stroke(); }
+}
+
+function drawKeycap(x, y, label, pressed, size, alpha) {
+  const w = size, off = pressed ? 2 : 0;
+  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  ctx.fillStyle = '#8d86b0'; rrect(x - w / 2, y - w / 2 + 3, w, w, 8); ctx.fill();
+  ctx.fillStyle = pressed ? '#ffe9b8' : '#f7f4ff'; rrect(x - w / 2, y - w / 2 - 2 + off, w, w, 8); ctx.fill();
+  text(label, x, y - 1 + off, Math.round(size * 0.58), '#1b1236', 'center', 700, MONO);
+  ctx.globalAlpha = 1;
+}
+
+function drawHandle(h) {
+  const p = handlePos(h), x = p[0], y = p[1];
+  const falling = h.state === 'falling';
+  const warn = h.bolt && !h.bolt.struck, strike = h.bolt && h.bolt.struck;
+  const playing = st.phase === 'play';
+  const counted = playing && !falling && h.grace <= 0 && !h.bolt && !h.held;
+  const pulse = 0.5 + 0.5 * Math.sin(clock * 7 + h.ph);
+
+  if (falling) {
+    // landing marker: where the handle is going to thud down
+    ctx.save(); ctx.setLineDash([7, 7]); ctx.lineDashOffset = -clock * 30;
+    ctx.strokeStyle = 'rgba(255,233,168,' + (0.45 + 0.4 * pulse) + ')'; ctx.lineWidth = 3;
+    circle(h.lx, h.ly, R + 2); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.18 + 0.25 * h.fall) + ')'; ell(h.lx, h.ly + R * 0.9, R * (0.4 + 0.5 * h.fall), 6); ctx.fill();
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,.34)'; ell(x, y + R * 0.92, R * 0.95, 7); ctx.fill();
+  }
+
+  // slide ghost: where this handle is heading, drawn beyond the finger
+  if (h.slide && playing) {
+    const m = h.slide;
+    ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -clock * 40;
+    ctx.strokeStyle = 'rgba(143,243,230,.9)'; ctx.lineWidth = 3;
+    circle(m.x1, m.y1, R + 3); ctx.stroke(); ctx.restore();
+    const dx = m.x1 - x, dy = m.y1 - y, d = Math.hypot(dx, dy);
+    if (d > 12) {
+      const ux = dx / d, uy = dy / d;
+      for (let k = 0; k < 3; k++) {
+        const o = R + 12 + k * 13 + ((clock * 50) % 13);
+        const cx2 = x + ux * o, cy2 = y + uy * o;
+        ctx.strokeStyle = 'rgba(143,243,230,' + (0.95 - k * 0.25) + ')'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx2 - ux * 7 - uy * 8, cy2 - uy * 7 + ux * 8); ctx.lineTo(cx2, cy2); ctx.lineTo(cx2 - ux * 7 + uy * 8, cy2 - uy * 7 - ux * 8); ctx.stroke();
+      }
+    }
+  }
+
+  // glow: bigger than a fingertip so it reads around the finger
+  if (h.glow > 0.02 && !warn && !strike) {
+    const gr = ctx.createRadialGradient(x, y, R * 0.6, x, y, R + 30);
+    gr.addColorStop(0, 'rgba(255,190,90,' + 0.55 * h.glow + ')'); gr.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = gr; circle(x, y, R + 30); ctx.fill();
+  }
+  if (counted) {
+    // free and costing you: loud
+    const rr = R + 7 + pulse * 9;
+    ctx.strokeStyle = 'rgba(255,79,120,' + (0.9 - pulse * 0.5) + ')'; ctx.lineWidth = 5; circle(x, y, rr); ctx.stroke();
+  } else if (!falling && !h.held && !h.bolt && playing) {
+    ctx.strokeStyle = 'rgba(255,200,110,' + (0.5 + 0.4 * pulse) + ')'; ctx.lineWidth = 4; circle(x, y, R + 5 + pulse * 5); ctx.stroke();
+  }
+
+  // the handle body: a fat rope ring
+  const sc = 1 + h.land * 0.18 - (h.held ? 0.04 : 0);
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc / (1 + h.land * 0.3));
+  let fill = ctx.createRadialGradient(-8, -10, 4, 0, 0, R);
+  if (strike) { fill.addColorStop(0, '#ffffff'); fill.addColorStop(1, '#8fd8ff'); }
+  else if (warn) { const f = Math.floor(clock * 14) % 2; fill.addColorStop(0, f ? '#fff7a8' : '#ffd43b'); fill.addColorStop(1, f ? '#ffc21a' : '#ff9d00'); }
+  else if (h.held) { fill.addColorStop(0, '#ffd48a'); fill.addColorStop(1, '#ff7f50'); }
+  else { fill.addColorStop(0, '#4b3a80'); fill.addColorStop(1, '#241a48'); }
+  ctx.fillStyle = fill; circle(0, 0, R); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = strike ? '#e9fbff' : (warn ? '#fff3a0' : '#e8d3a0'); circle(0, 0, R - 2.5); ctx.stroke();
+  // rope twist marks on the ring
+  ctx.strokeStyle = 'rgba(90,60,30,.45)'; ctx.lineWidth = 2;
+  for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + (h.held ? clock * 0.6 : 0); ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 5), Math.sin(a) * (R - 5)); ctx.lineTo(Math.cos(a + 0.2) * R, Math.sin(a + 0.2) * R); ctx.stroke(); }
+  // knot on top where the rope meets the ring
+  ctx.fillStyle = '#e8d3a0'; circle(0, -R + 2, 6.5); ctx.fill();
+
+  // centre: key cap, bolt, or a word
+  if (strike || warn) boltGlyph(0, 0, 1.25, strike ? '#3c7cff' : '#3a2600');
+  else if (mode === 'keys') {
+    const fl = h.flip > 0 ? Math.abs(Math.cos(h.flip * Math.PI)) : 1;
+    ctx.save(); ctx.scale(Math.max(0.08, fl), 1);
+    if (h.swap) ctx.rotate(Math.sin(clock * 38) * 0.09);
+    drawKeycap(0, 0, keyLabel(h.key), h.held && keysDown.has(h.key), 38);
+    ctx.restore();
+  } else if (!h.held && !falling && st.phase !== 'depart') {
+    text(h.grace > 0 ? 'GRAB' : 'HOLD', 0, 1, 15, counted ? '#ffd0dc' : '#f4e6c0', 'center', 800);
+  }
+  ctx.restore();
+
+  // key swap telegraph: the next key, big, next to the handle
+  if (h.swap && mode === 'keys' && playing) {
+    const up = y - R - 30;
+    ctx.strokeStyle = '#8ff3e6'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 30, up); ctx.lineTo(x - 10, up); ctx.moveTo(x - 17, up - 7); ctx.lineTo(x - 10, up); ctx.lineTo(x - 17, up + 7); ctx.stroke();
+    drawKeycap(x + 16, up, keyLabel(h.swap.key), false, 34 + pulse * 3);
+    ctx.strokeStyle = 'rgba(143,243,230,' + (0.5 + pulse * 0.5) + ')'; ctx.lineWidth = 4; circle(x, y, R + 6 + pulse * 5); ctx.stroke();
+  }
+
+  // lightning warning: contracting ring + badge above the finger
+  if (warn) {
+    const u = clamp(h.bolt.t / h.bolt.warn, 0, 1);
+    ctx.strokeStyle = 'rgba(255,225,77,.95)'; ctx.lineWidth = 5; circle(x, y, R + 6 + (1 - u) * 40); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,225,77,.35)'; ctx.lineWidth = 3; circle(x, y, R + 6); ctx.stroke();
+    const byy = y - R - 34 - pulse * 4;
+    ctx.fillStyle = '#ffe14d'; circle(x, byy, 19); ctx.fill();
+    ctx.strokeStyle = '#3a2600'; ctx.lineWidth = 2.5; circle(x, byy, 19); ctx.stroke();
+    boltGlyph(x, byy, 1.0, '#3a2600');
+  }
+  if (strike) {
+    ctx.save(); ctx.strokeStyle = 'rgba(190,235,255,.9)'; ctx.lineWidth = 3; ctx.shadowColor = '#8fd8ff'; ctx.shadowBlur = 18;
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      for (let a = 0; a <= 12; a++) { const an = a / 12 * TAU, rr = R + 8 + k * 7 + Math.sin(an * 5 + clock * 60 + k) * 5; const X = x + Math.cos(an) * rr, Y = y + Math.sin(an) * rr; if (a === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }
+      ctx.closePath(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawBolt(e) {
+  if (!e.struck) return;
+  const h = e.h, u = (e.t - e.warn) / e.strike;
+  const seed = Math.floor(clock * 16) + e.seed;
+  const rnd = mulberry(Math.floor(seed * 1000));
+  const x1 = h.x, y1 = h.y - R, x0 = h.x + (rnd() - 0.5) * 160, y0 = -10;
+  ctx.save(); ctx.globalAlpha = 1 - u * 0.5; ctx.lineJoin = 'miter'; ctx.shadowColor = '#bfe6ff'; ctx.shadowBlur = 22;
+  ctx.beginPath(); ctx.moveTo(x0, y0);
+  const seg = 9;
+  for (let k = 1; k < seg; k++) { const t2 = k / seg; ctx.lineTo(lerp(x0, x1, t2) + (rnd() - 0.5) * 60, lerp(y0, y1, t2)); }
+  ctx.lineTo(x1, y1);
+  ctx.strokeStyle = 'rgba(160,215,255,.9)'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+
+// ----------------------------------------------------------------------
+// mood drawing
+// ----------------------------------------------------------------------
+function drawSkyDynamic(storm) {
+  // storm closes in
+  const dark = clamp((storm - 0.25) * 0.5, 0, 0.55);
+  if (dark > 0) { ctx.fillStyle = 'rgba(10,6,28,' + dark + ')'; ctx.fillRect(0, 0, W, H); }
+  // flickering windows
+  for (const w of windowsLit) {
+    if (!w.tw) continue;
+    const a = 0.35 + 0.35 * Math.sin(clock * 5 + w.ph) * Math.sin(clock * 1.3 + w.ph * 2);
+    ctx.fillStyle = 'rgba(255,236,170,' + clamp(a, 0, 0.7) + ')'; ctx.fillRect(w.x, w.y, w.w, w.h);
+  }
+  // clouds
+  for (const c of clouds) {
+    const lit = skyFlash * 0.6;
+    ctx.fillStyle = 'rgba(' + Math.round(22 + lit * 200) + ',' + Math.round(14 + lit * 190) + ',' + Math.round(46 + lit * 200) + ',' + (0.55 + storm * 0.3) + ')';
+    ell(c.x, c.y + Math.sin(clock * 0.5 + c.ph) * 4, c.r, c.r * 0.42); ctx.fill();
+    ell(c.x + c.r * 0.5, c.y + 14 * S, c.r * 0.7, c.r * 0.3); ctx.fill();
+  }
+  if (skyFlash > 0) { ctx.fillStyle = 'rgba(205,225,255,' + skyFlash * 0.28 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+function drawStreet() {
+  // neon smeared down the wet asphalt
+  for (const n of neon) {
+    const segs = 7, sh = (H - streetY) / segs * 0.8;
+    for (let k = 0; k < segs; k++) {
+      const wob = Math.sin(clock * 2.2 + n.ph + k * 0.9) * (2 + k * 1.2);
+      ctx.globalAlpha = 0.26 * (1 - k / segs) * (0.8 + 0.2 * Math.sin(clock * 9 + n.ph));
+      ctx.fillStyle = n.c; ctx.fillRect(n.x - n.w / 2 + wob, streetY + 3 + k * sh, n.w, sh - 3);
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const r of ripples) {
+    const big = r.big ? 2.4 : 1;
+    ctx.strokeStyle = 'rgba(170,240,235,' + (1 - r.t) * (r.big ? 0.55 : 0.3) + ')'; ctx.lineWidth = r.big ? 2.5 : 1.3;
+    ell(r.x, r.y + (r.big ? R * 0.9 : 0), (4 + r.t * 16) * big, (1.5 + r.t * 5) * big); ctx.stroke();
+  }
+}
+
+function drawCart() {
+  if (!cart) return;
+  ctx.save(); ctx.translate(cart.x, cart.y + cart.hop - 18 * S); ctx.rotate(cart.a); ctx.scale(S, S);
+  ctx.fillStyle = '#cfd3dc'; rrect(-24, -8, 48, 24, 4); ctx.fill();
+  ctx.fillStyle = '#9aa0ad'; ctx.fillRect(-24, 4, 48, 4);
+  ctx.fillStyle = '#ffd43b'; ctx.fillRect(-18, -3, 20, 6);                                   // mustard-yellow sign
+  ctx.fillStyle = '#2a2145'; circle(-14, 18, 7); ctx.fill(); circle(14, 18, 7); ctx.fill();
+  ctx.fillStyle = '#8d86b0'; circle(-14, 18, 2.5); ctx.fill(); circle(14, 18, 2.5); ctx.fill();
+  ctx.strokeStyle = '#8d86b0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(8, -34); ctx.stroke();
+  const cols2 = ['#ff4f6a', '#fff5e0', '#ff4f6a', '#fff5e0'];
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = cols2[i]; ctx.beginPath(); ctx.moveTo(8, -46); ctx.arc(8, -32, 26, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  // escaped inventory
+  for (let i = 0; i < 2; i++) {
+    const hx = cart.x - Math.sign(cart.vx) * (46 + i * 30) * S, hy = cart.y - 26 * S + Math.sin(clock * 9 + i * 2) * 12 * S;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(clock * 7 + i);
+    ctx.fillStyle = '#e8b56a'; rrect(-10 * S, -4.5 * S, 20 * S, 9 * S, 4.5 * S); ctx.fill();
+    ctx.fillStyle = '#c4553a'; rrect(-12 * S, -2.5 * S, 24 * S, 5 * S, 2.5 * S); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawBrollies() {
+  for (const b of brollies) {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.scale(S, S);
+    ctx.fillStyle = b.c; ctx.beginPath(); ctx.arc(0, 0, 19, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(0, 0, 19, Math.PI * 1.34, Math.PI * 1.66); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#e9e4f7'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(0, 18); ctx.arc(-4, 18, 4, 0, Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawRainAndLeaves(storm) {
+  for (const l of leaves) {
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.a); ctx.fillStyle = l.c; ctx.globalAlpha = 0.85;
+    ell(0, 0, l.r * 1.7, l.r * Math.abs(Math.cos(l.a * 0.7)) + 0.6); ctx.fill(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  const nR = Math.round(rain.length * clamp(0.3 + storm * 0.7, 0.3, 1));
+  ctx.strokeStyle = 'rgba(190,220,255,.34)'; ctx.lineWidth = 1.3; ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (let i = 0; i < nR; i++) { const d = rain[i]; ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - wind.x * d.l * 0.42, d.y - d.l); }
+  ctx.stroke();
+}
+
+function drawWindArrows() {
+  for (const e of st.events) {
+    if (e.type !== 'gust' && e.type !== 'swap') continue;
+    const total = e.type === 'gust' ? e.tele + e.dur : e.tele + 0.3;
+    const u = clamp(e.t / total, 0, 1), a = Math.sin(u * Math.PI);
+    const ang = Math.atan2(e.dir[1], e.dir[0]);
+    const span = Math.max(W, H) * 0.95;
+    ctx.save(); ctx.translate(W / 2, (streetY + zone.t) / 2 - 40 * S); ctx.rotate(ang);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // streaks
+    ctx.strokeStyle = 'rgba(220,255,250,' + a * 0.4 + ')'; ctx.lineWidth = 2;
+    for (let k = 0; k < 8; k++) {
+      const yy = (k - 3.5) * 46 * S + Math.sin(k * 7.3) * 18, off = -span / 2 + ((u * 1.9 + k * 0.23) % 1) * span;
+      ctx.beginPath(); ctx.moveTo(off - 70, yy); ctx.lineTo(off, yy); ctx.stroke();
+    }
+    // three fat arrows sweeping through
+    for (let k = 0; k < 3; k++) {
+      const off = -span / 2 + ((u * 1.15 + k * 0.2) % 1) * span, yy = (k - 1) * 78 * S, L = 74 * S, hd = 22 * S;
+      ctx.strokeStyle = 'rgba(143,243,230,' + a * (0.62 - k * 0.1) + ')'; ctx.lineWidth = 9 * S;
+      ctx.beginPath(); ctx.moveTo(off - L, yy); ctx.lineTo(off, yy); ctx.moveTo(off - hd, yy - hd); ctx.lineTo(off, yy); ctx.lineTo(off - hd, yy + hd); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawSpeaker() {
+  // a lamp post with a loudspeaker; it only has one thing to say
+  const x = clamp(col.l + 30, 24, W - 40), top = streetY - 104 * S;
+  ctx.strokeStyle = '#0f0922'; ctx.lineWidth = 5 * S; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, streetY + 6); ctx.lineTo(x, top); ctx.quadraticCurveTo(x, top - 14 * S, x + 16 * S, top - 14 * S); ctx.stroke();
+  const lg = ctx.createRadialGradient(x + 18 * S, top - 8 * S, 1, x + 18 * S, top - 8 * S, 34 * S);
+  lg.addColorStop(0, 'rgba(255,214,150,.55)'); lg.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = lg; circle(x + 18 * S, top - 8 * S, 34 * S); ctx.fill();
+  ctx.fillStyle = '#ffe2a6'; ell(x + 18 * S, top - 11 * S, 6 * S, 3.5 * S); ctx.fill();
+  // horn
+  const hy = top + 20 * S, on = st && st.annT > 0;
+  ctx.fillStyle = '#0f0922';
+  ctx.beginPath(); ctx.moveTo(x + 2, hy - 5 * S); ctx.lineTo(x + 22 * S, hy - 13 * S); ctx.lineTo(x + 22 * S, hy + 13 * S); ctx.lineTo(x + 2, hy + 5 * S); ctx.closePath(); ctx.fill();
+  if (!on) return;
+  const sh = Math.sin(clock * 30) * 1.5;
+  ctx.strokeStyle = 'rgba(255,225,77,.8)'; ctx.lineWidth = 2.5;
+  for (let k = 0; k < 3; k++) { const rr = (10 + k * 8 + (clock * 20 % 8)) * S; ctx.beginPath(); ctx.arc(x + 24 * S, hy, rr, -0.7, 0.7); ctx.stroke(); }
+  const msg = 'Parade moved to Saturday.';
+  ctx.font = '800 16px ' + FONT;
+  const tw = ctx.measureText(msg).width, bw = tw + 28, bh = 40;
+  const bx = clamp(x + 30 * S, 8, W - bw - 8), by2 = hy - bh - 22 * S + sh;
+  const appear = clamp((5.5 - st.annT) / 0.25, 0, 1) * clamp(st.annT / 0.4, 0, 1);
+  ctx.globalAlpha = appear;
+  ctx.fillStyle = '#fff8e6'; rrect(bx, by2, bw, bh, 12); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bx + 14, by2 + bh - 2); ctx.lineTo(x + 26 * S, hy - 6 * S); ctx.lineTo(bx + 34, by2 + bh - 2); ctx.closePath(); ctx.fill();
+  text(msg, bx + bw / 2, by2 + bh / 2 + 1, 16, '#1b1236', 'center', 800);
+  ctx.globalAlpha = 1;
+}
+
+// ----------------------------------------------------------------------
+// HUD drawn in the canvas
+// ----------------------------------------------------------------------
+function drawLiftBar() {
+  const w = Math.min(col.w - 28, 420), x = W / 2 - w / 2, y = 52, h = 22, lab = 50;
+  const l = st.dispLift / 100;
+  const hot = st.lift > 80 && st.liftRate > 0;
+  const jx = hot ? Math.sin(clock * 60) * 2 : 0;
+  ctx.save(); ctx.translate(jx, 0);
+  ctx.fillStyle = 'rgba(14,10,30,.74)'; rrect(x, y, w, h, 11); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; rrect(x, y, w, h, 11); ctx.stroke();
+  const c = l < 0.45 ? '#35e0d0' : l < 0.75 ? '#ffb347' : '#ff4f6a';
+  const tx = x + lab, tw = w - lab - 12;                      // the track
+  ctx.fillStyle = 'rgba(255,255,255,.10)'; rrect(tx, y + 6, tw, h - 12, 5); ctx.fill();
+  if (!isFinal() && st.phase === 'play') {                    // the storm's baseline
+    const fl = ramp(TUNE.LIFT_FLOOR) / 100;
+    ctx.fillStyle = 'rgba(255,255,255,.16)'; rrect(tx, y + 6, Math.max(6, tw * fl), h - 12, 5); ctx.fill();
+  }
+  ctx.fillStyle = c; rrect(tx, y + 6, Math.max(6, tw * l), h - 12, 5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(tx + 3, y + 7, Math.max(0, tw * l - 6), 3);
+  // tiny balloon in a tiny hat riding the bar
+  const mx = tx + tw * l, my = y + h / 2 + Math.sin(clock * 6) * (hot ? 2 : 0.8);
+  ctx.fillStyle = '#e4defa'; ell(mx, my, 8, 10); ctx.fill();
+  ctx.strokeStyle = '#4b4372'; ctx.lineWidth = 1.5; ell(mx, my, 8, 10); ctx.stroke();
+  ctx.fillStyle = '#17112b'; ctx.fillRect(mx - 4, my - 15, 8, 5); ctx.fillRect(mx - 6.5, my - 10.5, 13, 2);
+  ctx.fillStyle = '#ff4fa3'; ctx.fillRect(mx - 4, my - 12, 8, 1.5);
+  text('LIFT', x + 11, y + h / 2 + 1, 14, hot ? '#ffd0dc' : '#fff', 'left', 800);
+  ctx.restore();
+  // percent, big enough to catch from the corner of the eye
+  const arrow = st.liftRate > 0.2 ? ' ▲' : st.liftRate < -0.2 ? ' ▼' : '';
+  textOutlined(Math.round(st.lift) + '%' + arrow, x + w - 4 + jx, y + h + 15, hot ? 20 : 16, st.liftRate > 0.2 ? '#ff9fb4' : '#bff7ef', 'right');
+}
+
+function drawFingerHint(h, phase) {
+  // a finger coming down on the handle: the whole tutorial
+  const u = (clock * 0.9 + phase) % 1, down = u < 0.55 ? ease(u / 0.55) : 1, a = u > 0.85 ? 1 - (u - 0.85) / 0.15 : 1;
+  const x = h.x + 16 + (1 - down) * 14, y = h.y + 14 + (1 - down) * 26;
+  ctx.save(); ctx.globalAlpha = a * 0.95; ctx.translate(x, y); ctx.rotate(-0.5);
+  ctx.fillStyle = '#fff3e0'; ctx.strokeStyle = '#2a1d4a'; ctx.lineWidth = 2.5;
+  rrect(-9, -26, 18, 44, 9); ctx.fill(); ctx.stroke();
+  rrect(-17, 8, 36, 30, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff3e0'; ctx.fillRect(-7, 4, 14, 10);
+  ctx.fillStyle = 'rgba(42,29,74,.25)'; rrect(-5.5, -23, 11, 9, 4); ctx.fill();
+  ctx.restore();
+  if (down >= 1) { ctx.strokeStyle = 'rgba(255,243,224,' + a * 0.8 + ')'; ctx.lineWidth = 3; circle(h.x, h.y, R * 0.5 + (u - 0.55) * 60); ctx.stroke(); }
+}
+
+function drawOverlayText() {
+  const playing = st.phase === 'play';
+  // onboarding
+  if (playing && !st.heldAllOnce) {
+    const y = zone.t - R - 42;
+    const bob = Math.sin(clock * 5) * 3;
+    textOutlined('hold both', W / 2, y + bob, 30, '#fff');
+    if (mode === 'touch') st.handles.forEach((h, i) => { if (!h.held) drawFingerHint(h, i * 0.5); });
+  }
+  // active control scheme
+  if (playing) {
+    const a = st.schemeT < 7 ? 1 : clamp(1 - (st.schemeT - 7) / 1.5, 0, 1);
+    const sy = H - 13;
+    if (st.wrongKeys.length) {
+      textOutlined('extra key: ' + st.wrongKeys.map(keyLabel).join(' ') + '  (counts as a loose rope)', W / 2, sy, 14, '#ff9fb4');
+    } else if (a > 0) {
+      ctx.globalAlpha = a;
+      const msg = mode === 'touch' ? 'one finger per rope' : (coarse ? 'hold the keys' : (W > 520 ? 'hold the keys  ·  keyboard is the real control, mouse holds one rope' : 'hold the keys'));
+      textOutlined(msg, W / 2, sy, 14, '#d8d2f5');
+      ctx.globalAlpha = 1;
+    }
+  }
+  // one-word lessons
+  if (st.caption) {
+    const c = st.caption, u = c.t / c.dur, pop = c.t < 0.18 ? 1.5 - c.t / 0.18 * 0.5 : 1, a = u > 0.8 ? (1 - u) / 0.2 : 1;
+    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.translate(W / 2, zone.t - R - 44); ctx.scale(pop, pop); ctx.rotate(Math.sin(clock * 18) * 0.02);
+    textOutlined(c.text, 0, 0, 40, c.color);
+    ctx.restore();
+  }
+  for (const p of st.popups) {
+    const u = p.t / p.dur, a = u > 0.7 ? (1 - u) / 0.3 : 1, pop = p.t < 0.12 ? 0.6 + p.t / 0.12 * 0.4 : 1;
+    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.translate(p.x, p.y - u * 26); ctx.scale(pop, pop);
+    textOutlined(p.text, 0, 0, p.size, p.color);
+    ctx.restore();
+  }
+}
+
+// ----------------------------------------------------------------------
+// frame
+// ----------------------------------------------------------------------
+function pigeonMood() {
+  if (st.phase === 'depart' || st.phase === 'over') return 'smug';
+  if (st.phase === 'idle') return 'smug';
+  if (st.events.some((e) => e.type === 'bolt') || st.handles.some((h) => h.zapT > 0)) return 'panic';
+  const free = st.handles.some((h) => h.state === 'ready' && !h.held && h.grace <= 0);
+  return free ? 'smug' : 'annoyed';
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const storm = stormLevel();
+  let shx = 0, shy = 0;
+  if (st && st.shake > 0) { shx = (Math.random() - 0.5) * st.shake; shy = (Math.random() - 0.5) * st.shake; }
+  ctx.drawImage(bg, 0, 0, W, H);
+  ctx.save(); ctx.translate(shx, shy);
+  drawSkyDynamic(storm);
+  drawStreet();
+  drawBrollies();
+  drawCart();
+  if (st) drawSpeaker();
+
+  if (st && st.phase !== 'over') {
+    const hs = st.handles.slice().sort((a, b) => handlePos(a)[0] - handlePos(b)[0]);
+    const n = hs.length;
+    hs.forEach((h, i) => drawRope(h, i, n));
+    drawPigeon(st.px, st.py, S, st.prot, pigeonMood(), st.bulge, st.hat, n);
+    drawRainAndLeaves(storm);
+    if (st.phase === 'play') drawWindArrows();
+    for (const h of hs) drawHandle(h);
+    for (const e of st.events) if (e.type === 'bolt') drawBolt(e);
+    for (const p of st.parts) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.c; circle(p.x, p.y, p.r); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  } else {
+    drawRainAndLeaves(storm);
+  }
+  ctx.restore();
+
+  if (st && (st.phase === 'play' || st.phase === 'depart')) {
+    // danger vignette
+    const dv = clamp((st.dispLift - 68) / 32, 0, 1) * (st.phase === 'play' ? 1 : 0.4);
+    if (dv > 0) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+      g.addColorStop(0, 'rgba(255,60,100,0)'); g.addColorStop(1, 'rgba(255,60,100,' + dv * (0.3 + 0.1 * Math.sin(clock * 9)) + ')');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    if (st.flash > 0) { ctx.fillStyle = 'rgba(255,255,235,' + st.flash * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
+    drawLiftBar();
+  }
+  if (st) drawOverlayText();
+}
+
+const STEP = 1 / 60;
+let last = 0, acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let el = (now - last) / 1000; last = now;
+  if (!(el > 0)) el = 0; if (el > 0.5) el = 0.5;          // tab was away: do not fast-forward the storm
+  acc += el;
+  let n = 0;
+  while (acc >= STEP && n < 32) { step(STEP); acc -= STEP; n++; }
+  if (n >= 32) acc = 0;
+  draw();
+}
+
+// ----------------------------------------------------------------------
+// boot
+// ----------------------------------------------------------------------
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+layout();
+newRound('idle');
+requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
+
+// for tuning from the console and for automated playtests
+window.__ropeDuty = {
+  TUNE,
+  snap: () => st && ({
+    phase: st.phase, t: st.t, lift: st.lift, rate: st.liftRate, mode, zone, R, gusts: st.gusts, zaps: st.zaps, dodges: st.dodges,
+    events: st.events.map((e) => ({ type: e.type, t: e.t })),
+    handles: st.handles.map((h) => ({ x: h.x, y: h.y, key: h.key, state: h.state, held: h.held, grace: h.grace, bolt: h.bolt ? (h.bolt.struck ? 'strike' : 'warn') : null, slide: !!h.slide, swap: h.swap ? h.swap.key : null })),
+  }),
+};
+
+Hype.init({
+  slug: 'rope-duty',
+  title: 'Rope Duty',
+  emoji: '🎈',
+  date: 'Nov 25, 2026',
+  news: "For the first time in its 100-year history, the Macy's Thanksgiving Day Parade got postponed for weather, from Thursday to Saturday. The giant balloons were inflated on Wednesday, then deflated again. You were on rope duty.",
+  howto: coarse ? [
+    '🎈 Hold every rope handle at once. One finger per rope.',
+    '💨 Gust: the handles slide. Slide your fingers with them.',
+    '⚡ Lightning on a rope: let go of that one, then grab it again.',
+  ] : [
+    '⌨️ Hold the key shown on each rope (A S D F · J K L). The keyboard is the real control; the mouse can hold one rope.',
+    '💨 Gust: a rope switches to a new key. Re-finger.',
+    '⚡ Lightning on a rope: let go of that key, then press it again.',
+  ],
+  onStart: () => newRound('play'),
+});
+})();
+</script>
+</body>
+</html>
