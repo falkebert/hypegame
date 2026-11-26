@@ -9,34 +9,13 @@
   html, body { background: #fbe0dc; }
   body { background: linear-gradient(180deg, #ffeede 0%, #fbd9e2 100%); }
   .hype-back { background: rgba(255,250,244,.85); color: #5a3328; border-color: #f2c4c4; }
-  .lvl { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center;
-    padding: 16px; background: rgba(255,226,220,.55); backdrop-filter: blur(4px); }
-  .lvl[hidden] { display: none; }
-  .lvl-card { width: min(360px, 100%); background: #fffaf4; color: #4a2f27; border-radius: 24px; padding: 22px 20px 20px;
-    text-align: center; box-shadow: 0 18px 50px rgba(190,90,90,.28); border: 2px solid #ffd0dc;
-    animation: lvlpop .45s cubic-bezier(.2,1.5,.4,1); }
-  @keyframes lvlpop { from { transform: scale(.6) rotate(-4deg); opacity: 0; } to { transform: none; opacity: 1; } }
-  .lvl-tag { display: inline-block; font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .12em;
-    background: #ff7aa8; color: #fff; padding: 5px 10px; border-radius: 999px; }
-  .lvl-plush { font-size: 44px; line-height: 1; margin: 12px 0 2px; }
-  .lvl-card h2 { font-size: clamp(24px, 7vw, 30px); line-height: 1.05; margin: 8px 0 8px; font-weight: 800; letter-spacing: -.01em; }
-  .lvl-card p { font-size: 16px; line-height: 1.4; margin: 0 0 12px; color: #7a5248; }
-  .lvl-stats { font-family: var(--mono); font-size: 14px; color: #b0706a; margin-bottom: 16px; }
-  .lvl-card .hype-btn { width: 100%; background: #ff7aa8; color: #fff; }
+  /* coach mark in the game's own colours; its position is set from the canvas (see coach()) */
+  .hype-hint { background: rgba(255,250,244,.97); color: #5a3328; border: 2px solid #ffc2d4;
+    box-shadow: 0 10px 26px rgba(190,90,90,.28); backdrop-filter: none; padding: 9px 16px; white-space: nowrap; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="lvl" id="lvl" hidden>
-  <div class="lvl-card">
-    <span class="lvl-tag">BREAKING</span>
-    <div class="lvl-plush">🦧💕</div>
-    <h2 id="lvlHead"></h2>
-    <p id="lvlSub"></p>
-    <div class="lvl-stats" id="lvlStats"></div>
-    <button class="hype-btn" id="lvlBtn">Keep cuddling</button>
-  </div>
-</div>
 <script src="../../shared/hype.js"></script>
 <script>
 (() => {
@@ -60,16 +39,42 @@ const KINDS = [
   { e: '🧸', bg: '#d6e9ff', hi: '#f1f7ff', bd: '#98bfeb' },
 ];
 
+// One headline per cleared level. Shown as a banner that passes by itself while the next board drops in.
 const HEADLINES = [
-  (s) => [`Sold out in ${12 + (s.level - 1) * 7} countries!`, 'The furniture-store plush orangutan is the new toilet paper.'],
-  (s) => [`Punch now has ${s.total} friends`, 'All orange. All soft. All excellent listeners.'],
-  () => ['Furniture store sends backup', 'The zoo gets a box of plush. Punch gets a box of joy.'],
-  () => ['Study: hugging works', 'Lead researcher: Punch. Method: squeeze very hard. Result: ♥'],
-  () => ['Plush index up 300%', 'Analysts say hold. Hold very, very tight.'],
-  () => ['Internet cries as one', 'Happy tears this time. Tissues are now sold out too.'],
-  (s) => ['Punch gets roommates', `${s.total} of them, and zero fights over the dishes.`],
-  () => ['Cuddle influencer of the year', 'Punch turns down every brand deal. He already has everything that matters.'],
+  (s) => `Sold out in ${12 + (s.level - 1) * 7} countries!`,
+  (s) => `Punch now has ${s.total} friends`,
+  () => 'Furniture store sends backup',
+  () => 'Study: hugging works',
+  () => 'Plush index up 300%',
+  () => 'Internet cries happy tears',
+  () => 'Punch gets roommates',
+  () => 'Cuddle influencer of the year',
 ];
+
+// ---------- Tutorial (first round only) ----------
+// Level 1 is staged: one swipe makes four in a row (a plushie appears one row above the bottom),
+// the next swipe clears the tiles under it. A ghost finger shows both; everything else is dimmed.
+const TUT_BOARD = [
+  [3, 2, 1, 1, 2, 3, 4],
+  [0, 0, 3, 3, 4, 4, 0],
+  [4, 1, 3, 0, 2, 3, 0],
+  [2, 2, 0, 3, 4, 4, 2],
+  [3, 4, 1, 2, 3, 0, 2],
+  [4, 4, 3, 4, 3, 2, 4],
+  [3, 0, 0, 1, 0, 4, 3],
+  [2, 2, 1, 0, 4, 1, 4],
+];
+const TUT = [
+  { from: { r: 7, c: 3 }, to: { r: 6, c: 3 }, lit: [[6, 1], [6, 2], [6, 3], [6, 4], [7, 3]],
+    text: () => `${touchInput ? '👆 swipe' : '🖱️ drag'}: four in a row` },
+  { from: { r: 7, c: 5 }, to: { r: 7, c: 4 }, lit: [[6, 3], [7, 2], [7, 3], [7, 4], [7, 5]], plushAt: { r: 6, c: 3 },
+    text: () => '⬇ plushie to the bottom' },
+];
+const TUT_LOOP = 1.9;      // seconds per ghost-finger loop
+const HINT_Y = BY + TS * 4.5; // coach mark sits on the dimmed rows right above the action
+const WANT = '\u0001';     // Punch's thought bubble: a plush orangutan instead of text
+let touchInput = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+addEventListener('pointerdown', (e) => { touchInput = e.pointerType !== 'mouse'; }, true);
 
 // ---------- Zeichen-Helfer ----------
 function rr(c, x, y, w, h, r) {
@@ -189,6 +194,31 @@ function findMove() {
   }
   return null;
 }
+// First round only: the idle hint prefers a move that makes a plushie, then one that lets a plushie drop.
+function findSmartMove() {
+  const g = grid(); let best = null, bestScore = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc;
+      if (r2 >= ROWS || c2 >= COLS) continue;
+      const a = g[r][c], b = g[r2][c2];
+      if (!a || !b || a.kind === b.kind) continue;
+      g[r][c] = b; g[r2][c2] = a;
+      let score = 0;
+      for (const gr of findMatches()) {
+        score = Math.max(score, 1);
+        if (gr.maxLen >= 4 || gr.cells.size >= 5) score = 3;
+        gr.cells.forEach((k) => {
+          const cc = k % COLS;
+          for (let y = Math.floor(k / COLS) - 1; y >= 0; y--) if (g[y][cc] && g[y][cc].kind === PLUSH) score = Math.max(score, 2);
+        });
+      }
+      g[r][c] = a; g[r2][c2] = b;
+      if (score > bestScore) { bestScore = score; best = [{ r, c }, { r: r2, c: c2 }]; }
+    }
+  }
+  return best;
+}
 function findMatches() {
   const g = grid(), runs = [];
   for (let r = 0; r < ROWS; r++) {
@@ -245,6 +275,58 @@ function genBoard() {
   }
 }
 
+// First round: prepared board instead of a random one. Returns false if the staging does not hold.
+function stageBoard() {
+  const s = state;
+  s.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    place(newTile(TUT_BOARD[r][c], r, c, r - ROWS - 1.5 - c * 0.35 - (ROWS - r) * 0.15), r, c);
+  }
+  return !findMatches().length && tutValid(1);
+}
+function same(p, q) { return p.r === q.r && p.c === q.c; }
+function tutWaiting() { const u = state && state.tut; return u && u.wait ? TUT[u.step - 1] : null; }
+function inPair(cell, T) { return same(cell, T.from) || same(cell, T.to); }
+function tutValid(n) {
+  const T = TUT[n - 1], g = grid();
+  const a = g[T.from.r][T.from.c], b = g[T.to.r][T.to.c];
+  if (!a || !b || a.kind < 0 || b.kind < 0) return false;
+  if (T.plushAt) { const q = g[T.plushAt.r][T.plushAt.c]; if (!q || q.kind !== PLUSH) return false; }
+  g[T.from.r][T.from.c] = b; g[T.to.r][T.to.c] = a;
+  const ok = lineAt(T.to.r, T.to.c);
+  g[T.from.r][T.from.c] = a; g[T.to.r][T.to.c] = b;
+  return ok;
+}
+function tutBegin(n) {
+  const s = state;
+  if (!tutValid(n)) { s.tut = null; return; }
+  s.tut = { step: n, wait: true, t: 0 };
+  coach(TUT[n - 1].text(), HINT_Y);
+}
+// Called when a guided turn has fully played out.
+function tutAdvance() {
+  const s = state;
+  if (s.tut.step === 1) { tutBegin(2); return; }
+  s.tut = null;
+  const left = s.goal - s.collected;
+  if (left > 0) { pop(294, 176, `${left} more to go!`, '#e2557a', 18); s.goalBump = 1; }
+}
+// Hype.hint, but placed relative to the canvas so it never sits on Punch, the HUD or the tiles in play.
+let coachY = null;
+function placeCoach() {
+  const el = document.querySelector('.hype-hint');
+  if (!el || coachY == null) return;
+  const r = cv.getBoundingClientRect();
+  el.style.top = Math.round(r.top + (coachY / H) * r.height - el.offsetHeight / 2) + 'px';
+  el.style.bottom = 'auto';
+}
+function coach(html, y) {
+  coachY = html ? y : null;
+  Hype.hint(html, { ms: 0, pos: 'top' });
+  placeCoach();
+}
+addEventListener('resize', placeCoach);
+
 function spawnKind() {
   const s = state;
   const need = s.goal - s.collected - plushOnBoard() - s.flights.length;
@@ -267,7 +349,12 @@ function applyGravity() {
     let n = 0;
     for (let r = write; r >= 0; r--) {
       n++;
-      place(newTile(spawnKind(), r, c, -n - 0.3 - c * 0.04), r, c);
+      const t = newTile(state.tut ? 0 : spawnKind(), r, c, -n - 0.3 - c * 0.04);
+      place(t, r, c);
+      if (state.tut) { // guided turns stay predictable: the refill never completes a line
+        const k0 = randKind();
+        for (let i = 0; i < state.kinds; i++) { t.kind = (k0 + i) % state.kinds; if (!lineAt(r, c)) break; }
+      }
     }
   }
 }
@@ -305,7 +392,7 @@ function startFlight(t) {
 }
 function arrive() {
   const s = state;
-  s.collected++; s.total++;
+  s.collected++; s.total++; s.goalBump = 1;
   s.punch.hug = 1;
   heartsAt(PUNCH_X, PUNCH_Y, 10);
   Hype.tone(1046, 0.18, 'triangle', 0.08); Hype.vibrate(30);
@@ -322,6 +409,8 @@ async function trySwap(a, b) {
   if (!ta || !tb) return;
   s.idleT = 0; s.hint = null;
   if (ta.kind === PLUSH && tb.kind === PLUSH) { s.punch.shake = 0.5; return; }
+  const T = tutWaiting();
+  const offScript = T && !(inPair(a, T) && inPair(b, T)); // guided step: only the shown swap counts
   s.phase = 'busy';
   const swap = () => {
     place(ta, b.r, b.c); place(tb, a.r, a.c);
@@ -330,7 +419,7 @@ async function trySwap(a, b) {
   swap();
   Hype.tone(520, 0.05, 'sine', 0.05, 640);
   await until(allSettled); if (run !== runId) return;
-  const groups = findMatches();
+  const groups = offScript ? [] : findMatches();
   if (!groups.length) {
     const tmpA = { r: a.r, c: a.c }; a = { r: b.r, c: b.c }; b = tmpA; // zurücktauschen
     place(ta, b.r, b.c); place(tb, a.r, a.c);
@@ -338,10 +427,12 @@ async function trySwap(a, b) {
     Hype.tone(300, 0.15, 'triangle', 0.06, 200);
     s.punch.shake = 0.5; punchSay('?', 0.9);
     await until(allSettled); if (run !== runId) return;
+    if (s.tut) s.tut.t = 0; // the ghost finger shows it again, nothing is lost
     s.phase = 'idle';
     return;
   }
-  s.moves--;
+  if (T) { s.tut.wait = false; coach(null); }
+  s.moves--; s.movesBump = 1;
   await resolve(groups, [b, a]); if (run !== runId) return;
   await afterTurn();
 }
@@ -423,6 +514,7 @@ async function afterTurn() {
     shuffleBoard();
     await sleep(350); if (run !== runId) return;
   }
+  if (s.tut) tutAdvance();
   s.phase = 'idle';
 }
 function shuffleBoard() {
@@ -445,16 +537,13 @@ async function levelWon() {
   await sleep(1000); if (run !== runId) return;
   const left = s.moves / levelCfg(s.level).moves;
   s.hist.push(left >= 0.4 ? '💖' : left >= 0.15 ? '🧡' : '💛');
-  const [h, sub] = HEADLINES[(s.level - 1) % HEADLINES.length](s);
-  document.getElementById('lvlHead').textContent = h;
-  document.getElementById('lvlSub').textContent = sub;
-  document.getElementById('lvlStats').textContent = `Level ${s.level} cleared · ${s.total} plush friend${s.total === 1 ? '' : 's'}`;
-  lvlEl.hidden = false;
+  setupLevel(s.level + 1, HEADLINES[(s.level - 1) % HEADLINES.length](s));
 }
 async function levelLost() {
   const s = state, run = s.run;
   s.phase = 'over';
   punchSay('…', 3);
+  pop(W / 2, BY + ROWS * TS / 2, 'Out of moves', '#b0706a', 26);
   Hype.sfx('lose');
   await sleep(1100); if (run !== runId) return;
   const n = s.total;
@@ -480,40 +569,45 @@ function verdictFor(n, s) {
   return `${v}<br><small style="color:var(--muted);font-size:14px">Reached level ${s.level} · biggest combo ×${s.bestCombo}</small>`;
 }
 
-function setupLevel(n) {
+function setupLevel(n, headline) {
   const s = state, cfg = levelCfg(n);
   s.level = n; s.goal = cfg.goal; s.moves = cfg.moves; s.kinds = cfg.kinds; s.collected = 0;
   s.dropBudget = Math.max(1, Math.round(cfg.goal * (n <= 2 ? 0.67 : 0.45)));
   s.idleT = 0; s.hint = null; s.sel = null; s.phase = 'busy';
-  genBoard();
-  s.banner = { title: `Level ${n}`, sub: `Bring Punch ${s.goal} plushies`, t: 0, life: 2.2 };
+  s.goalBump = 1;
+  s.tut = null;
+  if (n === 1 && Hype.firstRun && stageBoard()) s.tut = { step: 0, wait: false, t: 0 };
+  else genBoard();
+  // Level banner: a tag and one headline-sized line, never blocks the board, gone after ~2 s.
+  s.banner = s.tut ? null
+    : headline ? { tag: `LEVEL ${n} · ${s.goal} PLUSHIES`, title: headline, t: 0, life: 2.4 }
+      : { tag: `LEVEL ${n}`, title: `Bring Punch ${s.goal} plushies`, t: 0, life: 2 };
   Hype.tone(392, 0.12, 'triangle', 0.06); setTimeout(() => Hype.tone(523, 0.16, 'triangle', 0.06), 110);
   const run = s.run;
-  until(allSettled).then(() => { if (run === runId && state.phase === 'busy') state.phase = 'idle'; });
+  until(allSettled).then(() => {
+    if (run !== runId || state.phase !== 'busy') return;
+    if (state.tut) tutBegin(1);
+    state.phase = 'idle';
+  });
 }
 
 function start() {
   runId++;
   waiters.length = 0;
-  lvlEl.hidden = true;
+  coach(null);
   drag = null;
   state = {
     run: runId, time: 0, level: 1, goal: 3, moves: 0, kinds: 5, collected: 0, total: 0, phase: 'busy',
     grid: null, dying: [], flights: [], parts: [], pops: [], pileAnim: [], banner: null, shake: 0,
-    punch: { hug: 0, shake: 0, look: 0, bubble: null, bubbleT: 0, sadT: 2 },
+    punch: { hug: 0, shake: 0, look: 0, bubble: null, bubbleT: 0, sadT: 0.3, wants: 0 },
     sel: null, dropBudget: 0, bestCombo: 1, idleT: 0, hint: null, hist: [],
+    tut: null, goalBump: 0, movesBump: 0,
   };
   setupLevel(1);
   if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(loop); }
 }
 
 // ---------- Eingabe ----------
-const lvlEl = document.getElementById('lvl');
-document.getElementById('lvlBtn').addEventListener('click', () => {
-  if (!state || state.phase !== 'level') return;
-  lvlEl.hidden = true; Hype.sfx('blip');
-  setupLevel(state.level + 1);
-});
 let drag = null;
 function cellAt(x, y) {
   const c = Math.floor((x - BX) / TS), r = Math.floor((y - BY) / TS);
@@ -527,6 +621,10 @@ cv.addEventListener('pointerdown', (e) => {
   const cell = cellAt(p.x, p.y);
   state.idleT = 0; state.hint = null;
   if (!cell) { state.sel = null; return; }
+  const T = tutWaiting();
+  if (T && !inPair(cell, T)) { // guided step: the dimmed tiles do nothing, the finger shows it again
+    state.sel = null; state.tut.t = 0; Hype.tone(300, 0.08, 'triangle', 0.04, 240); return;
+  }
   drag = { r: cell.r, c: cell.c, x0: p.x, y0: p.y, id: e.pointerId, used: false };
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
 });
@@ -599,13 +697,24 @@ function update(dt) {
   P.shake = Math.max(0, P.shake - dt * 1.5);
   P.look = Math.max(0, P.look - dt * 1.5);
   if (P.bubble) { P.bubbleT -= dt; if (P.bubbleT <= 0) P.bubble = null; }
-  if (s.total === 0 && !P.bubble) { P.sadT -= dt; if (P.sadT <= 0) { punchSay(pick(['…', '😢', '…?']), 1.4); P.sadT = rnd(4, 7); } }
+  // No friend yet: Punch keeps thinking of a plush orangutan (that is the whole story, without words).
+  if (s.total === 0 && !P.bubble) {
+    P.sadT -= dt;
+    if (P.sadT <= 0) {
+      if (P.wants++ % 2 === 0) punchSay(WANT, 2.6); else punchSay(pick(['…', '😢', '…?']), 1.4);
+      P.sadT = rnd(1.5, 3);
+    }
+  }
+  s.goalBump = Math.max(0, s.goalBump - dt * 3);
+  s.movesBump = Math.max(0, s.movesBump - dt * 4);
+  if (s.tut) s.tut.t += dt;
   if (s.total > 2 && Math.random() < dt * Math.min(3, s.total * 0.25)) heartsAt(PUNCH_X, PUNCH_Y - 10, 1);
   s.shake = Math.max(0, s.shake - dt * 30);
   if (s.banner) { s.banner.t += dt; if (s.banner.t > s.banner.life) s.banner = null; }
   if (s.phase === 'idle') {
     s.idleT += dt;
-    if (s.idleT > 6 && !s.hint) s.hint = findMove();
+    // first round: the wiggle hint comes sooner and points at the most useful move
+    if (!s.tut && !s.hint && s.idleT > (Hype.firstRun ? 3.5 : 6)) s.hint = Hype.firstRun ? findSmartMove() : findMove();
   }
 }
 

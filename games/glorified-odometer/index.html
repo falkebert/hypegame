@@ -464,8 +464,10 @@ function step(dt, now) {
   const av = Math.abs(s.v);
   let moving = false;
   if (ptr.active && av < DIRECT_V) {
-    // finger on the glass at low speed: the count follows the finger (see pointermove)
+    // finger on the glass at low speed: the count follows the finger (see pointermove);
+    // a finger that rests lets the drum drop into the nearest whole number
     s.v = 0; s.target = null;
+    if (bf >= 1) { const d = Math.round(s.count) - s.count; s.count += Math.abs(d) < 0.004 ? d : d * (1 - Math.exp(-SETTLE_RATE * 0.6 * dt)); }
   } else if (av >= SNAP_V) {
     moving = true; s.target = null;
     s.count += s.v * dt;
