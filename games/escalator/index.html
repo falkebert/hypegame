@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Rolltreppen-Diplomatie</title>
+<title>Escalator Diplomacy</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   body { background: #120a2e; }
@@ -14,7 +14,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hype-hud"><span id="hudSteps">0 Stufen</span><span id="hudStage">Etappe 1</span></div>
+<div class="hype-hud"><span id="hudSteps">0 steps</span><span id="hudStage">Stage 1</span></div>
 <script src="../../shared/hype.js"></script>
 <script>
 'use strict';
@@ -49,39 +49,39 @@ const STICKS = [['head', 'neck'], ['neck', 'hip'], ['neck', 'lh'], ['neck', 'rh'
 
 // ---------- Texte ----------
 const HEADLINES = [
-  'Historischer Durchbruch: Stufe {n} erreicht',
-  'Gipfel einigt sich auf gemeinsame Fahrtrichtung: aufwärts',
-  'Stufe {n}: Alle Seiten loben „konstruktives Stehen“',
-  'Experten deuten Ärmelgriff als „Zeichen tiefer Verbundenheit“',
-  'Handlauf-Abkommen steht: Rechts stehen, links nicht drängeln',
-  'Fahrstuhl-Lobby nach Stufe {n} zutiefst besorgt',
-  'Abschlusskommuniqué passt komplett auf eine Stufe',
-  'Märkte reagieren erleichtert: Rolltreppe läuft noch',
-  'UN-Rolltreppe bittet um Stellungnahme',
-  'Zollstreit vertagt – erst mal oben ankommen',
-  'Delegation lehnt Treppenhaus als „Plan B“ ab',
-  'Clip von Stufe {n} schon viral: „Trump vs. Rolltreppen, Teil 3“',
-  'Sicherheitsrat tagt: Wer hat den Not-Aus gedrückt?',
-  'Neuer Rekord: {n} Stufen ohne diplomatischen Zwischenfall',
-  'Analysten: Oben ist jetzt offiziell „das neue Unten“',
+  'Historic breakthrough: step {n} reached',
+  'Summit agrees on a shared direction: up',
+  'Step {n}: all sides praise “constructive standing”',
+  'Experts read sleeve grab as “a sign of deep mutual trust”',
+  'Handrail Accord signed: stand right, no shoving on the left',
+  'Big Elevator “deeply concerned” after step {n}',
+  'Final communiqué fits entirely on one step',
+  'Markets relieved: escalator still running',
+  'UN escalator declines to comment',
+  'Tariff dispute tabled until everyone gets to the top',
+  'Delegation rules out the stairs as “Plan B”',
+  'Step {n} clip already viral: “Trump vs. Escalators, Part 3”',
+  'Security Council convenes: who hit the emergency stop?',
+  'New record: {n} steps without a diplomatic incident',
+  'Analysts: up is now officially “the new down”',
 ];
 const FALL_HEADS = [
-  'Delegation erreicht nächste Ebene – horizontal',
-  'Pressestelle: „Das war Absicht. Wir haben Bodenhaftung demonstriert.“',
-  'Rolltreppe bestreitet jede Beteiligung',
-  'Gipfel endet vorzeitig, Clip läuft trotzdem in Dauerschleife',
-  'Treppenhaus-Lobby wittert ihre Chance',
+  'Delegation reaches the next level, horizontally',
+  'Press office: “That was on purpose. We like to stay grounded.”',
+  'Escalator denies any involvement',
+  'Summit ends early. The clip loops forever anyway',
+  'Big Stairs senses an opening',
 ];
-const CLOSE = ['Knapp! Diplomatisch gerettet.', 'Puh. Fast ein Zwischenfall.', 'Haltung bewahrt. Irgendwie.', 'Gerade noch die Kurve gekriegt.'];
-const POSTERS = ['GIPFEL\n2026', 'WIN-WIN-\nWIN', 'RECHTS\nSTEHEN', 'NOT-AUS:\nBITTE NICHT', 'DEALS\nNACH OBEN ↑', 'FREUNDSCHAFT\n(BETA)', 'LÄCHELN,\nKAMERA!', 'HARMONIE\nIN ARBEIT', 'TREPPE DES\nFRIEDENS'];
-const TRUSS_TEXT = 'FREUNDSCHAFTSTREPPE  ✦  BITTE RECHTS STEHEN  ✦  NICHT SABOTIEREN  ✦  ';
+const CLOSE = ['Close one. Diplomatically saved.', 'Phew. Nearly an incident.', 'Composure maintained. Somehow.', 'Pulled back from the brink.'];
+const POSTERS = ['SUMMIT\n2026', 'WIN-WIN-\nWIN', 'STAND\nRIGHT', 'E-STOP:\nPLEASE DON’T', 'DEALS\nGOING UP ↑', 'FRIENDSHIP\n(BETA)', 'SMILE FOR\nTHE CLIP', 'HARMONY\nIN PROGRESS', 'STAIRWAY\nTO PEACE'];
+const TRUSS_TEXT = 'FRIENDSHIP ESCALATOR  ✦  PLEASE STAND RIGHT  ✦  NO SABOTAGE  ✦  ';
 
 const EV = {
-  sabotage: { title: 'SABOTAGE!', sub: 'Die Rolltreppe stoppt. Wie damals bei der UN.', color: '#ff2e4d', dur: 2.7, cause: 'der Sabotage-Stopp' },
-  turbo: { title: 'TURBO-DIPLOMATIE', sub: 'Jemand hat auf „schneller“ gedrückt.', color: '#ffd43b', dur: 3.4, cause: 'die Turbo-Diplomatie' },
-  wobble: { title: 'WACKELSTUFE', sub: 'Diese Stufe wurde nie ratifiziert.', color: '#4dabf7', dur: 4.2, cause: 'eine nicht ratifizierte Wackelstufe' },
-  guest: { title: 'STAATSGAST!', sub: 'Jemand greift nach dem Ärmel …', color: '#c77dff', dur: 5.2, cause: 'ein sehr anhänglicher Staatsgast' },
-  press: { title: 'KAMERATEAM!', sub: 'Lächeln. Und bloß nicht wackeln.', color: '#ffffff', dur: 3.0, cause: 'das Blitzlichtgewitter' },
+  sabotage: { title: 'SABOTAGE!', sub: 'The escalator stops. Just like at the UN.', color: '#ff2e4d', dur: 2.7, cause: 'the sabotage stop', glyph: '🛑' },
+  turbo: { title: 'TURBO DIPLOMACY', sub: 'Somebody pressed “faster.”', color: '#ffd43b', dur: 3.4, cause: 'turbo diplomacy', glyph: '⚡' },
+  wobble: { title: 'WOBBLY STEP', sub: 'This step was never ratified.', color: '#4dabf7', dur: 4.2, cause: 'an unratified wobbly step', glyph: '🌀' },
+  guest: { title: 'STATE GUEST!', sub: 'Someone is reaching for a sleeve …', color: '#c77dff', dur: 5.2, cause: 'a very clingy state guest', glyph: '🤝' },
+  press: { title: 'CAMERA CREW!', sub: 'Smile. And do not wobble.', color: '#ffffff', dur: 3.0, cause: 'a wall of camera flashes', glyph: '📸' },
 };
 
 // ---------- Skyline (einmal vorrendern) ----------
@@ -105,19 +105,21 @@ skyCv.width = SKYW * 2; skyCv.height = SKYH * 2;
 })();
 
 // ---------- Zustand ----------
+const OPENER = 'Shenzhen summit: delegation boards escalator. All sides “cautiously optimistic.”';
 let S = null, runId = 0;
 function makeState() {
   return {
     phase: 'idle', t: 0, th: rand(-0.05, 0.05), om: 0, inp: 0,
     dist: 0, spd: 0, mult: 1, sc: 0, stage: 1,
     ev: null, evCount: 0, nextEv: 4.5, lastEv: null,
-    banner: null, ticker: { text: 'Gipfel in Shenzhen: Delegation betritt Rolltreppe. Alle Seiten „vorsichtig optimistisch“.', t: 9 },
+    banner: null, ticker: { text: OPENER, t: 9 },
     pops: [], parts: [],
     shake: 0, flash: 0, blind: 0, wob: 0, crew: 0,
     guest: null, bodies: null, links: [], bAcc: 0, fallT: 0, camK: 0, cause: '',
     heads: shuffle(HEADLINES), headIdx: 0, noise: rand(0, 100),
     mus: 0.4, musI: 0, hint: 4.5, ended: false, closeCalls: 0, danger: false, lastImpact: 0,
     hudN: -1, hudS: -1,
+    log: [],                                              // Ereignis-Glyphen für die Share-Zeile
   };
 }
 
@@ -165,9 +167,9 @@ function readInput() {
   return 0;
 }
 function hintText() {
-  if (Hype.hasGyro) return '📱 Handy neigen – gegensteuern!';
-  if (isTouch) return '◀ links halten  ·  rechts halten ▶';
-  return '← → / A D  oder Maus nach links/rechts';
+  if (Hype.hasGyro) return '📱 Tilt to counter the lean!';
+  if (isTouch) return '◀ hold left  ·  hold right ▶';
+  return '← → / A D  or mouse left/right';
 }
 
 // ---------- Helfer ----------
@@ -425,7 +427,7 @@ function drawCrew() {
       ctx.closePath(); ctx.fill();
     }
   }
-  ctx.fillStyle = '#ffd43b'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('PRESSE', 344 + ox, 612);
+  ctx.fillStyle = '#ffd43b'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('PRESS', 344 + ox, 612);
 }
 function drawMeter() {
   const cx = W / 2, cy = 166, R = 70, A = 1.08;
@@ -437,7 +439,7 @@ function drawMeter() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (S.blind > 0) {
     ctx.fillStyle = 'rgba(255,255,255,.92)'; rr(cx - 70, cy - 50, 140, 40, 10); ctx.fill();
-    ctx.fillStyle = '#15130a'; ctx.font = '800 15px ' + FONT; ctx.fillText('📸 GEBLENDET', cx, cy - 30);
+    ctx.fillStyle = '#15130a'; ctx.font = '800 15px ' + FONT; ctx.fillText('📸 BLINDED', cx, cy - 30);
   } else {
     const v = clamp(S.th / LIMIT, -1.1, 1.1), ang = -Math.PI / 2 + v * A;
     const danger = Math.abs(v) > 0.68;
@@ -445,7 +447,7 @@ function drawMeter() {
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * (R - 2), cy + Math.sin(ang) * (R - 2)); ctx.stroke();
     dot({ x: cx, y: cy }, 7, '#fff'); dot({ x: cx, y: cy }, 3, '#2b145c');
   }
-  ctx.fillStyle = '#a3a1b3'; ctx.font = '700 14px ' + MONO; ctx.fillText('SCHWERPUNKT', cx, cy + 16);
+  ctx.fillStyle = '#a3a1b3'; ctx.font = '700 14px ' + MONO; ctx.fillText('BALANCE', cx, cy + 16);
   const li = clamp(-S.inp, 0, 1), ri = clamp(S.inp, 0, 1);
   ctx.font = '800 18px ' + FONT;
   ctx.fillStyle = `rgba(255,212,59,${0.25 + li * 0.75})`; ctx.fillText('◀', cx - 78, cy + 8);
@@ -469,10 +471,11 @@ function drawTicker() {
   const y = 616, h = 84;
   ctx.fillStyle = 'rgba(8,6,20,.94)'; ctx.fillRect(0, y, W, h);
   ctx.fillStyle = '#ff2e4d'; ctx.fillRect(0, y, W, 3);
-  ctx.fillRect(12, y + 10, 108, 22);
   ctx.fillStyle = '#fff'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('EILMELDUNG', 17, y + 21);
-  if (Math.sin(S.t * 6) > 0) dot({ x: 132, y: y + 21 }, 4, '#ff2e4d');
+  const bw = Math.ceil(ctx.measureText('BREAKING').width) + 10;
+  ctx.fillStyle = '#ff2e4d'; ctx.fillRect(12, y + 10, bw, 22);
+  ctx.fillStyle = '#fff'; ctx.fillText('BREAKING', 17, y + 21);
+  if (Math.sin(S.t * 6) > 0) dot({ x: 24 + bw, y: y + 21 }, 4, '#ff2e4d');
   ctx.fillStyle = '#a3a1b3'; ctx.textAlign = 'right'; ctx.fillText('LIVE · SHENZHEN', W - 12, y + 21);
   const sx = (1 - easeOut(tk.t / 0.35)) * W;
   ctx.fillStyle = '#fff'; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'left';
@@ -563,6 +566,7 @@ function startEvent() {
   else type = pick(Object.keys(EV).filter((k) => k !== S.lastEv));
   S.ev = { type, t: 0, a: false, b: false, side: Math.random() < 0.5 ? -1 : 1, ok: true, flashes: 0, jolt: 0 };
   const d = EV[type];
+  S.log.push(d.glyph);
   S.banner = { title: d.title, sub: d.sub, color: d.color, t: 0, dur: 2 };
   Hype.tone(880, 0.07, 'square', 0.05);
   setTimeout(() => Hype.tone(880, 0.07, 'square', 0.05), 120);
@@ -574,12 +578,12 @@ function updateEvent(dt, L) {
     if (!e.a && e.t > T0) {
       e.a = true; S.mult = 0; S.om += 1.2 + 0.55 * L; S.shake = 12;
       Hype.sfx('boom'); Hype.tone(260, 0.7, 'sawtooth', 0.05, 35); Hype.vibrate(140);
-      pop('RUMMS!', P0.x + 60, P0.y - 175, '#ff2e4d', 26, 1.1);
+      pop('CLUNK!', P0.x + 60, P0.y - 175, '#ff2e4d', 26, 1.1);
     }
     if (e.a && !e.b && e.t > T0 + 1.5) {
       e.b = true; S.mult = 1; S.om -= 0.55 + 0.3 * L; S.shake = 6;
       Hype.tone(50, 0.6, 'sawtooth', 0.05, 260);
-      pop('… und weiter.', P0.x + 40, P0.y - 185, '#fff', 18, 1.1);
+      pop('… and we’re moving.', P0.x + 40, P0.y - 185, '#fff', 18, 1.1);
     }
   } else if (e.type === 'turbo') {
     if (!e.a && e.t > T0) { e.a = true; S.mult = 2.7; S.om -= 1.0 + 0.45 * L; S.shake = 7; Hype.tone(180, 0.6, 'square', 0.04, 1100); Hype.vibrate(60); }
@@ -597,7 +601,7 @@ function updateEvent(dt, L) {
     }
     if (S.guest && !S.guest.leaving && e.t > d.dur - 0.7) {
       S.guest.leaving = true; S.guest.attached = false; S.om -= e.side * (0.5 + 0.2 * L);
-      pop('… lässt wieder los.', W / 2, 300, '#c77dff', 17, 1.2);
+      pop('… and lets go.', W / 2, 300, '#c77dff', 17, 1.2);
     }
   } else if (e.type === 'press') {
     const times = [0.7, 1.15, 1.5, 2.0];
@@ -612,8 +616,8 @@ function updateEvent(dt, L) {
 function endEvent(L) {
   const e = S.ev;
   if (e.type === 'press') {
-    if (e.ok) { S.dist += 5; pop('PRESSEFOTO DES JAHRES! +5 Stufen', W / 2, 300, '#ffd43b', 19, 2); Hype.sfx('coin'); }
-    else pop('Verwackelt. Wird trotzdem stolz gepostet.', W / 2, 300, '#fff', 17, 2);
+    if (e.ok) { S.dist += 5; pop('PHOTO OF THE YEAR! +5 steps', W / 2, 300, '#ffd43b', 19, 2); Hype.sfx('coin'); }
+    else { S.log[S.log.length - 1] = '🙈'; pop('Blurry. Gets proudly posted anyway.', W / 2, 300, '#fff', 17, 2); }
   }
   if (S.guest && !S.guest.leaving) { S.guest.leaving = true; S.guest.attached = false; }
   S.mult = 1; S.wob = 0;
@@ -633,14 +637,14 @@ function updateGuest(dt) {
     g.p = Math.min(1, g.p + dt * 2.2);
     if (g.p >= 1 && !g.attached) {
       g.attached = true; S.om += g.side * 0.35; Hype.sfx('bad'); Hype.vibrate(50);
-      pop('*Ärmelgriff*', W / 2, 300, '#c77dff', 20, 1.3);
+      pop('*sleeve grab*', W / 2, 300, '#c77dff', 20, 1.3);
     }
   } else { g.p -= dt * 2; if (g.p <= 0) S.guest = null; }
 }
 function stageUp() {
   const n = Math.floor(S.dist);
   setTicker(S.heads[S.headIdx++ % S.heads.length].replace('{n}', n));
-  pop('GIPFEL-ETAPPE ' + S.stage + ' ✓', W / 2, 290, '#ffd43b', 24, 1.6);
+  pop('SUMMIT STAGE ' + S.stage + ' ✓', W / 2, 290, '#ffd43b', 24, 1.6);
   confetti(W / 2, 290, 22);
   Hype.sfx('good');
 }
@@ -658,7 +662,8 @@ function toBody(F, om, sg) {
 }
 function fall() {
   S.phase = 'fall'; S.fallT = 0; S.bAcc = 0;
-  S.cause = S.ev ? EV[S.ev.type].cause : pick(['die eigene Schlagseite', 'ein internes Ungleichgewicht', 'zu viel Selbstvertrauen']);
+  S.cause = S.ev ? EV[S.ev.type].cause : pick(['its own lean', 'an internal imbalance', 'overconfidence']);
+  S.log.push(S.ev ? '💥' : '🤸');                          // Sturz im Ereignis vs. ganz von allein
   const sg = S.th >= 0 ? 1 : -1;
   const pair = pairPose(S.th, S.t, S.wob);
   const figs = [pair[0], pair[1]];
@@ -670,7 +675,7 @@ function fall() {
   Hype.sfx('boom'); setTimeout(() => Hype.sfx('lose'), 350);
   Hype.vibrate([90, 50, 160]); S.shake = 16; S.flash = 0.35;
   setTicker(pick(FALL_HEADS));
-  pop(pick(['AUTSCH!', 'PROTOKOLLBRUCH!', 'DIPLOMATISCHER ZWISCHENFALL!']), W / 2, 270, '#ff2e4d', 26, 2.2);
+  pop(pick(['OUCH!', 'BREACH OF PROTOCOL!', 'DIPLOMATIC INCIDENT!']), W / 2, 270, '#ff2e4d', 26, 2.2);
 }
 function satisfy(a, b, len) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001, k = (d - len) / d * 0.5;
@@ -725,8 +730,8 @@ function music(dt) {
 // ---------- Loop ----------
 function updateHud() {
   const n = Math.floor(S.dist);
-  if (n !== S.hudN) { S.hudN = n; $steps.textContent = n + ' Stufen'; }
-  if (S.stage !== S.hudS) { S.hudS = S.stage; $stage.textContent = 'Etappe ' + S.stage; }
+  if (n !== S.hudN) { S.hudN = n; $steps.textContent = n + (n === 1 ? ' step' : ' steps'); }
+  if (S.stage !== S.hudS) { S.hudS = S.stage; $stage.textContent = 'Stage ' + S.stage; }
 }
 function update(dt) {
   S.t += dt;
@@ -774,16 +779,16 @@ function update(dt) {
 function finish() {
   const n = Math.floor(S.dist);
   let v;
-  if (n < 15) v = 'Nicht mal die erste Etappe. Die UN-Rolltreppe nickt verständnisvoll.';
-  else if (n < 50) v = 'Kurzer Gipfel. Die Pressestelle postet den Clip trotzdem stolz.';
-  else if (n < 100) v = 'Solide Rolltreppen-Diplomatie: Ein Ärmel wurde gehalten, ein Moment ging viral.';
-  else if (n < 180) v = 'Staatsmännisch! Mehr Stufen, als so mancher Handelsdeal Seiten hat.';
-  else v = 'Legendär. Historiker sprechen bereits von der „Ära der Stufe ' + n + '“.';
-  const extra = `<br><small style="color:var(--muted);font-size:14px">Absturzursache: ${S.cause}. Etappe ${S.stage}${S.closeCalls ? ' · ' + S.closeCalls + '× knapp gerettet' : ''}.</small>`;
-  Hype.end({
-    score: n, unit: 'Stufen', verdict: v + extra,
-    shareText: `Ich hab ${n} Stufen Rolltreppen-Diplomatie überstanden, bis ${S.cause} alles ruiniert hat. Schaffst du mehr?`,
-  });
+  if (n < 15) v = 'Didn’t even clear stage one. The UN escalator nods in sympathy.';
+  else if (n < 50) v = 'Short summit. The press office proudly posts the clip anyway.';
+  else if (n < 100) v = 'Solid escalator diplomacy: one sleeve held, one moment gone viral.';
+  else if (n < 180) v = 'Statesmanlike. More steps than some trade deals have pages.';
+  else v = 'Legendary. Historians are already calling it “the Age of Step ' + n + '.”';
+  const extra = `<br><small style="color:var(--muted);font-size:14px">Cause of fall: ${S.cause}. Stage ${S.stage}${S.closeCalls ? ' · ' + S.closeCalls + (S.closeCalls === 1 ? ' close call' : ' close calls') : ''}.</small>`;
+  // Share-Zeile: ein Glyph pro Ereignis der Runde, am Ende der Sturz. Lange Runden: nur die letzten Ereignisse.
+  const MAXG = 11;
+  const shareEmoji = S.log.length > MAXG ? '…' + S.log.slice(-MAXG).join('') : S.log.join('');
+  Hype.end({ score: n, unit: n === 1 ? 'step' : 'steps', verdict: v + extra, shareEmoji });
 }
 function start() {
   runId++;
@@ -792,7 +797,7 @@ function start() {
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
   S = makeState();
   S.phase = 'play';
-  setTicker('Gipfel in Shenzhen: Delegation betritt Rolltreppe. Alle Seiten „vorsichtig optimistisch“.');
+  setTicker(OPENER);
   updateHud();
   let last = performance.now();
   const loop = (now) => {
@@ -810,16 +815,17 @@ addEventListener('resize', () => { if (S && S.phase !== 'play' && S.phase !== 'f
 
 Hype.init({
   slug: 'escalator',
-  title: 'Rolltreppen-Diplomatie',
-  date: '19.11.2026',
-  news: 'Beim Dreier-Gipfel in Shenzhen lotst Trump Xi auf die Rolltreppe, Xi hält sich an seinem Ärmel fest – das Weiße Haus postet den Clip stolz. Das Netz tauft es „Trump vs. Rolltreppen, Teil 2“ (Teil 1: der UN-Stopp 2025).',
+  title: 'Escalator Diplomacy',
+  emoji: '🛗',
+  date: 'Nov 19, 2026',
+  news: 'At the three-way summit in Shenzhen, Trump steers Xi onto the escalator and Xi holds on to his sleeve. The White House proudly posts the clip; the internet dubs it “Trump vs. Escalators, Part 2” (Part 1: the 2025 UN stop).',
   howto: [
-    '⚖️ Halte das Gipfel-Duo im Gleichgewicht – Nadel im Grünen lassen',
-    '📱 Handy neigen · ⌨️ ← → · 🖱️ Maus · 👆 linke/rechte Hälfte halten',
-    '⚠️ Sabotage-Stopps, Turbo, Wackelstufen, Staatsgäste, Blitzlicht',
-    '🏔️ Alle 25 Stufen wartet eine neue Gipfel-Etappe',
+    '⚖️ Keep the summit duo upright: needle stays in the green',
+    '📱 Tilt your phone · ⌨️ ← → · 🖱️ mouse · 👆 hold the left/right half',
+    '⚠️ Sabotage stops, turbo, wobbly steps, state guests, camera flashes',
+    '🏔️ Every 25 steps is a new summit stage',
   ],
-  startLabel: 'Einsteigen',
+  startLabel: 'Step on',
   gyro: true,
   onStart: start,
 });

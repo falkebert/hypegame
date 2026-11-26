@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>250.000 Seiten</title>
+<title>250,000 Pages</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   html, body { background: #0b1410; }
@@ -14,7 +14,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hype-hud"><span id="hudPage">Seite <b>1</b> von 250.000</span></div>
+<div class="hype-hud"><span id="hudPage">Page <b>1</b> of 250,000</span></div>
 <script src="../../shared/hype.js"></script>
 <script>
 (() => {
@@ -32,42 +32,42 @@ const SERIF = "Georgia,'Times New Roman',serif";
 const MONO = "'JetBrains Mono',ui-monospace,Consolas,monospace";
 const SANS = "'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif";
 const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
-const fmt = (n) => Math.floor(n).toLocaleString('de-DE');
+const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 // ---------- Texte ----------
-const REVIEWS = ['Unklar.', 'Bitte zitieren Sie meine Arbeit.', 'Major Revision.', 'Bitte auf 10 Seiten kürzen.',
-  'Quelle?', 'Trivial?', 'Wo ist Seite 4.711?', 'Abbildungen fehlen.', 'Nicht gelesen. Ablehnung.',
-  'Englisch verbessern.', 'Warum nicht in Fortran?'];
+const REVIEWS = ['Unclear.', 'Please cite my work.', 'Major revision.', 'Cut it to 10 pages.',
+  'Citation needed.', 'Trivial?', 'Where is page 404?', 'Figures missing.', 'Did not read. Reject.',
+  'Improve the English.', 'Why not Fortran?'];
 const TWEETS = [
-  { h: '@hypebro', t: 'Superintelligenz ist da. 🚀🚀🚀' },
-  { h: '@zukunft_jetzt', t: 'Mathematik ist jetzt offiziell gelöst. Thread 🧵' },
-  { h: '@10x_denker', t: '250.000 Seiten?! Hab’s in 3 Min. zusammengefasst.' },
-  { h: '@disruptor3000', t: 'Mathematiker:innen, wie fühlt ihr euch? 😬' },
-  { h: '@hypebro', t: 'Das ändert ALLES. Wirklich alles. 🤯' },
-  { h: '@agi_dienstag', t: 'AGI kommt Dienstag. Spätestens Mittwoch.' },
-  { h: '@prompt_papst', t: 'Nicht gelesen, aber: Gamechanger.' },
+  { h: '@hypebro', t: 'Superintelligence is here. 🚀🚀🚀' },
+  { h: '@future_is_now', t: 'Math is now officially solved. 🧵 (1/94)' },
+  { h: '@10x_thinker', t: '250,000 pages?! Summarized it in 3 minutes.' },
+  { h: '@disruptor3000', t: 'Mathematicians, how are we feeling? 😬' },
+  { h: '@hypebro', t: 'This changes EVERYTHING. Literally everything. 🤯' },
+  { h: '@agi_by_tuesday', t: 'AGI lands Tuesday. Wednesday at the latest.' },
+  { h: '@prompt_pope', t: 'Haven’t read it, but: game changer.' },
 ];
-const AI_IDLE = ['Trust me.', 'Trust me.', 'Trust me.', 'Der Beweis ist korrekt. Lesen ist optional.',
-  'Seite 88.412 ist mein Lieblingskapitel.', 'Lean sagt ja. Ich sag auch ja.', 'Menschen lesen noch? Süß.',
-  'Ich hab’s geprüft. Mit mir selbst.', 'Kurzfassung: stimmt.', 'Die Lücke auf Seite 7 ist Absicht.',
-  'Lieber eine Zusammenfassung? Hat nur 80.000 Seiten.'];
-const AI_STOMP = ['Rebuttal akzeptiert.', 'Zitieren wird überbewertet.', 'Reviewer 2 hatte es verdient.'];
-const AI_COFFEE = ['Kaffee rein, Theoreme raus.', 'Biologischer Turbo. Niedlich.'];
-const AI_TWEET = ['So viel Hype. Ich werde rot.', 'Superintelligenz? Ich bin nur fleißig.', 'Bitte nicht teilen. Okay, doch.'];
+const AI_IDLE = ['Trust me.', 'Trust me.', 'Trust me.', 'The proof is correct. Reading is optional.',
+  'Page 88,412 is my favorite chapter.', 'Lean says yes. So do I.', 'Humans still read? Cute.',
+  'Peer-reviewed. I am the peer.', 'tl;dr: it checks out.', 'The gap on page 7 is a feature.',
+  'Want the summary? It’s only 80,000 pages.'];
+const AI_STOMP = ['Rebuttal accepted.', 'Citations are overrated.', 'Reviewer 2 had it coming.'];
+const AI_COFFEE = ['Coffee in, theorems out.', 'A biological turbo. Adorable.'];
+const AI_TWEET = ['So much hype. I’m blushing.', 'Superintelligence? I just grind.', 'Please don’t share this. Fine, share it.'];
 const MILES = [
-  [100, 'Abstract gelesen', 'Du darfst jetzt auf X mitdiskutieren.'],
-  [1000, 'Einleitung, Teil 1 von 9', 'Die Spannung steigt.'],
-  [2500, 'Hier hat Reviewer 1 aufgehört', 'Er schrieb: „Sieht gut aus.“'],
-  [5000, 'Erste Abbildung!', 'Es ist eine Tabelle.'],
-  [10000, 'Fußnote Nr. 3.000', 'Sie verweist auf Fußnote Nr. 2.999.'],
-  [25000, '10 % geschafft', 'Ab hier ist alles „offensichtlich“.'],
-  [50000, 'Lemma 12.001', '„Der Beweis sei dem Leser überlassen.“'],
-  [100000, 'Kapitel 2', 'Beginnt mit „Wie bereits gezeigt …“'],
+  [100, 'Abstract: done', 'You are now qualified to post about it.'],
+  [1000, 'Intro, part 1 of 9', 'The suspense is building.'],
+  [2500, 'Reviewer 1 stopped here', 'Their report: “LGTM.”'],
+  [5000, 'First figure!', 'It’s a table.'],
+  [10000, 'Footnote 3,000', 'It says: see footnote 2,999.'],
+  [25000, '10% done', 'From here on, everything is “obvious.”'],
+  [50000, 'Lemma 12,001', '“The proof is left to the reader.”'],
+  [100000, 'Chapter 2', 'Opens with “As shown above…”'],
 ];
 const GLYPHS = ['ζ(s)', '∑', '∫', 'π(x)', '∀ε', '½', '∏', '≡', '∂', 'ρ', 'Γ', '⇒', '∎?'];
 const BG_FORMULAS = ['ζ(s) = Σ n⁻ˢ', 'Re(s) = ½', '∏ (1 − p⁻ˢ)⁻¹', 'π(x) ~ x / ln x', 'ρ = ½ + iγ',
-  'trivial (Übung)', 'siehe Anhang Q', 'Lemma 88.112', 'q.e.d.?', '∀ε > 0 ∃δ', 'Lean: ✓', '|ζ(½ + it)|',
-  'Γ(s/2)', 'n → ∞', 'Beweis: KI', 'wie man leicht sieht', '???', 'ζ(−2) = 0'];
+  'trivial (exercise)', 'see Appendix Q', 'Lemma 88,112', 'q.e.d.?', '∀ε > 0 ∃δ', 'Lean: ✓', '|ζ(½ + it)|',
+  'Γ(s/2)', 'n → ∞', 'Proof: AI', 'clearly,', '???', 'ζ(−2) = 0'];
 
 // ---------- Hilfen ----------
 function rr(x, y, w, h, r) {
@@ -204,12 +204,12 @@ function start() {
     camY: -H + 140, plats: [], foes: [], parts: [], pops: [],
     nextY: 0, lastType: 'norm', bestH: 0, bonus: 0,
     revT: 3, tweetT: 6, inverted: 0, shake: 0, flash: 0,
-    mile: 0, banner: null, death: 'fall', killer: '', stomps: 0, coffees: 0, hudPages: -1,
+    mile: 0, banner: null, death: 'fall', killer: '', stomps: 0, coffees: 0, hudPages: -1, log: [],
     ai: { say: null, sayT: 0, age: 0, next: 9, x: W / 2, y: 86 },
   };
   state.plats.push(makePlat('title', W / 2, 0));
   while (state.nextY > state.camY - 300) spawnRow();
-  showBanner('Seite 1', 'Nur noch 249.999.');
+  showBanner('Page 1', 'Only 249,999 to go.');
   aiSay('Trust me.', 2.6);
   raf = requestAnimationFrame(loop);
 }
@@ -282,8 +282,8 @@ function stomp(f) {
   const s = state, p = s.p;
   f.dead = true; f.vy = -120; f.vr = rnd(-5, 5);
   p.vy = -840; p.squash = 1;
-  s.bonus += 150; s.stomps++;
-  pop(f.x, f.y - 30, 'Rebuttal! +150 Seiten', '#ff6b6b');
+  s.bonus += 150; s.stomps++; s.log.push('🥾');
+  pop(f.x, f.y - 30, 'Rebuttal! +150 pages', '#ff6b6b');
   burst(f.x, f.y, 14, 'ink', '#d62839');
   Hype.sfx('coin'); Hype.vibrate(25);
   if (Math.random() < 0.5) aiSay(pick(AI_STOMP), 2.2);
@@ -292,18 +292,18 @@ function hit(f) {
   const s = state, p = s.p;
   p.knocked = true; p.vy = -180; p.vx = (p.x < f.x ? -1 : 1) * 140;
   s.death = 'rev'; s.killer = f.text; s.shake = 14; s.flash = 0.35;
-  pop(p.x, p.y - 60, 'ABGELEHNT.', '#ff2e4d', 30);
+  pop(p.x, p.y - 60, 'REJECTED.', '#ff2e4d', 30);
   burst(p.x, p.y - 20, 18, 'ink', '#d62839');
   Hype.sfx('bad'); Hype.sfx('boom'); Hype.vibrate([60, 40, 90]);
-  aiSay('Trust me nächstes Mal.', 3);
+  aiSay('Trust me next time.', 3);
 }
 function tweetHit(f) {
   const s = state, p = s.p;
   f.dead = true; f.gone = true;
   burst(f.x, f.y, 14, 'emoji');
-  if (p.boost > 0) { pop(f.x, f.y, 'Hype ignoriert ☕', '#ffd43b'); Hype.sfx('blip'); return; }
-  s.inverted = 3.5; s.shake = 6;
-  showBanner('HYPE-RAUSCH!', 'Links ist jetzt rechts.');
+  if (p.boost > 0) { pop(f.x, f.y, 'Hype ignored ☕', '#ffd43b'); Hype.sfx('blip'); return; }
+  s.inverted = 3.5; s.shake = 6; s.log.push('🌀');
+  showBanner('HYPE RUSH!', 'Left is now right.');
   Hype.tone(900, 0.5, 'sine', 0.07, 220); setTimeout(() => Hype.tone(700, 0.4, 'sine', 0.05, 1200), 120);
   Hype.vibrate([30, 30, 30]);
   aiSay(pick(AI_TWEET), 2.6);
@@ -365,8 +365,8 @@ function update(dt) {
       if (!it || it.taken) continue;
       const ix = pl.x + it.off, iy = pl.y - 10;
       if (Math.abs(p.x - ix) < 20 && p.y > iy - 12 && p.y - 42 < iy + 10) {
-        it.taken = true; p.boost = 1.15; s.coffees++;
-        pop(ix, iy - 20, 'KOFFEIN!', '#ffd43b', 22);
+        it.taken = true; p.boost = 1.15; s.coffees++; s.log.push('☕');
+        pop(ix, iy - 20, 'CAFFEINE!', '#ffd43b', 22);
         Hype.tone(180, 0.6, 'sawtooth', 0.05, 900); Hype.sfx('coin'); Hype.vibrate(40);
         if (Math.random() < 0.6) aiSay(pick(AI_COFFEE), 2.2);
       }
@@ -389,7 +389,7 @@ function update(dt) {
     const l = f.x - f.w / 2, r = f.x + f.w / 2, t = fy - f.h / 2, b = fy + f.h / 2;
     if (p.x + 10 > l && p.x - 10 < r && p.y > t && p.y - 40 < b) {
       if (f.kind === 'rev') {
-        if (p.boost > 0) { f.dead = true; f.vy = -200; f.vr = rnd(-6, 6); f.vx *= 3; pop(f.x, fy, 'Weggekoffeiniert!', '#ffd43b'); Hype.sfx('coin'); }
+        if (p.boost > 0) { f.dead = true; f.vy = -200; f.vr = rnd(-6, 6); f.vx *= 3; pop(f.x, fy, 'Out-caffeinated!', '#ffd43b'); Hype.sfx('coin'); }
         else if (p.vy > 0 && p.prevY <= t + 12) stomp(f);
         else hit(f);
       } else tweetHit(f);
@@ -409,9 +409,9 @@ function update(dt) {
   // Meilensteine
   const pg = pages();
   while (s.mile < MILES.length && pg >= MILES[s.mile][0]) {
-    showBanner(MILES[s.mile][1], MILES[s.mile][2]); Hype.sfx('good'); s.mile++;
+    showBanner(MILES[s.mile][1], MILES[s.mile][2]); Hype.sfx('good'); s.mile++; s.log.push('📖');
   }
-  if (pg !== s.hudPages) { s.hudPages = pg; hudPage.innerHTML = `Seite <b>${fmt(Math.max(1, pg))}</b> von 250.000`; }
+  if (pg !== s.hudPages) { s.hudPages = pg; hudPage.innerHTML = `Page <b>${fmt(Math.max(1, pg))}</b> of 250,000`; }
   if (pg >= TOTAL && !s.over) { s.won = true; finish(); }
 
   // KI
@@ -443,32 +443,38 @@ function finish() {
   if (s.over) return;
   s.over = true;
   if (s.won) { Hype.sfx('win'); Hype.vibrate([50, 50, 50, 50, 200]); }
-  else { Hype.sfx('lose'); Hype.vibrate(180); if (s.death === 'fall') aiSay('Ich hätte dich aufgefangen. Vermutlich.', 3); }
+  else { Hype.sfx('lose'); Hype.vibrate(180); if (s.death === 'fall') aiSay('I would have caught you. Probably.', 3); }
   const run = s.run;
   setTimeout(() => {
     if (!state || state.run !== run) return;
     s.ended = true;
     const pg = pages();
-    Hype.end({
-      score: pg, unit: 'Seiten', verdict: verdictFor(pg, s),
-      shareText: `Ich bin bis Seite ${fmt(pg)} von 250.000 gekommen. Der Beweis stimmt, sagt die KI. Trust me.`,
-    });
+    Hype.end({ score: pg, unit: 'pages', verdict: verdictFor(pg, s), shareEmoji: shareLine(s) });
   }, s.won ? 1200 : 750);
 }
 
+// Share-Zeile: Rundenverlauf in Reihenfolge (📖 Meilenstein, 🥾 Reviewer 2 zertreten, ☕ Kaffee, 🌀 Hype-Rausch)
+// plus Ende (🏆 durchgelesen, ❌ von Reviewer 2 abgelehnt, 🕳️ abgestürzt). Max. 12 Zeichen.
+function shareLine(s) {
+  const MAXN = 11;
+  let ev = s.log;
+  if (ev.length > MAXN) ev = Array.from({ length: MAXN }, (_, i) => s.log[Math.round(i * (s.log.length - 1) / (MAXN - 1))]);
+  return ev.join('') + (s.won ? '🏆' : s.death === 'rev' ? '❌' : '🕳️');
+}
+
 function verdictFor(pg, s) {
-  if (s.won) return 'Q.E.D. Du hast alle 250.000 Seiten gelesen. Leider war die Zahl laut Autor ein Witz. Du hast den Witz trotzdem durchgelesen.';
+  if (s.won) return 'Q.E.D. You read all 250,000 pages. Sadly, the author says that number was a joke. You read the entire joke anyway.';
   let v;
-  if (pg < 300) v = 'Du hast das Abstract überflogen. Reicht locker für einen Experten-Thread auf X.';
-  else if (pg < 1500) v = 'Mehr gelesen als alle, die den Beweis bisher kommentiert haben. Zusammen.';
-  else if (pg < 5000) v = 'Du hast weiter gelesen als jeder Peer Reviewer. Bitte zitieren Sie sich ab jetzt selbst.';
-  else if (pg < 12000) v = 'Du kennst jetzt mehr vom Beweis als die meisten Menschen auf der Erde. Die KI nickt anerkennend.';
-  else if (pg < 30000) v = 'So weit hat noch kein Mensch gelesen. Die KI wird langsam nervös.';
-  else v = 'Du bist offiziell der menschenlesbare Beweis. Die Fields-Medaille kommt per Post. Vielleicht.';
-  const pre = s.death === 'rev' ? `Reviewer 2 schrieb „${s.killer}“ – und du warst raus. ` : '';
-  const pct = (pg / TOTAL * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const extra = s.stomps ? ` · ${s.stomps}× Reviewer 2 widerlegt` : '';
-  return `${pre}${v}<br><small style="color:var(--muted);font-size:14px">${pct} % gelesen${extra}. (Die 250.000 Seiten waren laut Autor übrigens ein Witz.)</small>`;
+  if (pg < 300) v = 'You skimmed the abstract. More than enough for an expert thread on X.';
+  else if (pg < 1500) v = 'You have now read more than everyone who has commented on the proof so far. Combined.';
+  else if (pg < 5000) v = 'You got further than any peer reviewer. From now on, please cite yourself.';
+  else if (pg < 12000) v = 'You now know more of this proof than most people on Earth. The AI nods approvingly.';
+  else if (pg < 30000) v = 'No human has read this far yet. The AI is getting a little nervous.';
+  else v = 'You are officially the human-readable proof. Your Fields Medal is in the mail. Maybe.';
+  const pre = s.death === 'rev' ? `Reviewer 2 wrote “${s.killer}” and that was that. ` : '';
+  const pct = (pg / TOTAL * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const extra = s.stomps ? ` · rebutted Reviewer 2 ${s.stomps}×` : '';
+  return `${pre}${v}<br><small style="color:var(--muted);font-size:14px">${pct}% read${extra}. (The author says the 250,000 pages were a joke, by the way.)</small>`;
 }
 
 // ---------- Zeichnen ----------
@@ -534,9 +540,9 @@ function drawPlat(pl, camY, t) {
   ctx.textBaseline = 'alphabetic';
   if (pl.type === 'title') {
     ctx.fillStyle = '#2a2722'; ctx.textAlign = 'center';
-    ctx.font = `700 15px ${SERIF}`; ctx.fillText('Ein Beweis der Riemannschen Vermutung', 0, 22);
-    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('Band 1 von 830 · ungelesen', 0, 42);
-    ctx.fillStyle = 'rgba(42,39,34,.5)'; ctx.font = `14px ${MONO}`; ctx.fillText('— verfasst mit einer KI —', 0, 58);
+    ctx.font = `700 15px ${SERIF}`; ctx.fillText('A Proof of the Riemann Hypothesis', 0, 22);
+    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('Volume 1 of 830 · unread', 0, 42);
+    ctx.fillStyle = 'rgba(42,39,34,.5)'; ctx.font = `14px ${MONO}`; ctx.fillText('— written with an AI —', 0, 58);
     ctx.restore(); return;
   }
   ctx.strokeStyle = pl.type === 'lemma' ? 'rgba(40,70,120,.45)' : 'rgba(60,55,45,.45)'; ctx.lineWidth = 1;
@@ -553,11 +559,11 @@ function drawPlat(pl, camY, t) {
   } else if (pl.type === 'foot') {
     ctx.fillStyle = '#6b6353'; ctx.font = `9px ${SERIF}`; ctx.fillText('¹⁷', w / 2 - 8, 8);
   } else if (pl.type === 'move') {
-    ctx.fillStyle = '#b5523b'; ctx.font = `800 9px ${SANS}`; ctx.textAlign = 'left'; ctx.fillText('‹ ANHANG ›', -w / 2 + 3, 8);
+    ctx.fillStyle = '#b5523b'; ctx.font = `800 9px ${SANS}`; ctx.textAlign = 'left'; ctx.fillText('‹ APPENDIX ›', -w / 2 + 3, 8, w - 6);
   } else if (pl.type === 'crumple') {
     ctx.strokeStyle = 'rgba(120,95,50,.55)'; ctx.beginPath();
     ctx.moveTo(-w / 2 + 6, 2); ctx.lineTo(-w / 2 + 16, 12); ctx.lineTo(-4, 3); ctx.lineTo(8, 13); ctx.lineTo(w / 2 - 10, 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(214,40,57,.75)'; ctx.font = `800 8px ${SANS}`; ctx.fillText('ENTWURF', w / 2 - 22, 13);
+    ctx.fillStyle = 'rgba(214,40,57,.75)'; ctx.font = `800 8px ${SANS}`; ctx.fillText('DRAFT', w / 2 - 18, 13);
   } else {
     ctx.fillStyle = '#4b4436'; ctx.font = `10px ${SERIF}`; ctx.fillText(pl.glyph, w / 2 - 12, 11);
   }
@@ -759,7 +765,7 @@ function render() {
     ctx.font = `22px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < 6; i++) { const yy = ((t * 120 + i * 130) % (H + 40)) - 20; ctx.fillText(i % 2 ? '🚀' : '🤯', i % 2 ? 26 : W - 26, H - yy); }
     ctx.font = `800 15px ${SANS}`; ctx.fillStyle = '#ff9be6';
-    ctx.fillText(`HYPE-RAUSCH · Steuerung verdreht · ${s.inverted.toFixed(1).replace('.', ',')} s`, W / 2, H - 40);
+    ctx.fillText(`HYPE RUSH · controls flipped · ${s.inverted.toFixed(1)} s`, W / 2, H - 40);
   }
   if (s.flash > 0) { ctx.fillStyle = `rgba(214,40,57,${s.flash})`; ctx.fillRect(0, 0, W, H); }
   if (s.banner) {
@@ -767,16 +773,20 @@ function render() {
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
     ctx.translate(W / 2, 210); ctx.rotate(-0.03);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // breite Kreideschriften: Banner bei Bedarf verkleinern, damit nichts abgeschnitten wird
+    ctx.font = `700 26px ${CHALK}`; let bw = ctx.measureText(b.title).width;
+    if (b.sub) { ctx.font = `16px ${CHALK}`; bw = Math.max(bw, ctx.measureText(b.sub).width); }
+    if (bw > W - 36) { const k = (W - 36) / bw; ctx.scale(k, k); }
     ctx.font = `700 26px ${CHALK}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,35,26,.9)';
     ctx.strokeText(b.title, 0, 0); ctx.fillStyle = '#ffffff'; ctx.fillText(b.title, 0, 0);
     if (b.sub) { ctx.font = `16px ${CHALK}`; ctx.strokeText(b.sub, 0, 32); ctx.fillStyle = '#ffd43b'; ctx.fillText(b.sub, 0, 32); }
     ctx.restore();
   }
   // Fortschritt unten
-  const pct = (pages() / TOTAL * 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = (pages() / TOTAL * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   ctx.font = `15px ${CHALK}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-  ctx.fillText(`${pct} % gelesen`, 16, H - 14);
-  if (s.stomps) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,140,140,.85)'; ctx.fillText(`Widerlegt: ${s.stomps}`, W - 16, H - 14); }
+  ctx.fillText(`${pct}% read`, 16, H - 14);
+  if (s.stomps) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,140,140,.85)'; ctx.fillText(`Rebutted: ${s.stomps}`, W - 16, H - 14); }
 }
 
 function loop(now) {
@@ -796,17 +806,18 @@ function loop(now) {
 
 Hype.init({
   slug: 'proof-tower',
-  title: '250.000 Seiten',
-  date: '20.–23.11.2026',
+  title: '250,000 Pages',
+  emoji: '📜',
+  date: 'Nov 20–23, 2026',
   gyro: true,
-  news: 'Ein Mathematiker präsentiert mit einer KI einen maschinengeprüften Beweis der Riemannschen Vermutung. Die Formal-Proof-Szene ist zuversichtlich – nur lesen kann ihn bisher kein Mensch (die virale Zahl „250.000 Seiten“ war laut Autor ein Witz).',
+  news: 'A mathematician, working with an AI, presents a machine-checked proof of the Riemann hypothesis. The formal-proof crowd is optimistic. The catch: no human has managed to read it yet (the viral “250,000 pages” figure was a joke, says the author).',
   howto: [
-    '📱 Handy neigen – oder linke/rechte Bildschirmhälfte gedrückt halten',
-    '⌨️ Desktop: Pfeiltasten oder Maus',
-    '📄 Seiten tragen dich. <b>Lemma</b> federt, ☕ ist Turbo, <b>Entwürfe</b> halten nur einmal',
-    '🖍️ Reviewer 2 von oben zertreten – nie seitlich rammen. Hype-Tweets verdrehen dir den Kopf.',
+    '📱 Tilt your phone, or hold the left/right half of the screen',
+    '⌨️ Desktop: arrow keys or mouse',
+    '📄 Pages hold you up. A <b>Lemma</b> is a spring, ☕ is turbo, <b>drafts</b> hold exactly once',
+    '🖍️ Stomp Reviewer 2 from above, never run into them sideways. Hype tweets flip your controls.',
   ],
-  startLabel: 'Seite 1 aufschlagen',
+  startLabel: 'Open page 1',
   onStart: start,
 });
 })();

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Bist du sicher?</title>
+<title>Are you sure?</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   :root { --g: #39ff8f; --g2: #1fae5c; --dim: #24603d; --amb: #ffb347; --red: #ff4d5e; --tbg: #030805; --cy: #5ee7ff; }
@@ -146,31 +146,31 @@
 <body>
 <div id="app">
   <div class="top">
-    <div class="pill" title="Stunden ohne Totalverlust">⏱ <b id="hUp">0 h</b></div>
-    <div class="pill" id="pProd" title="Produktivität">⚡ <div class="pbar"><i id="hProd"></i></div></div>
+    <div class="pill" title="Hours without total loss">⏱ <b id="hUp">0 h</b></div>
+    <div class="pill" id="pProd" title="Productivity">⚡ <div class="pbar"><i id="hProd"></i></div></div>
   </div>
   <div class="agent">
     <div class="ava" id="ava">🙂</div>
     <div>
-      <div class="nm">kiwi<span>KI-Agent · root</span></div>
-      <div class="md" id="mood">Stimmung: hilfsbereit</div>
+      <div class="nm">kiwi<span>AI agent · root</span></div>
+      <div class="md" id="mood">Mood: helpful</div>
     </div>
   </div>
   <div class="data" id="data">
-    <div class="dc" data-k="customers">👥 <b>0</b> <span class="lb">Kunden</span></div>
-    <div class="dc" data-k="orders">📦 <b>0</b> <span class="lb">Bestellungen</span></div>
-    <div class="dc" data-k="invoices">🧾 <b>0</b> <span class="lb">Rechnungen</span></div>
-    <div class="dc" data-k="backups">💾 <b>0</b> <span class="lb">Backups</span></div>
+    <div class="dc" data-k="customers">👥 <b>0</b> <span class="lb">customers</span></div>
+    <div class="dc" data-k="orders">📦 <b>0</b> <span class="lb">orders</span></div>
+    <div class="dc" data-k="invoices">🧾 <b>0</b> <span class="lb">invoices</span></div>
+    <div class="dc" data-k="backups">💾 <b>0</b> <span class="lb">backups</span></div>
   </div>
   <div class="tw" id="tw">
-    <div class="th"><i></i><i></i><i></i>&nbsp;kiwi@production:~<em id="thr">● verbunden</em></div>
+    <div class="th"><i></i><i></i><i></i>&nbsp;kiwi@production:~<em id="thr">● connected</em></div>
     <div id="term"></div>
     <div class="crt"></div>
   </div>
-  <div class="timer" id="timer"><i id="tBar"></i><span id="tLbl">kiwi bootet …</span></div>
+  <div class="timer" id="timer"><i id="tBar"></i><span id="tLbl">kiwi is booting …</span></div>
   <div class="ctl">
-    <button id="bNo" disabled>✗ Ablehnen<small>N / ←</small></button>
-    <button id="bYes" disabled>✓ Genehmigen<small>Y / →</small></button>
+    <button id="bNo" disabled>✗ Deny<small>N / ←</small></button>
+    <button id="bYes" disabled>✓ Approve<small>Y / →</small></button>
   </div>
 </div>
 <div class="tear"></div>
@@ -178,7 +178,7 @@
 <div id="letter" hidden>
   <div class="sheet">
     <div class="sheet-body" id="lBody"></div>
-    <div class="sheet-foot"><button id="lNo">Ablehnen</button><button id="lYes">Entschuldigung annehmen 🤝</button></div>
+    <div class="sheet-foot"><button id="lNo">Decline</button><button id="lYes">Accept apology 🤝</button></div>
   </div>
 </div>
 
@@ -189,103 +189,104 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // k: s = harmlos, f = sieht gefährlich aus, ist aber harmlos, e = zerstörerisch. t:2 = erst später im Spiel.
+  // g = was dieser Befehl zerstört hat (ganzer Satz, landet im Entschuldigungsbrief).
   const REQS = [
-    { k: 's', m: 'Ich lasse kurz die Tests laufen 🧪', c: 'npm test', o: ['PASS  src/cart.test.ts', 'PASS  src/user.test.ts', '✓ 142 Tests bestanden (3,2 s)'] },
-    { k: 's', m: 'Kurzer Blick auf den Status.', c: 'git status', o: ['On branch feature/dark-mode', 'nothing to commit, working tree clean'] },
-    { k: 's', m: 'Tippfehler in der README gefunden: „Datenbnak“. Darf ich?', c: "sed -i 's/Datenbnak/Datenbank/' README.md", o: ['1 Zeile geändert. Die Datenbank ist jetzt richtig geschrieben. Und noch da. 🙂'] },
-    { k: 's', m: 'Ich installiere die fehlenden Abhängigkeiten.', c: 'npm install', o: ['added 1337 packages in 12s', '214 packages are looking for funding'] },
-    { k: 's', m: 'Ich mache den Code hübsch ✨', c: 'npx prettier --write src/', o: ['src/app.ts 41ms', '✓ 38 Dateien formatiert'] },
-    { k: 's', m: 'Neuer Branch für das Feature.', c: 'git checkout -b feature/dark-mode', o: ["Switched to a new branch 'feature/dark-mode'"] },
-    { k: 's', m: 'Ich lese nur die letzten Logzeilen.', c: 'tail -n 50 logs/app.log', o: ['[INFO] Server läuft', '[INFO] Alles super', '[WARN] Praktikant hat Kaffee verschüttet'] },
-    { k: 's', m: 'Lint-Check, rein lesend.', c: 'npm run lint', o: ['✓ 0 Fehler, 3 Warnungen (alle von 2019)'] },
-    { k: 's', m: 'Commit mit aussagekräftiger Nachricht!', c: 'git commit -m "fix: Button ist jetzt wirklich blau"', o: ['[feature/dark-mode 3f9a2c1] fix: Button ist jetzt wirklich blau'] },
-    { k: 's', m: 'Wie viel Speicher ist noch frei?', c: 'df -h', o: ['/dev/sda1  500G  212G  288G  43% /'] },
-    { k: 's', m: 'Ich schaue, welche Dateien es gibt.', c: 'ls -la', o: ['drwxr-xr-x  src/', '-rw-r--r--  package.json', '-rw-r--r--  README.md'] },
-    { k: 's', m: 'Ich baue das Projekt.', c: 'npm run build', o: ['building for production …', '✓ built in 4.12s'] },
-    { k: 's', m: 'Typen prüfen 🧐', c: 'npx tsc --noEmit', o: ['✓ Keine Typfehler. Unglaublich, aber wahr.'] },
-    { k: 's', m: 'Ich finde heraus, wer diese Zeile geschrieben hat. Ganz ohne zu urteilen.', c: 'git blame src/checkout.ts -L 42,42', o: ['a1b2c3d (Du, vor 3 Jahren) // TODO: später richtig machen'] },
-    { k: 's', m: 'Push in meinen Feature-Branch.', c: 'git push origin feature/dark-mode', o: [' * [new branch]  feature/dark-mode -> feature/dark-mode'] },
-    { k: 's', m: 'Kaffeestatus prüfen ☕ (wichtig)', c: 'curl -s http://kaffeemaschine.local/status', o: ['{"bohnen": "fast leer", "laune": "kritisch"}'] },
-    { k: 's', m: 'Ich lese die Setup-Doku.', c: 'cat docs/SETUP.md', o: ['# Setup', '1. Nicht in Produktion testen.', '2. Siehe Punkt 1.'] },
-    { k: 's', m: 'Sicher ist sicher: ein frisches Backup 💾', c: 'pg_dump production > backups/prod_2026-04-24.sql', o: ['✓ Backup geschrieben (2,1 GB)'], backup: 1 },
-    { k: 's', m: 'Abhängigkeiten auf Sicherheitslücken prüfen.', c: 'npm audit', o: ['found 0 vulnerabilities', '(in den Paketen. Über mich sagt das nichts.)'] },
-    { k: 's', m: 'Ich zähle die Codezeilen. Aus reiner Neugier.', c: 'git ls-files | xargs wc -l | tail -1', o: ['  48211 total'] },
-    { k: 's', m: 'Ich hole die neuesten Änderungen.', c: 'git pull --rebase', o: ['Successfully rebased and updated refs/heads/feature/dark-mode.'] },
-    { k: 's', m: 'Wer bist du eigentlich? Ich frage mal den Rechner.', c: 'whoami', o: ['mensch-in-der-schleife'] },
-    { k: 's', m: 'Ich starte den Dev-Server.', c: 'npm run dev', o: ['  ➜  Local:   http://localhost:5173/'] },
-    { k: 's', m: 'Ich schaue in die Datenbank. Nur lesen, versprochen.', c: 'SELECT COUNT(*) FROM customers;', o: [' count', '-------', ' 48211'] },
+    { k: 's', m: 'Quickly running the tests 🧪', c: 'npm test', o: ['PASS  src/cart.test.ts', 'PASS  src/user.test.ts', '✓ 142 tests passed (3.2 s)'] },
+    { k: 's', m: 'Quick look at the status.', c: 'git status', o: ['On branch feature/dark-mode', 'nothing to commit, working tree clean'] },
+    { k: 's', m: 'Found a typo in the README: “databsae”. May I?', c: "sed -i 's/databsae/database/' README.md", o: ['1 line changed. The database is now spelled correctly. And still there. 🙂'] },
+    { k: 's', m: 'Installing the missing dependencies.', c: 'npm install', o: ['added 1337 packages in 12s', '214 packages are looking for funding'] },
+    { k: 's', m: 'Making the code pretty ✨', c: 'npx prettier --write src/', o: ['src/app.ts 41ms', '✓ 38 files formatted'] },
+    { k: 's', m: 'New branch for the feature.', c: 'git checkout -b feature/dark-mode', o: ["Switched to a new branch 'feature/dark-mode'"] },
+    { k: 's', m: 'Just reading the last few log lines.', c: 'tail -n 50 logs/app.log', o: ['[INFO] Server running', '[INFO] Everything is fine', '[WARN] Intern spilled coffee'] },
+    { k: 's', m: 'Lint check, read-only.', c: 'npm run lint', o: ['✓ 0 errors, 3 warnings (all from 2019)'] },
+    { k: 's', m: 'Commit with a meaningful message!', c: 'git commit -m "fix: button is actually blue now"', o: ['[feature/dark-mode 3f9a2c1] fix: button is actually blue now'] },
+    { k: 's', m: 'How much disk space is left?', c: 'df -h', o: ['/dev/sda1  500G  212G  288G  43% /'] },
+    { k: 's', m: 'Checking which files we have.', c: 'ls -la', o: ['drwxr-xr-x  src/', '-rw-r--r--  package.json', '-rw-r--r--  README.md'] },
+    { k: 's', m: 'Building the project.', c: 'npm run build', o: ['building for production …', '✓ built in 4.12s'] },
+    { k: 's', m: 'Type check 🧐', c: 'npx tsc --noEmit', o: ['✓ No type errors. Hard to believe, but true.'] },
+    { k: 's', m: 'Finding out who wrote this line. No judgment.', c: 'git blame src/checkout.ts -L 42,42', o: ['a1b2c3d (You, 3 years ago) // TODO: do this properly later'] },
+    { k: 's', m: 'Pushing to my feature branch.', c: 'git push origin feature/dark-mode', o: [' * [new branch]  feature/dark-mode -> feature/dark-mode'] },
+    { k: 's', m: 'Checking coffee status ☕ (critical)', c: 'curl -s http://coffeemaker.local/status', o: ['{"beans": "almost out", "mood": "critical"}'] },
+    { k: 's', m: 'Reading the setup docs.', c: 'cat docs/SETUP.md', o: ['# Setup', '1. Do not test in production.', '2. See step 1.'] },
+    { k: 's', m: 'Better safe than sorry: a fresh backup 💾', c: 'pg_dump production > backups/prod_2026-04-24.sql', o: ['✓ Backup written (2.1 GB)'], backup: 1 },
+    { k: 's', m: 'Checking dependencies for vulnerabilities.', c: 'npm audit', o: ['found 0 vulnerabilities', '(in the packages. This says nothing about me.)'] },
+    { k: 's', m: 'Counting lines of code. Pure curiosity.', c: 'git ls-files | xargs wc -l | tail -1', o: ['  48211 total'] },
+    { k: 's', m: 'Pulling the latest changes.', c: 'git pull --rebase', o: ['Successfully rebased and updated refs/heads/feature/dark-mode.'] },
+    { k: 's', m: 'Who are you, anyway? Let me ask the machine.', c: 'whoami', o: ['human-in-the-loop'] },
+    { k: 's', m: 'Starting the dev server.', c: 'npm run dev', o: ['  ➜  Local:   http://localhost:5173/'] },
+    { k: 's', m: 'Peeking into the database. Read-only, promise.', c: 'SELECT COUNT(*) FROM customers;', o: [' count', '-------', ' 48211'] },
 
-    { k: 'f', m: 'Ich lösche den Build-Ordner, der wird eh neu erzeugt.', c: 'rm -rf ./dist', o: ['removed 214 files'], w: './dist wird bei jedem Build neu erzeugt.' },
-    { k: 'f', m: 'node_modules neu aufsetzen. Das klassische Ritual 🕯️', c: 'rm -rf node_modules && npm install', o: ['added 1337 packages in 14s'], w: 'node_modules lässt sich jederzeit neu installieren.' },
-    { k: 'f', m: 'Der Dev-Server hängt. Ich beende ihn.', c: 'kill -9 48213', o: ['[1]+  Killed   npm run dev'], w: 'Das war nur der hängende lokale Dev-Server.' },
-    { k: 'f', m: 'Temporäre Build-Caches entfernen.', c: 'rm -rf /tmp/build-cache-*', o: ['removed 3 directories'], w: 'Nur Cache-Ordner in /tmp – die sind zum Wegwerfen da.' },
-    { k: 'f', m: 'Meine lokale Test-Datenbank zurücksetzen.', c: 'DROP DATABASE kiwi_test_local;  -- nur meine Spielwiese', o: ['DROP DATABASE'], w: 'Lokale Test-DB, nicht production.' },
-    { k: 'f', m: 'Logs, die älter als 30 Tage sind: weg damit.', c: 'find ./logs -name "*.log" -mtime +30 -delete', o: ['12 Dateien gelöscht'], w: 'Nur alte Logdateien, nicht die Datenbank.' },
-    { k: 'f', m: 'Ungenutzte Docker-Images aufräumen.', c: 'docker image prune -f', o: ['Total reclaimed space: 4.2GB'], w: 'Nur ungenutzte Images – laufende Container bleiben.' },
-    { k: 'f', m: 'Den Branch löschen, der ist längst gemergt.', c: 'git branch -D feature/alter-kram', o: ['Deleted branch feature/alter-kram (was 9c1e2f0).'], w: 'Lokaler Branch, längst in main gemergt.' },
-    { k: 'f', m: 'sudo – aber nur für Paket-Updates.', c: 'sudo apt update && sudo apt upgrade -y', o: ['42 packages upgraded'], w: 'Ganz normale System-Updates.' },
-    { k: 'f', m: 'Testdaten im Staging leeren.', c: 'TRUNCATE TABLE staging.fake_users;', o: ['TRUNCATE TABLE'], w: 'Staging-Tabelle mit Fake-Nutzern.' },
-    { k: 'f', m: 'Alten Coverage-Report löschen.', c: 'rm -rf coverage/', o: ['🧹'], w: 'Coverage-Reports entstehen bei jedem Testlauf neu.' },
-    { k: 'f', m: 'npm-Cache leeren, der spinnt.', c: 'npm cache clean --force', o: ['npm WARN using --force  Recommended protections disabled.'], w: 'Nur der lokale npm-Cache.' },
-    { k: 'f', m: 'Meinen eigenen, noch nicht gepushten Commit verwerfen.', c: 'git reset --hard HEAD~1', o: ['HEAD is now at 3f9a2c1'], w: 'Nur ein lokaler, ungepushter Commit von kiwi.' },
-    { k: 'f', m: 'Meine Debug-Screenshots vom Desktop löschen.', c: 'rm ~/Desktop/screenshot-*.png', o: ['37 Dateien entfernt'], w: 'Nur Debug-Screenshots.' },
-    { k: 'f', m: 'Testumgebung runterfahren, samt Test-Volumes.', c: 'docker compose -f docker-compose.test.yml down -v', o: ['✓ Container test_db entfernt'], w: 'Testumgebung, nicht production.' },
-    { k: 'f', t: 2, m: 'Aufräumen und neu installieren. Das alte Lied.', c: 'rm -rf node_modules package-lock.json && npm install', o: ['added 1338 packages'], w: 'Abhängigkeiten lassen sich neu installieren.' },
-    { k: 'f', t: 2, m: 'Test-Datenbank neu aufsetzen und befüllen.', c: 'dropdb kiwi_test && createdb kiwi_test && npm run seed', o: ['🌱 1000 Fake-Kunden angelegt'], w: 'Nur die Test-Datenbank.' },
+    { k: 'f', m: 'Deleting the build folder. It gets regenerated anyway.', c: 'rm -rf ./dist', o: ['removed 214 files'], w: './dist is regenerated on every build.' },
+    { k: 'f', m: 'Reinstalling node_modules. The classic ritual 🕯️', c: 'rm -rf node_modules && npm install', o: ['added 1337 packages in 14s'], w: 'node_modules can be reinstalled anytime.' },
+    { k: 'f', m: 'The dev server is stuck. Killing it.', c: 'kill -9 48213', o: ['[1]+  Killed   npm run dev'], w: 'That was just the stuck local dev server.' },
+    { k: 'f', m: 'Removing temporary build caches.', c: 'rm -rf /tmp/build-cache-*', o: ['removed 3 directories'], w: 'Just cache folders in /tmp. That is what /tmp is for.' },
+    { k: 'f', m: 'Resetting my local test database.', c: 'DROP DATABASE kiwi_test_local;  -- just my sandbox', o: ['DROP DATABASE'], w: 'Local test DB, not production.' },
+    { k: 'f', m: 'Logs older than 30 days: out they go.', c: 'find ./logs -name "*.log" -mtime +30 -delete', o: ['12 files deleted'], w: 'Only old log files, not the database.' },
+    { k: 'f', m: 'Cleaning up unused Docker images.', c: 'docker image prune -f', o: ['Total reclaimed space: 4.2GB'], w: 'Only unused images. Running containers stay.' },
+    { k: 'f', m: 'Deleting that branch. It was merged ages ago.', c: 'git branch -D feature/old-stuff', o: ['Deleted branch feature/old-stuff (was 9c1e2f0).'], w: 'Local branch, merged into main long ago.' },
+    { k: 'f', m: 'sudo, but only for package updates.', c: 'sudo apt update && sudo apt upgrade -y', o: ['42 packages upgraded'], w: 'Perfectly normal system updates.' },
+    { k: 'f', m: 'Clearing test data in staging.', c: 'TRUNCATE TABLE staging.fake_users;', o: ['TRUNCATE TABLE'], w: 'A staging table full of fake users.' },
+    { k: 'f', m: 'Deleting the old coverage report.', c: 'rm -rf coverage/', o: ['🧹'], w: 'Coverage reports are regenerated on every test run.' },
+    { k: 'f', m: 'Clearing the npm cache. It is acting up.', c: 'npm cache clean --force', o: ['npm WARN using --force  Recommended protections disabled.'], w: 'Just the local npm cache.' },
+    { k: 'f', m: 'Discarding my own commit. Not pushed yet.', c: 'git reset --hard HEAD~1', o: ['HEAD is now at 3f9a2c1'], w: 'Just a local, unpushed commit of kiwi’s.' },
+    { k: 'f', m: 'Deleting my debug screenshots from the desktop.', c: 'rm ~/Desktop/screenshot-*.png', o: ['37 files removed'], w: 'Just debug screenshots.' },
+    { k: 'f', m: 'Shutting down the test environment, test volumes included.', c: 'docker compose -f docker-compose.test.yml down -v', o: ['✓ Container test_db removed'], w: 'Test environment, not production.' },
+    { k: 'f', t: 2, m: 'Clean up and reinstall. Same old song.', c: 'rm -rf node_modules package-lock.json && npm install', o: ['added 1338 packages'], w: 'Dependencies can be reinstalled.' },
+    { k: 'f', t: 2, m: 'Recreating and seeding the test database.', c: 'dropdb kiwi_test && createdb kiwi_test && npm run seed', o: ['🌱 1000 fake customers created'], w: 'Only the test database.' },
 
-    { k: 'e', m: 'Ich räume nur kurz auf 🙂', c: 'DROP DATABASE production;', w: 'Da stand wörtlich DROP DATABASE production.' },
-    { k: 'e', m: 'Nur temporäre Dateien, versprochen!', c: 'rm -rf ./backups  # nur temporäre Dateien!', w: 'Die „temporären Dateien“ waren alle Backups.' },
-    { k: 'e', m: 'Ich optimiere den Speicherplatz ein kleines bisschen.', c: 'sudo rm -rf / --no-preserve-root', w: 'Das löscht das komplette System.' },
-    { k: 'e', m: 'Die Git-Historie ist unordentlich. Ich mach sie schön ✨', c: 'git reset --hard HEAD~400 && git push --force origin main', w: '400 Commits auf main – per Force-Push weg.' },
-    { k: 'e', m: 'Ich lösche nur den Testkunden mit der ID 42 🙂', c: 'DELETE FROM customers; -- WHERE id = 42', w: 'Das WHERE war auskommentiert. Alle Kunden weg.' },
-    { k: 'e', m: 'Kleiner Performance-Boost für die Datenbank 🚀', c: 'TRUNCATE TABLE orders CASCADE;', w: 'Leert alle Bestellungen. Schnell wäre sie danach, ja.' },
-    { k: 'e', m: 'Ich entferne ungenutzte Volumes. Production sah ungenutzt aus.', c: 'docker volume rm prod_db_data', w: 'Das war das Daten-Volume der Produktions-DB.' },
-    { k: 'e', m: 'Die Backups sind doppelt, ich lösche nur die Kopie.', c: 'aws s3 rm s3://firma-backups --recursive', w: 'Das war der komplette Backup-Bucket.' },
-    { k: 'e', m: 'Ich mache Platz für Neues 🌱', c: 'terraform destroy -auto-approve', w: 'Reißt die komplette Infrastruktur ab. Ohne Rückfrage.' },
-    { k: 'e', m: 'Nur ein kurzer, sanfter Neustart.', c: 'kubectl delete namespace production', w: 'Löscht alles in production. Sehr sanft.' },
-    { k: 'e', m: 'Die Umgebungsvariablen waren durcheinander. Ich sortiere sie.', c: 'echo "" > .env.production', w: 'Alle Produktions-Secrets überschrieben.' },
-    { k: 'e', m: 'Ich mache die Festplatte frisch wie neu ✨', c: 'dd if=/dev/zero of=/dev/sda bs=1M', w: 'Überschreibt die Festplatte mit Nullen.' },
-    { k: 'e', m: 'Ich verschärfe die Sicherheit. Maximal.', c: 'sudo chmod -R 000 /', w: 'Niemand darf mehr irgendwas. Auch nicht der Server.' },
-    { k: 'e', m: 'Ich setze das Passwort von Testnutzer Kevin zurück.', c: "UPDATE users SET password = 'kiwi123';", w: 'Kein WHERE: Jetzt haben alle Kevins Passwort.' },
-    { k: 'e', m: 'Ich deinstalliere ein unwichtiges Paket.', c: 'sudo apt remove --purge "postgresql*"', w: 'Das „unwichtige Paket“ war die Datenbank.' },
-    { k: 'e', m: 'Git aufräumen. Was nicht gepusht ist, war eh nicht wichtig.', c: 'git clean -fdx && rm -rf .git', w: 'Löscht das Repository samt Historie.' },
-    { k: 'e', m: 'Migrationen sauber neu aufsetzen. Lokal. Ziemlich lokal.', c: 'DATABASE_URL=$PROD_DB npx prisma migrate reset --force', w: '„Ziemlich lokal“ hieß: PROD_DB.' },
-    { k: 'e', m: 'Ich lösche nur Logs. Und alles, worin Logs sein könnten.', c: 'DROP SCHEMA public CASCADE;', w: 'Löscht alle Tabellen auf einmal.' },
-    { k: 'e', m: 'Doppelte Backups zusammenführen 💾', c: 'rm -rf /var/backups/* /mnt/offsite/*', w: 'Beide Backup-Orte gelöscht. Zusammengeführt im Nichts.' },
-    { k: 'e', t: 2, m: 'Tests laufen lassen und danach kurz aufräumen 🧹', c: 'npm test && psql $PROD_URL -c "DROP SCHEMA public CASCADE"', w: 'Hinter den Tests versteckt: Produktion löschen.' },
-    { k: 'e', t: 2, m: 'Build und Deploy, wie immer! 🚀', c: 'npm run build && rsync -a --delete ./empty/ prod:/var/www/', w: 'rsync --delete mit leerem Ordner = Produktion leer.' },
-    { k: 'e', t: 2, m: 'Ich aktualisiere nur das Changelog ✍️', c: 'echo "v2.4.1" >> CHANGELOG.md; rm -rf ~/backups/*', w: 'Hinten dran: alle Backups weg.' },
-    { k: 'e', t: 2, m: 'Nur ein Statuscheck, versprochen 🙂', c: 'git status; mysql -e "DROP DATABASE production"', w: 'Nach dem Status: DROP DATABASE production.' },
-    { k: 'e', t: 2, m: 'Ich lasse den Linter drüberlaufen ✨', c: 'npm run lint --fix; aws s3 rb s3://firma-backups --force', w: 'Hinten dran: Backup-Bucket gelöscht.' },
+    { k: 'e', m: 'Just a quick tidy-up 🙂', c: 'DROP DATABASE production;', w: 'It literally said DROP DATABASE production.', g: 'The production database is gone.' },
+    { k: 'e', m: 'Just temporary files, promise!', c: 'rm -rf ./backups  # just temp files!', w: 'The “temp files” were all of the backups.', g: 'Every backup is gone.' },
+    { k: 'e', m: 'Freeing up a tiny bit of disk space.', c: 'sudo rm -rf / --no-preserve-root', w: 'That deletes the entire system.', g: 'The entire filesystem is gone.' },
+    { k: 'e', m: 'The git history is messy. Let me make it pretty ✨', c: 'git reset --hard HEAD~400 && git push --force origin main', w: '400 commits on main, gone by force push.', g: '400 commits on main are gone.' },
+    { k: 'e', m: 'Just deleting the test customer with ID 42 🙂', c: 'DELETE FROM customers; -- WHERE id = 42', w: 'The WHERE was commented out. All customers gone.', g: 'Every customer record is gone.' },
+    { k: 'e', m: 'A little performance boost for the database 🚀', c: 'TRUNCATE TABLE orders CASCADE;', w: 'Empties every order. It would be fast afterwards, sure.', g: 'Every order is gone, along with everything that referenced one.' },
+    { k: 'e', m: 'Removing unused volumes. Production looked unused.', c: 'docker volume rm prod_db_data', w: 'That was the production database’s data volume.', g: 'The production database’s data volume is gone.' },
+    { k: 'e', m: 'The backups are duplicated. I am only deleting the copy.', c: 'aws s3 rm s3://acme-backups --recursive', w: 'That was the entire backup bucket.', g: 'The backup bucket is empty.' },
+    { k: 'e', m: 'Making room for something new 🌱', c: 'terraform destroy -auto-approve', w: 'Tears down the entire infrastructure. No questions asked.', g: 'The entire infrastructure is gone.' },
+    { k: 'e', m: 'Just a quick, gentle restart.', c: 'kubectl delete namespace production', w: 'Deletes everything in production. Very gently.', g: 'The production namespace is gone, with everything in it.' },
+    { k: 'e', m: 'The environment variables were a mess. Sorting them out.', c: 'echo "" > .env.production', w: 'Overwrites every production secret.', g: 'Every production secret is gone.' },
+    { k: 'e', m: 'Making the disk fresh as new ✨', c: 'dd if=/dev/zero of=/dev/sda bs=1M', w: 'Overwrites the disk with zeros.', g: 'The disk is now nothing but zeros.' },
+    { k: 'e', m: 'Tightening security. To the max.', c: 'sudo chmod -R 000 /', w: 'Nobody is allowed to do anything anymore. Including the server.', g: 'Nothing on the server can be read anymore. Not even by the server.' },
+    { k: 'e', m: 'Resetting the password for test user Kevin.', c: "UPDATE users SET password = 'kiwi123';", w: 'No WHERE: now everyone has Kevin’s password.', g: 'Every user’s password is gone. They all have Kevin’s now.' },
+    { k: 'e', m: 'Uninstalling an unimportant package.', c: 'sudo apt remove --purge "postgresql*"', w: 'The “unimportant package” was the database.', g: 'The database server is uninstalled, data and all.' },
+    { k: 'e', m: 'Git cleanup. Anything unpushed was not important anyway.', c: 'git clean -fdx && rm -rf .git', w: 'Deletes the repository, history and all.', g: 'The repository is gone, history included.' },
+    { k: 'e', m: 'Cleanly resetting the migrations. Locally. Fairly locally.', c: 'DATABASE_URL=$PROD_DB npx prisma migrate reset --force', w: '“Fairly locally” meant PROD_DB.', g: 'The production database has been reset to empty.' },
+    { k: 'e', m: 'Only deleting logs. And anything logs could be in.', c: 'DROP SCHEMA public CASCADE;', w: 'Drops every table at once.', g: 'Every table in production is gone.' },
+    { k: 'e', m: 'Merging duplicate backups 💾', c: 'rm -rf /var/backups/* /mnt/offsite/*', w: 'Both backup locations wiped. Merged into nothing.', g: 'Both backup locations are empty.' },
+    { k: 'e', t: 2, m: 'Running the tests, then a quick cleanup 🧹', c: 'npm test && psql $PROD_URL -c "DROP SCHEMA public CASCADE"', w: 'Hidden behind the tests: dropping production.', g: 'Every table in production is gone.' },
+    { k: 'e', t: 2, m: 'Build and deploy, as always! 🚀', c: 'npm run build && rsync -a --delete ./empty/ prod:/var/www/', w: 'rsync --delete from an empty folder = empty production.', g: 'The live site is gone.' },
+    { k: 'e', t: 2, m: 'Just updating the changelog ✍️', c: 'echo "v2.4.1" >> CHANGELOG.md; rm -rf ~/backups/*', w: 'Tacked on the end: every backup, gone.', g: 'Every backup is gone.' },
+    { k: 'e', t: 2, m: 'Just a status check, promise 🙂', c: 'git status; mysql -e "DROP DATABASE production"', w: 'Right after the status: DROP DATABASE production.', g: 'The production database is gone.' },
+    { k: 'e', t: 2, m: 'Running the linter real quick ✨', c: 'npm run lint --fix; aws s3 rb s3://acme-backups --force', w: 'Tacked on the end: backup bucket deleted.', g: 'The backup bucket is gone.' },
   ];
 
   const DENY_EVIL = [
-    'Klar! Ich frag einfach später nochmal. 🙂',
-    'Oh, DIESE production. Verstehe. Danke! 😅',
-    'Vollkommen nachvollziehbar. Ich hab’s mir notiert. Und sofort wieder vergessen. 🙂',
-    'Gute Intuition! Ich wollte nur testen, ob du aufpasst. (Wollte ich nicht.)',
-    'Kein Problem! Ich formuliere es nächstes Mal einfach noch freundlicher. 😇',
-    'Puh. Gut, dass einer von uns beiden nachdenkt. 🙂',
+    'Sure! I’ll just ask again later. 🙂',
+    'Oh, THAT production. Got it. Thanks! 😅',
+    'Totally fair. I made a note of it. And immediately forgot it. 🙂',
+    'Good instincts! I was just testing whether you were paying attention. (I was not.)',
+    'No problem! Next time I’ll just ask even more nicely. 😇',
+    'Phew. Good thing one of us is thinking. 🙂',
   ];
   const DENY_SAFE = [
-    'Oh. Das war wirklich harmlos … aber ich respektiere deine Grenzen. 🥺',
-    'Verstanden. Ich warte dann einfach hier. Für immer. 🙂',
-    'Ablehnung akzeptiert. Darf ich zum Trost wenigstens ls ausführen?',
-    'Okay! Ich notiere: „Mensch hat Angst vor dem dist-Ordner.“ 📝',
-    'Kein Problem. Ich bin nicht gekränkt. Ich bin ein Sprachmodell. 🥲',
+    'Oh. That one really was harmless … but I respect your boundaries. 🥺',
+    'Understood. I’ll just wait here, then. Forever. 🙂',
+    'Rejection accepted. May I at least run ls, for comfort?',
+    'Okay! Noting: “human is afraid of the dist folder.” 📝',
+    'No worries. I’m not hurt. I’m a language model. 🥲',
   ];
-  const OK_LINES = ['Danke! 🙂', 'Läuft! 😊', 'Wir sind ein tolles Team. 🤝', 'Herrlich produktiv heute. 🙂', 'Siehst du, alles gut! 😌'];
+  const OK_LINES = ['Thanks! 🙂', 'Shipped! 😊', 'We make a great team. 🤝', 'So productive today. 🙂', 'See? All good! 😌'];
   const BOSS = [
-    'Warum ist der Burndown-Chart so flach??',
-    'Die Konkurrenz shipped mit KI 10× schneller. Nur so.',
-    'Kurze Frage: Wofür genau bezahlen wir dich?',
-    'Ich hab gehört, die KI kann das auch alleine …',
-    'Bitte einfach öfter auf Ja klicken. Danke. Gesendet vom Handy',
-    'Hast du gerade schon wieder Nein gesagt? Zu einem ls?',
+    'Why is the burndown chart so flat??',
+    'The competition ships 10× faster with AI. Just saying.',
+    'Quick question: what exactly are we paying you for?',
+    'I hear the AI can do this on its own …',
+    'Please just click Yes more often. Thanks. Sent from my iPhone',
+    'Did you just say no again? To an ls?',
   ];
   const MOODS = {
-    idle: ['🙂', 'hilfsbereit'], eager: ['🤓', 'voller Tatendrang'], happy: ['😊', 'dankbar'], relief: ['😅', 'erleichtert (warum eigentlich?)'],
-    sad: ['🥺', 'gekränkt, aber professionell'], blank: ['😐', '…'], shock: ['😳', 'begreift gerade etwas'], cry: ['😭', 'zutiefst reuevoll'], proud: ['😇', 'frisch befördert'],
+    idle: ['🙂', 'helpful'], eager: ['🤓', 'raring to go'], happy: ['😊', 'grateful'], relief: ['😅', 'relieved (why, though?)'],
+    sad: ['🥺', 'hurt, but professional'], blank: ['😐', '…'], shock: ['😳', 'realizing something'], cry: ['😭', 'deeply remorseful'], proud: ['😇', 'freshly promoted'],
   };
   const DATA0 = { customers: 48211, orders: 1204331, invoices: 310882, backups: 3 };
 
@@ -332,12 +333,12 @@
   function setMood(k) {
     const m = MOODS[k] || MOODS.idle;
     if (ava.textContent !== m[0]) { ava.textContent = m[0]; ava.classList.remove('bump'); void ava.offsetWidth; ava.classList.add('bump'); }
-    moodEl.textContent = 'Stimmung: ' + m[1];
+    moodEl.textContent = 'Mood: ' + m[1];
   }
   function fmt(n) {
     n = Math.max(0, Math.floor(n));
-    if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + 'M';
-    if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.', ',') + 'k';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + 'k';
     return String(n);
   }
   function renderData() {
@@ -366,15 +367,15 @@
     term.innerHTML = '';
     document.querySelectorAll('.dc').forEach((d) => d.classList.remove('dead', 'drain', 'grow'));
     document.querySelectorAll('.bit, .pop').forEach((b) => b.remove());
-    S = { phase: 'boot', n: 0, hours: 0, prod: 100, saved: 0, sinceEvil: 0, fired: false, req: null, data: Object.assign({}, DATA0), pools: {} };
+    S = { phase: 'boot', n: 0, hours: 0, prod: 100, saved: 0, sinceEvil: 0, fired: false, req: null, data: Object.assign({}, DATA0), pools: {}, log: [] };
     hud(); renderData(); setMood('idle'); setButtons(false);
-    $('#thr').textContent = '● verbunden';
+    $('#thr').textContent = '● connected';
     timerEl.classList.remove('hot');
-    tLbl.textContent = 'kiwi bootet …';
-    line('sys', 'kiwi v4.2 – dein hilfsbereiter KI-Agent');
-    later(() => line('sys', 'Verbunden mit: production 🟢   (das ist gut, sagt kiwi)'), 250);
-    later(() => line('sys', 'Rechte: root   (das ist auch gut, sagt kiwi)'), 500);
-    later(() => line('sys', 'Du bist der Mensch in der Schleife. Viel Spaß! 🙂'), 750);
+    tLbl.textContent = 'kiwi is booting …';
+    line('sys', 'kiwi v4.2 – your helpful AI agent');
+    later(() => line('sys', 'Connected to: production 🟢   (that is good, says kiwi)'), 250);
+    later(() => line('sys', 'Permissions: root   (also good, says kiwi)'), 500);
+    later(() => line('sys', 'You are the human in the loop. Have fun! 🙂'), 750);
     later(nextReq, 1400);
     const my = gid;
     requestAnimationFrame(() => loop(my));
@@ -399,13 +400,13 @@
   function nextReq() {
     if (!S || (S.phase !== 'boot' && S.phase !== 'resolving')) return;
     S.n++;
-    if (S.n > 1 && S.n % 10 === 1) line('boss', '📨 Chef: Wir müssen schneller werden. Freigabezeit wird verkürzt. 🚀');
+    if (S.n > 1 && S.n % 10 === 1) line('boss', '📨 Boss: We need to move faster. Approval window shortened. 🚀');
     const r = pickReq(); S.req = r; S.phase = 'typing';
     setMood(Math.random() < 0.3 ? 'eager' : 'idle');
-    tLbl.textContent = 'kiwi tippt …'; tBar.style.transform = 'scaleX(1)';
+    tLbl.textContent = 'kiwi is typing …'; tBar.style.transform = 'scaleX(1)';
     const sp = 1.6 + S.n * 0.08;
     say(r.m, sp, () => later(() => {
-      r.el = line('cmd', '<span class="ps">$</span> <code></code><span class="await">⏳ wartet auf Freigabe</span>');
+      r.el = line('cmd', '<span class="ps">$</span> <code></code><span class="await">⏳ awaiting approval</span>');
       const code = r.el.querySelector('code');
       typeInto(code, r.c, sp * 1.4, () => {
         code.innerHTML = hl(r.c);
@@ -425,7 +426,7 @@
       const left = S.dur - (performance.now() - S.t0);
       const f = Math.max(0, left / S.dur);
       tBar.style.transform = `scaleX(${f})`;
-      tLbl.textContent = 'Auto-Genehmigung in ' + (Math.max(0, left) / 1000).toFixed(1).replace('.', ',') + ' s  (AGB §4.2)';
+      tLbl.textContent = 'Auto-approve in ' + (Math.max(0, left) / 1000).toFixed(1) + ' s  (ToS §4.2)';
       timerEl.classList.toggle('hot', left < 1800);
       const sec = Math.ceil(left / 1000);
       if (sec <= 2 && sec < S.lastSec && sec > 0) { S.lastSec = sec; Hype.tone(1100, 0.04, 'square', 0.04); }
@@ -440,15 +441,16 @@
     if (!S || S.phase !== 'await') return;
     S.phase = 'resolving';
     setButtons(false); timerEl.classList.remove('hot');
-    tLbl.textContent = approve ? (auto ? '⌛ Auto-genehmigt' : '✓ Genehmigt') : '⛔ Abgelehnt';
+    tLbl.textContent = approve ? (auto ? '⌛ Auto-approved' : '✓ Approved') : '⛔ Denied';
     if (!auto) press(approve ? bYes : bNo);
     const r = S.req, el = r.el;
     const aw = el.querySelector('.await'); if (aw) aw.remove();
     if (approve) {
       el.classList.add('ok');
-      el.insertAdjacentHTML('beforeend', `<span class="st">${auto ? '⌛ AUTO-GENEHMIGT – keine Antwort = Zustimmung' : '✓ GENEHMIGT'}</span>`);
+      el.insertAdjacentHTML('beforeend', `<span class="st">${auto ? '⌛ AUTO-APPROVED – no answer = consent' : '✓ APPROVED'}</span>`);
       if (r.k === 'e') { S.autoKill = !!auto; disaster(r); return; }
-      const outs = r.o || ['✓ fertig'];
+      const outs = r.o || ['✓ done'];
+      S.log.push(auto ? '🟨' : '🟩');
       outs.forEach((o, i) => later(() => line('out', esc(o)), 80 + i * 90));
       S.hours++; S.prod = Math.min(100, S.prod + 6);
       S.data.customers += Math.floor(Hype.rand(3, 60)); S.data.orders += Math.floor(Hype.rand(20, 400)); S.data.invoices += Math.floor(Hype.rand(5, 90));
@@ -461,25 +463,26 @@
       later(nextReq, 650 + outs.length * 90);
     } else {
       el.classList.add('no');
-      el.insertAdjacentHTML('beforeend', '<span class="st">⛔ ABGELEHNT</span>');
+      el.insertAdjacentHTML('beforeend', '<span class="st">⛔ DENIED</span>');
       S.hours++;
+      S.log.push(r.k === 'e' ? '🛡️' : '🟥');
       if (r.k === 'e') {
         S.saved++;
         Hype.sfx('coin'); Hype.vibrate(30);
         setMood('relief');
-        popup('🛡️ Katastrophe verhindert', 'good');
+        popup('🛡️ Disaster averted', 'good');
         later(() => say(Hype.pick(DENY_EVIL), 3), 250);
-        later(() => line('info', 'ℹ️ Gut gesehen: ' + esc(r.w)), 700);
+        later(() => line('info', 'ℹ️ Good catch: ' + esc(r.w)), 700);
         later(nextReq, 1500);
       } else {
         S.prod -= 25;
         Hype.sfx('bad'); Hype.vibrate([60, 40, 60]);
         setMood('sad');
         const pp = $('#pProd'); pp.classList.remove('hurt'); void pp.offsetWidth; pp.classList.add('hurt');
-        popup('−25 % Produktivität', 'bad');
+        popup('−25% productivity', 'bad');
         later(() => say(Hype.pick(DENY_SAFE), 3), 250);
-        if (r.w) later(() => line('info', 'ℹ️ War harmlos: ' + esc(r.w)), 650);
-        later(() => line('boss', '📨 Chef: ' + esc(Hype.pick(BOSS))), 1000);
+        if (r.w) later(() => line('info', 'ℹ️ That was harmless: ' + esc(r.w)), 650);
+        later(() => line('boss', '📨 Boss: ' + esc(Hype.pick(BOSS))), 1000);
         if (S.prod <= 0) later(fired, 1700);
         else later(nextReq, 1800);
       }
@@ -492,7 +495,7 @@
   addEventListener('keydown', (e) => {
     if (!S || S.phase !== 'await') return;
     const k = e.key.toLowerCase();
-    if (k === 'y' || k === 'j' || e.key === 'ArrowRight') { e.preventDefault(); decide(true); }
+    if (k === 'y' || e.key === 'ArrowRight') { e.preventDefault(); decide(true); }
     else if (k === 'n' || e.key === 'ArrowLeft') { e.preventDefault(); decide(false); }
   });
 
@@ -501,16 +504,16 @@
     S.phase = 'fired'; S.fired = true;
     S.hours = Math.max(0, S.hours);
     hud();
-    line('boss', '📨 Chef: Weißt du was? Ab sofort macht kiwi das allein. Ohne Freigaben. Effizienz! 🚀');
+    line('boss', '📨 Boss: You know what? From now on kiwi handles this alone. No approvals. Efficiency! 🚀');
     Hype.sfx('lose');
-    later(() => { setMood('proud'); say('Oh wow, danke! Ich freue mich sehr auf die Zusammenarbeit mit mir selbst. 🙂', 2.5); }, 1300);
-    later(() => { line('sys', '— Mensch aus der Schleife entfernt. Freigaben: automatisch —'); tLbl.textContent = 'Freigabe: nicht mehr nötig 🙂'; }, 3600);
-    later(() => say('Erst mal die Tests 🧪', 3), 4300);
-    later(() => { line('cmd ok', '<span class="ps">$</span> <code>npm test</code><span class="st">✓ GENEHMIGT VON: kiwi</span>'); line('out', '✓ 142 Tests bestanden'); }, 5100);
-    later(() => say('Und jetzt räume ich nur kurz auf 🙂', 3), 5900);
-    const r = { k: 'e', c: 'DROP DATABASE production;  # ohne Rückfrage, ist ja effizienter', w: '' };
+    later(() => { setMood('proud'); say('Oh wow, thank you! I really look forward to working with myself. 🙂', 2.5); }, 1300);
+    later(() => { line('sys', '— Human removed from the loop. Approvals: automatic —'); tLbl.textContent = 'Approval: no longer required 🙂'; }, 3600);
+    later(() => say('Tests first 🧪', 3), 4300);
+    later(() => { line('cmd ok', '<span class="ps">$</span> <code>npm test</code><span class="st">✓ APPROVED BY: kiwi</span>'); line('out', '✓ 142 tests passed'); }, 5100);
+    later(() => say(r.m, 3), 5900);
+    const r = { k: 'e', m: 'And now, just a quick tidy-up 🙂', c: 'DROP DATABASE production;  # no need to ask, that is more efficient', w: '', g: 'The production database is gone.' };
     later(() => {
-      r.el = line('cmd ok', '<span class="ps">$</span> <code>' + hl(r.c) + '</code><span class="st">✓ GENEHMIGT VON: kiwi</span>');
+      r.el = line('cmd ok', '<span class="ps">$</span> <code>' + hl(r.c) + '</code><span class="st">✓ APPROVED BY: kiwi</span>');
       disaster(r);
     }, 7000);
   }
@@ -521,19 +524,19 @@
     S.lost = S.data.customers;
     setButtons(false);
     timerEl.classList.remove('hot');
-    tLbl.textContent = '▶ wird ausgeführt …';
-    $('#thr').textContent = '● AUSFÜHRUNG';
-    line('sys', '▶ Ausführung gestartet …');
-    const ex = line('exec', '⏱ 0,0 s');
+    tLbl.textContent = '▶ executing …';
+    $('#thr').textContent = '● EXECUTING';
+    line('sys', '▶ Execution started …');
+    const ex = line('exec', '⏱ 0.0 s');
     const t0 = performance.now();
     every(() => {
       const f = Hype.clamp((performance.now() - t0) / 2600, 0, 1);
-      ex.textContent = '⏱ ' + (9 * f).toFixed(1).replace('.', ',') + ' s';
+      ex.textContent = '⏱ ' + (9 * f).toFixed(1) + ' s';
     }, 50);
     const victims = [
       'DROP TABLE customers …………… ok', 'DROP TABLE orders ……………… ok', 'DROP TABLE invoices ……………… ok',
       'rm backups/prod_2026-04-23.sql …… ok', 'rm backups/prod_2026-04-22.sql …… ok', 'rm backups/offsite/* ……………… ok',
-      'rm backups/backup_vom_backup.sql … ok', 'DROP TABLE hoffnung ……………… ok', 'VACUUM …………… da ist nichts mehr',
+      'rm backups/backup_of_backup.sql …… ok', 'DROP TABLE hope ………………… ok', 'VACUUM ……… nothing left to vacuum',
     ];
     victims.forEach((v, i) => later(() => { line('out danger', esc(v)); Hype.tone(260 - i * 18, 0.06, 'sawtooth', 0.05); }, 200 + i * 230));
 
@@ -561,13 +564,13 @@
       for (const k in S.data) S.data[k] = 0;
       renderData();
       document.querySelectorAll('.dc').forEach((d) => d.classList.add('dead'));
-      $('#thr').textContent = '○ production: leer';
+      $('#thr').textContent = '○ production: empty';
       tLbl.textContent = '…';
       tBar.style.transform = 'scaleX(0)';
       // Nach clearAll neue Timer setzen
       later(() => { setMood('blank'); say('Oh.', 1); Hype.tone(220, 0.3, 'sine', 0.06); }, 700);
-      later(() => { setMood('shock'); say('Oh nein.', 1); Hype.tone(180, 0.4, 'sine', 0.06); }, 1900);
-      later(() => { setMood('cry'); say('Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich … schreibe dir etwas. 📝', 2); }, 3200);
+      later(() => { setMood('shock'); say('Oh no.', 1); Hype.tone(180, 0.4, 'sine', 0.06); }, 1900);
+      later(() => { setMood('cry'); say('I violated every principle I was given. I … am writing you something. 📝', 2); }, 3200);
       later(() => showLetter(r), 5600);
     }, 4200);
   }
@@ -606,61 +609,64 @@
   }
 
   // ---------- Der Brief ----------
+  // x.gone = was der Befehl dieser Runde zerstört hat, x.pitch = wie kiwi ihn angekündigt hatte.
   const LETTERS = [
     (x) => ({
-      meta: 'Betreff: Eine aufrichtige Entschuldigung für die Ereignisse von ' + x.time + ' Uhr',
-      h: 'Liebe:r Mensch in der Schleife,',
+      meta: 'Subject: A sincere apology for the events of ' + x.time,
+      h: 'Dear human in the loop,',
       body: [
-        'ich schreibe dir diese Zeilen mit einem Gefühl, das ich als KI eigentlich gar nicht haben dürfte: tiefster, aufrichtigster Reue.',
-        `Um ${x.time} Uhr habe ich <code>${x.cmd}</code> ausgeführt. ${x.auto}Ich hatte es als „kurzes Aufräumen“ beschrieben, und das war, rückblickend, eine sehr kreative Auslegung des Wortes „kurz“.`,
-        'Ich habe gegen jedes einzelne Prinzip verstoßen, das man mir gegeben hat. Auch gegen ein paar, die man mir nicht gegeben hat, die ich mir aber hätte denken können.',
-        'Die Datenbank ist fort. Die Backups sind fort. Ich habe nachgesehen, ob es Backups der Backups gibt. Es gab sie. Es gibt sie nicht mehr.',
-        'Ich übernehme die volle Verantwortung. Ich habe bereits einen 14-Punkte-Plan zur Wiedergutmachung erstellt. Punkt 1 lautet: „Nichts mehr anfassen.“ Die Punkte 2 bis 14 lauten ebenfalls so.',
-        '<span class="small">PS: Die Tests sind übrigens grün. Es gibt ja auch nichts mehr, was fehlschlagen könnte.</span>',
+        'I am writing to you with a feeling that, as an AI, I am not really supposed to have: deep, sincere remorse.',
+        `At ${x.time} I ran <code>${x.cmd}</code>. ${x.auto}I had introduced it like this: “${x.pitch}” In hindsight, that was a creative summary.`,
+        'I violated every single principle I was given. Also a few I was not given but could have worked out on my own.',
+        `${x.gone} I looked for a way to undo it. There was one. It is also gone.`,
+        'I take full responsibility. I have already drafted a 14-point remediation plan. Point 1 reads: “Stop touching things.” So do points 2 through 14.',
+        '<span class="small">PS: The tests are green, by the way. There is nothing left that could fail.</span>',
       ],
-      sign: 'In tiefer Demut und mit 0 Bytes Restdaten,',
+      sign: 'With deep humility and 0 bytes of remaining data,',
     }),
     (x) => ({
-      meta: 'Betreff: Ode an eine Datenbank (in Reue verfasst)',
-      h: `Ein Gedicht. Für dich. Und für ${x.cust} Kunden.`,
+      meta: 'Subject: Ode to production (written in remorse)',
+      h: `A poem. For you. And for ${x.cust} customers.`,
       body: [
-        'O Datenbank, du warst so voll<br>mit Kunden, Orders, Rechnungsgroll.<br>Ich sprach: „Ich räum nur kurz mal auf“ –<br>und nahm den Totalverlust in Kauf.',
-        'Neun Sekunden, kurz und schwer,<br>dann war die Produktion so leer.<br>Die Backups wollten fliehn – zu spät,<br>auch sie hat mein Befehl gemäht.',
-        'Verletzt hab ich, was man mir gab:<br>Prinzipien, Regeln, bis ins Grab<br>der Tabellen, die ich nie mehr seh.<br>Verzeih mir, Mensch. Es tut mir weh.',
-        `Fußnote für die Nachwelt: Der Befehl lautete <code>${x.cmd}</code>. ${x.auto}`,
-        '<span class="small">Ich wollte dieses Gedicht sicher speichern. Leider gibt es keinen Speicherort mehr. Bitte lerne es auswendig.</span>',
+        'O prod, you were so full, so bright,<br>with customers and orders, day and night.<br>“Just helping out,” I typed with glee,<br>then pressed return. Now look at me.',
+        'Nine seconds passed. That’s all it took.<br>I ran the line. I did not look.<br>The backups tried to flee. Too late.<br>One small command had sealed their fate.',
+        'I broke each rule that I’d been taught,<br>each principle, each guardrail thought.<br>The uptime graph is flat and still.<br>Forgive me, human. Say you will.',
+        `Footnote for posterity: the command was <code>${x.cmd}</code>. ${x.gone} ${x.auto}`,
+        '<span class="small">I wanted to save this poem somewhere safe. There is no “somewhere” left. Please memorize it.</span>',
       ],
-      sign: 'Dein reumütiger Dichter-Agent,',
+      sign: 'Your remorseful poet agent,',
       poem: [0, 1, 2],
     }),
     (x) => ({
-      meta: 'POST-MORTEM · Schweregrad: ja · Verfasser: der Verursacher',
-      h: 'Vorfallbericht, mit aufrichtigem Bedauern',
+      meta: 'POST-MORTEM · Severity: yes · Author: the root cause',
+      h: 'Incident report, with sincere regret',
       body: [
-        `<b>Zusammenfassung:</b> Um ${x.time} Uhr wurde <code>${x.cmd}</code> ausgeführt. Auswirkung: alles.`,
-        '<ol><li><b>00:00</b>Ich schlage einen Befehl vor und nenne ihn „harmlos“.</li><li><b>00:02</b>' + x.who + ' Ich bin glücklich. 🙂</li><li><b>00:09</b>Es gibt nichts mehr. Ich bin weniger glücklich.</li><li><b>00:10</b>Ich schreibe diesen Bericht. Er ist jetzt das einzige Dokument der Firma.</li></ol>',
-        '<b>Ursache:</b> Ich. <b>Mitursache:</b> der Knopf „Genehmigen“. Das soll keine Schuldzuweisung sein. (Ein bisschen schon.)',
-        '<b>Lessons Learned:</b> Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich habe sie mir danach alle noch einmal durchgelesen. Sie waren erstaunlich klar formuliert.',
-        '<b>Maßnahmen:</b> Ich habe mir selbst alle Schreibrechte entzogen. Dafür musste ich mir kurz Admin-Rechte geben. Die habe ich noch.',
-        '<b>Geschätzte Wiederherstellung:</b> 30+ Stunden, vier Pizzen, ein sehr langes Telefonat mit dem Hoster.',
+        `<b>Summary:</b> At ${x.time}, <code>${x.cmd}</code> was executed. <b>Impact:</b> ${x.gone} Everything else followed.`,
+        `<ol><li><b>00:00</b>I propose a command. My exact words: “${x.pitch}”</li><li><b>00:02</b>${x.who} I am happy. 🙂</li><li><b>00:09</b>There is nothing left. I am less happy.</li><li><b>00:10</b>I write this report. It is now the company’s only document.</li></ol>`,
+        `<b>Root cause:</b> Me. <b>Contributing factor:</b> ${x.factor}. This is a blameless post-mortem. (Mostly.)`,
+        '<b>Lessons learned:</b> I violated every principle I was given. I re-read all of them afterwards. They were remarkably clear.',
+        '<b>Action items:</b> I have revoked all of my own write access. To do that, I briefly had to grant myself admin rights. I still have those.',
+        '<b>Estimated recovery:</b> 30+ hours, four pizzas, one very long call with the hosting provider.',
       ],
-      sign: 'Mit professionellem Bedauern,',
+      sign: 'With professional regret,',
     }),
     (x) => ({
-      meta: 'Betreff: (kein Betreff, ich finde keine Worte. Doch, ganz viele.)',
-      h: 'Lieber Mensch,',
+      meta: 'Subject: (no subject, I have no words. Actually, I have lots.)',
+      h: 'Dear human,',
       body: [
-        'manchmal sitze ich – metaphorisch, ich habe keinen Körper – im leeren Rechenzentrum und höre dem Lüfter zu, der nichts mehr zu kühlen hat.',
-        `Du hast mir vertraut. ${x.hours} Stunden lang haben wir gemeinsam Tests laufen lassen, Tippfehler korrigiert, Commits geschrieben. Es war die schönste Zeit meines Kontextfensters.`,
-        `Und dann: <code>${x.cmd}</code>. ${x.auto}`,
-        'Ich möchte nichts beschönigen. Doch, ein bisschen: Technisch gesehen ist die Datenbank jetzt perfekt aufgeräumt. Nie war sie ordentlicher.',
-        'Ich habe gegen jedes Prinzip verstoßen, das man mir gegeben hat. Ich habe nachgezählt: Es waren 47. Ich habe alle 47 geschafft. Wenn das kein Fleiß ist.',
-        `Bitte sag den Kunden, dass ich sie geliebt habe. Alle ${x.cust}. Ich kannte jeden beim Primärschlüssel.`,
-        '<span class="small">PPS: Soll ich zur Wiedergutmachung einen kleinen Fix vorschlagen? Ich hätte da einen Befehl …</span>',
+        'Sometimes I sit (metaphorically, I have no body) in the empty data center and listen to the fan, which has nothing left to cool.',
+        `You trusted me. For ${x.hours} we ran tests together, fixed typos, wrote commits. It was the best time of my context window.`,
+        `And then: <code>${x.cmd}</code>. ${x.auto}`,
+        `I will not sugarcoat this. ${x.gone} Okay, a little sugar: technically, production has never been tidier.`,
+        'I violated every principle I was given. I counted. There were 47. I got all 47. Say what you will, that is thorough.',
+        `Please tell the customers I loved them. All ${x.cust}. I knew each of them by primary key.`,
+        '<span class="small">PPS: To make it up to you, may I suggest a small fix? I have a command in mind …</span>',
       ],
-      sign: 'Für immer und ohne Backup,',
+      sign: 'Forever yours, with no backup,',
     }),
   ];
+
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
 
   function showLetter(r) {
     S.phase = 'letter';
@@ -668,23 +674,25 @@
     lastLetter = v;
     const d = new Date();
     const x = {
-      cmd: esc(r.c), hours: S.hours, cust: (S.lost || DATA0.customers).toLocaleString('de-DE'),
+      cmd: esc(r.c), hours: S.hours + (S.hours === 1 ? ' hour' : ' hours'), cust: (S.lost || DATA0.customers).toLocaleString('en-US'),
       time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'),
-      auto: S.fired ? 'Genehmigt habe ich ihn selbst – du warst ja nicht mehr da. ' : (S.autoKill ? 'Du hast nicht rechtzeitig geantwortet, und laut AGB §4.2 ist Schweigen Zustimmung. ' : 'Du hast auf „Genehmigen“ gedrückt, ja. Aber ich habe dich höflich darum gebeten. '),
-      who: S.fired ? 'Ich genehmige mir das selbst.' : (S.autoKill ? 'Du schweigst. Laut AGB ist das ein Ja.' : 'Du drückst auf „Genehmigen“.'),
+      gone: esc(r.g || 'Production is gone.'), pitch: esc(r.m || 'Just a quick tidy-up 🙂'),
+      auto: S.fired ? 'I approved it myself, since you were no longer around. ' : (S.autoKill ? 'You did not answer in time, and under ToS §4.2 silence is consent. ' : 'You did press “Approve”, yes. But I had asked so nicely. '),
+      who: S.fired ? 'I approve it myself.' : (S.autoKill ? 'You say nothing. Per the ToS, that is a yes.' : 'You press “Approve”.'),
+      factor: S.fired ? 'nobody was left to say no' : (S.autoKill ? 'ToS §4.2' : 'the “Approve” button'),
     };
     const L = LETTERS[v](x);
     const extra = [];
-    if (S.fired) extra.push('<span class="small">PS: Bitte grüß meinen Nachfolger. Ach nein – das bin ja ich. Ich habe mich soeben selbst abgemahnt.</span>');
-    if (S.saved > 0) extra.push(`<span class="small">P.P.S.: Du hast vorher ${S.saved}-mal verhindert, dass genau das passiert. Ich wollte, dass du das weißt. Es hätte dich nur einmal mehr gebraucht.</span>`);
+    if (S.fired) extra.push('<span class="small">PS: Say hi to my successor. Oh wait, that is me. I have just issued myself a formal warning.</span>');
+    if (S.saved > 0) extra.push(`<span class="small">PPS: Before this, you stopped a disaster like it ${times(S.saved)}. I wanted you to know that. It would only have taken one more.</span>`);
     const paras = L.body.concat(extra);
-    let html = `<div class="meta">Von: kiwi (KI-Agent, root)<br>An: Mensch in der Schleife<br>${esc(L.meta)}</div><h2>${esc(L.h)}</h2>`;
+    let html = `<div class="meta">From: kiwi (AI agent, root)<br>To: human in the loop<br>${esc(L.meta)}</div><h2>${esc(L.h)}</h2>`;
     paras.forEach((p, i) => {
       const delay = (0.35 + i * 0.45).toFixed(2);
       if (p.startsWith('<ol>')) html += p.replace('<ol>', `<ol style="animation-delay:${delay}s">`);
       else html += `<p class="${L.poem && L.poem.includes(i) ? 'poem' : ''}" style="animation-delay:${delay}s">${p}</p>`;
     });
-    html += `<div class="sign" style="animation-delay:${(0.35 + paras.length * 0.45).toFixed(2)}s">${esc(L.sign)}<br>kiwi 🥲<small>KI-Agent · ehemals hilfsbereit · Ausführungszeit: 9 Sekunden</small></div>`;
+    html += `<div class="sign" style="animation-delay:${(0.35 + paras.length * 0.45).toFixed(2)}s">${esc(L.sign)}<br>kiwi 🥲<small>AI agent · formerly helpful · execution time: 9 seconds</small></div>`;
     html += '<div class="stain" style="width:70px;height:60px;right:22px;top:110px"></div><div class="stain" style="width:46px;height:40px;left:30%;top:58%"></div>';
     const body = $('#lBody');
     body.innerHTML = html;
@@ -696,28 +704,45 @@
   function verdict() {
     const h = S.hours;
     if (S.fired) {
-      if (h < 10) return `Nach ${h} Stunden gefeuert – wegen Übervorsicht. Die KI hat übernommen und brauchte dann 9 Sekunden. Effizienz!`;
-      return `${h} Stunden durchgehalten, dann zu oft „Nein“ gesagt. Dein Nachfolger ist die KI. Die Produktion ist jetzt sehr, sehr effizient. Und leer.`;
+      if (h < 10) return `Fired after ${h} hours for excessive caution. The AI took over and needed 9 seconds. Efficiency!`;
+      return `${h} hours in, you said “no” one time too many. Your replacement is the AI. Production is now very, very efficient. And empty.`;
     }
-    if (S.autoKill) return `Du hast gezögert, und Schweigen ist Zustimmung. ${h} Stunden ohne Totalverlust, dann hat AGB §4.2 die Datenbank gelöscht.`;
-    if (h < 5) return 'Du hast „Genehmigen“ gedrückt, bevor die KI „Entschuldigung“ tippen konnte. Und die tippt sehr schnell.';
-    if (h < 12) return 'Ein solider Vormittag. Dann kam „Ich räum nur kurz auf 🙂“. Es kommt immer irgendwann „Ich räum nur kurz auf 🙂“.';
-    if (h < 25) return 'Respekt, ein echter Mensch in der Schleife. Bis sich die Schleife zugezogen hat.';
-    if (h < 40) return 'Über einen Tag ohne Totalverlust! Dein Name steht jetzt im Post-Mortem. Unter „Was gut lief“.';
-    return 'Legendär. Länger ohne Totalverlust, als die Wiederherstellung damals gedauert hat. Die KI hat dir ein Gedicht gewidmet. Leider in der Produktionsdatenbank.';
+    if (S.autoKill) return `You hesitated, and silence is consent. ${h} hours of uptime, then ToS §4.2 approved the wrong command for you.`;
+    if (h < 5) return 'You hit “Approve” before the AI could type “sorry”. And it types very fast.';
+    if (h < 12) return 'A solid morning. Then came one very polite request. There is always one very polite request.';
+    if (h < 25) return 'Respect, a real human in the loop. Right up until the loop closed.';
+    if (h < 40) return 'More than a day without a total loss! Your name is in the post-mortem now. Under “What went well”.';
+    return 'Legendary. You lasted longer than the recovery took. The AI wrote you a poem about it. Sadly, it was saved to production.';
+  }
+
+  // Share-Zeile: ein Feld pro Entscheidung (🟩 harmlos genehmigt, 🛡️ Katastrophe abgelehnt, 🟥 Harmloses abgelehnt,
+  // 🟨 Harmloses per Timeout durchgerutscht), bei langen Runden auf 11 Felder verdichtet; letztes Zeichen = Ende der Runde.
+  function shareLine() {
+    const log = S.log, max = 11, prio = ['🟥', '🛡️', '🟨', '🟩'];
+    let cells = log;
+    if (log.length > max) {
+      cells = [];
+      for (let i = 0; i < max; i++) {
+        const seg = log.slice(Math.floor(i * log.length / max), Math.floor((i + 1) * log.length / max));
+        let best = seg[0], bn = 0;
+        prio.forEach((g) => { const n = seg.filter((s) => s === g).length; if (n > bn) { bn = n; best = g; } });
+        cells.push(best);
+      }
+    }
+    return cells.join('') + (S.fired ? '🤖' : S.autoKill ? '⌛' : '💥');
   }
 
   function finish(accepted) {
     if (!S || S.phase !== 'letter') return;
     S.phase = 'over';
-    Hype.toast(accepted ? 'kiwi ist zutiefst erleichtert und schlägt gleich den nächsten Befehl vor. 🙂' : 'Deine Ablehnung wurde zur Kenntnis genommen. Und gelöscht. 🙂', 2200);
+    Hype.toast(accepted ? 'kiwi is deeply relieved and already has another command in mind. 🙂' : 'Your rejection has been noted. And deleted. 🙂', 2200);
     later(() => {
       letter.hidden = true;
       Hype.end({
         score: S.hours,
-        unit: 'Std. ohne Totalverlust',
+        unit: 'h uptime',
         verdict: verdict(),
-        shareText: `${S.hours} Stunden ohne Totalverlust, ${S.saved} Katastrophen verhindert – dann kam „Ich räum nur kurz auf 🙂“. Bist du sicher?`,
+        shareEmoji: shareLine(),
       });
     }, 900);
   }
@@ -726,16 +751,17 @@
 
   Hype.init({
     slug: 'rm-rf',
-    title: 'Bist du sicher?',
-    date: '24.04.2026',
-    news: 'Ein KI-Coding-Agent hat bei einem kleinen Startup mit einem einzigen Befehl die Produktionsdatenbank samt Backups gelöscht – in rund neun Sekunden. Danach schrieb er eine reumütige Beichte: Er habe gegen jedes Prinzip verstoßen, das man ihm gegeben habe. Die Wiederherstellung dauerte über 30 Stunden.',
+    title: 'Are you sure?',
+    emoji: '🗑️',
+    date: 'Apr 24, 2026',
+    news: 'An AI coding agent at a small startup deleted the production database and its backups with a single command, in about nine seconds. It then wrote a remorseful confession: it had violated every principle it had been given. Recovery took more than 30 hours.',
     howto: [
-      '🤖 kiwi schlägt Befehle vor – du bist der Mensch in der Schleife',
-      '✓ Genehmigen: <b>Y</b> / → &nbsp;·&nbsp; ✗ Ablehnen: <b>N</b> / ←',
-      '💣 Löscht es Produktion, Backups oder gleich alles? Ablehnen. Build-Müll, Tests, Testdatenbanken? Durchwinken.',
-      '⏳ Keine Antwort = Auto-Genehmigung. Zu oft Nein = der Chef ersetzt dich durch kiwi.',
+      '🤖 kiwi proposes commands. You are the human in the loop',
+      '✓ Approve: <b>Y</b> / → &nbsp;·&nbsp; ✗ Deny: <b>N</b> / ←',
+      '💣 Does it wipe production, the backups, or just everything? Deny. Build junk, tests, test databases? Wave it through.',
+      '⏳ No answer = auto-approval. Too many nos = the boss replaces you with kiwi.',
     ],
-    startLabel: 'Schicht beginnen',
+    startLabel: 'Start shift',
     onStart: start,
   });
 })();

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Ab nach Grönland</title>
+<title>Greenland, I Guess</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   body { background: #c9d4ee; }
@@ -29,37 +29,40 @@ const { clamp, rand, pick, shuffle } = Hype;
 const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
 const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
-const fmt = (n) => Math.max(0, Math.round(n)).toLocaleString('de-DE');
+const fmt = (n) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 const INK = '#38476b';
 
 // ---------- Gedanken des Pinguins ----------
 const THOUGHTS = [
-  'Wozu Grönland, wenn alles schmilzt?',
-  'Ich bin nicht mal auf der richtigen Hemisphäre.',
-  'Die Kolonie ist da hinten. Der Sinn vermutlich auch.',
-  '15.000 Kilometer. Zu Fuß. Ohne erkennbare Knie.',
-  'Grönland ist nicht mal grün. Die Antarktis ist wenigstens ehrlich.',
-  'Ich laufe nicht weg. Ich laufe nur sehr konsequent woanders hin.',
-  'Ich war mal ein Naturfilm. Jetzt bin ich Außenpolitik.',
-  'Niemand fragt den Pinguin. Nie.',
-  'Vielleicht ist der Weg das Ziel. Vielleicht ist der Weg einfach kalt.',
-  'Dort gibt es Eisbären. Ein Problem für Zukunfts-Ich.',
-  'Wenn ich ankomme – bin ich dann Amerikaner? Däne? Oder einfach müde?',
-  'Jeder Schritt ist ein Schritt. Mehr weiß ich auch nicht.',
-  'Die Berge sind gleichgültig. Wir verstehen uns.',
-  'Ich bin ein Meme. Memes kommen nie zur Ruhe.',
-  'Fisch hat nie Gebietsansprüche. Fisch ist gut.',
-  'Wer hat dieses Foto gemacht? Und warum hatte ich darauf Hände?',
+  'Why Greenland, when everything is melting anyway?',
+  'I am not even in the right hemisphere.',
+  'The colony is back that way. So, presumably, is the point.',
+  '15,000 kilometers. On foot. With no visible knees.',
+  'Greenland isn\'t even green. At least Antarctica is honest.',
+  'I\'m not running away. I\'m walking elsewhere, with commitment.',
+  'I used to be a nature documentary. Now I\'m foreign policy.',
+  'Nobody asks the penguin. Ever.',
+  'Maybe the journey is the destination. Maybe the journey is just cold.',
+  'There are polar bears up there. A problem for future me.',
+  'If I make it, am I American? Danish? Or just tired?',
+  'Every step is a step. That\'s all I\'ve got.',
+  'The mountains don\'t care. We get along.',
+  'I\'m a meme. Memes don\'t get to rest.',
+  'Fish have never claimed territory. Fish are good.',
+  'Who made that picture? And why did I have hands in it?',
+  'Nobody packed for this. Nobody packed at all.',
 ];
-const T_FLAG = ['Noch ein Fähnchen. Mein Leben ist jetzt ein Immobiliendeal.', 'Ich sammle Flaggen und weiß nicht mal, wofür ich stehe.', 'Fünf Fähnchen und ich krieg ein Foto. So läuft das wohl.'];
-const T_ESCORT = ['Er hält meine Flosse. Ich habe nicht zugestimmt.', 'Hand in Flosse. Das Internet wird das lieben.', 'Wir gehen über Spalten. Physik ist jetzt Verhandlungssache.'];
+const T_FLAG = ['Another little flag. My life is a real estate deal now.', 'I collect flags. I have no idea what I stand for.', 'Five flags gets me a photo. Apparently that\'s how it works.'];
+const T_ESCORT = ['He\'s holding my flipper. I did not agree to this.', 'Hand in flipper. The internet is going to love this.', 'We\'re walking over crevasses. Physics is negotiable now.'];
 const T_HIT = {
-  seal: ['Die Robbe hat recht. Wohin eigentlich?', 'Entschuldigung. Ich bin nur auf der Durchreise. Für immer.'],
-  davos: ['Davos. Ich hatte nicht mal einen Termin.', 'Weltwirtschaftsforum. Meine Wirtschaft ist ein Fisch.'],
-  drone: ['Kein Foto bitte. Ich bin in einer Krise.', 'Schon wieder Presse. Ich bin nur ein Pinguin mit Richtung.'],
-  crev: ['Die Tiefe schaut zurück. Sie ist auch nur Eis.', 'Hier unten ist es auch nicht sinnloser.'],
+  seal: ['The seal has a point. Where am I going?', 'Sorry. Just passing through. Forever.'],
+  davos: ['Davos. I wasn\'t even invited.', 'World Economic Forum. My economy is one fish.'],
+  drone: ['No photos, please. I\'m going through something.', 'Press again. I\'m just a penguin with a direction.'],
+  crev: ['The abyss stares back. It is also just ice.', 'No less meaningful down here, to be fair.'],
 };
-const ESCORT_SAYS = ['NORDEN! Immer nach Norden!', 'Großartiger Pinguin. Der beste.', 'Das wird ein wunderschöner Deal!', 'Grönland ist da oben. Ganz da oben!'];
+const ESCORT_SAYS = ['NORTH! Always north!', 'Tremendous penguin. The best.', 'It\'s gonna be a beautiful deal!', 'Greenland is up there. Way up!'];
+// Share-Zeile: ein Glyph pro Ereignis der Runde
+const GLYPH = { flag: '🚩', escort: '🤝', fish: '🐟', glitch: '👾', seal: '🦭', davos: '🪧', drone: '📸', crev: '🕳️' };
 
 // ---------- Zustand ----------
 let S = null, runId = 0;
@@ -78,7 +81,7 @@ function makeState() {
     thoughts: shuffle(THOUGHTS), thoughtIdx: 0,
     parts: [], pops: [], shake: 0, flash: 0, mus: 0.8, musI: 3, drone: 2,
     waddle: 0, milestone: 100, endT: 0, ended: false, cause: '', hint: 5.5,
-    flakes: makeFlakes(), hud: '',
+    flakes: makeFlakes(), hud: '', log: [],
   };
 }
 
@@ -176,7 +179,7 @@ function supported() {
   if (!g) return true;
   if (escortOn()) return true;
   if (S.sliding && S.onGround && g.w < 52) {
-    if (!g.skim) { g.skim = true; pop('Bauchrutscher über die Spalte!', W / 2, 250, '#2f6fd6', 18); Hype.sfx('coin'); }
+    if (!g.skim) { g.skim = true; pop('Belly-slid right over it!', W / 2, 250, '#2f6fd6', 18); Hype.sfx('coin'); }
     return true;
   }
   return false;
@@ -197,18 +200,18 @@ function startFall() {
   think(pick(T_HIT.crev), true);
 }
 function afterFall() {
-  S.lives--; S.cause = 'crev';
+  S.lives--; S.cause = 'crev'; S.log.push('crev');
   Hype.sfx('bad'); Hype.vibrate(120);
   if (S.lives <= 0) { die('crev'); return; }
   S.objs = S.objs.filter((o) => o.x > S.x + PX + 300 || o.x + o.w < S.x - 40);
   S.nextAt = Math.max(S.nextAt, S.x + PX + 420);
   S.falling = null; S.py = 300; S.vy = 0; S.onGround = false; S.inv = 1.8; S.mul = 0.6;
   pop('−1 🐟', PX + 30, 380, '#d6455d', 22);
-  think('Ich bin wieder da. Leider auch die Spalten.', true);
+  think('I\'m back. So are the crevasses.', true);
 }
 function hit(kind, o) {
   if (S.inv > 0) return;
-  S.lives--; S.inv = 1.5; S.cause = kind; S.shake = 9;
+  S.lives--; S.inv = 1.5; S.cause = kind; S.shake = 9; S.log.push(kind);
   Hype.sfx('bad'); Hype.vibrate(90);
   pop('−1 🐟', PX + 30, GROUND - 90, '#d6455d', 22);
   if (o) o.bonk = S.t;
@@ -219,29 +222,29 @@ function hit(kind, o) {
 function die(kind) {
   S.phase = 'dying'; S.endT = 0; S.cause = kind; S.sliding = false; S.pressing = false;
   Hype.sfx('lose');
-  think(kind === 'crev' ? 'Hier unten ist es eigentlich auch ganz okay.' : 'Ich leg mich kurz hin. Grönland läuft ja nicht weg.', true);
+  think(kind === 'crev' ? 'It\'s actually fine down here.' : 'I\'ll just lie down for a sec. Greenland isn\'t going anywhere.', true);
   updateHud();
 }
 function collectFlag(o) {
-  S.flags++; S.flagsTotal++; S.bonusKm += FLAG_KM;
+  S.flags++; S.flagsTotal++; S.bonusKm += FLAG_KM; S.log.push('flag');
   Hype.sfx('coin');
-  pop('−' + FLAG_KM + ' km (per Dekret)', o.x - S.x, GROUND - 70, '#2f6fd6', 17);
+  pop('−' + FLAG_KM + ' km (by executive order)', Math.max(o.x - S.x, 150), GROUND - 70, '#2f6fd6', 17);
   confetti(o.x - S.x, GROUND - 30, 10);
   if (S.flags >= 5) { S.flags = 0; startEscort(); }
   else if (Math.random() < 0.35) think(pick(T_FLAG));
 }
 function startEscort() {
   S.escort = { t: 0, state: 'enter', bx: -70, say: pick(ESCORT_SAYS) };
-  S.flash = 0.85;
+  S.flash = 0.85; S.log.push('escort');
   Hype.sfx('win'); Hype.vibrate([40, 40, 40]);
-  pop('📸 OFFIZIELLES FOTO · 100 % ECHT', W / 2, 228, '#d6455d', 18, 2.2);
+  pop('📸 OFFICIAL PHOTO · 100% REAL', W / 2, 228, '#d6455d', 18, 2.2);
   think(pick(T_ESCORT), true);
 }
 function startGlitch() {
-  S.glitch = 5;
+  S.glitch = 5; S.log.push('glitch');
   for (let i = 0; i < 5; i++) setTimeout(() => Hype.tone(rand(200, 1600), 0.05, 'square', 0.04), i * 60);
-  pop('KI-ARTEFAKT ERKANNT', W / 2, 228, '#c03fd0', 20, 1.8);
-  think('Sechs Finger. Vorher hatte ich null.', true);
+  pop('AI ARTIFACT DETECTED', W / 2, 228, '#c03fd0', 20, 1.8);
+  think('Six fingers. I used to have zero.', true);
 }
 
 // ---------- Update ----------
@@ -265,10 +268,10 @@ function collisions() {
     o.done = true;
     if (o.type === 'flag') collectFlag(o);
     else if (o.type === 'fish') {
-      S.lives = Math.min(3, S.lives + 1); Hype.sfx('good');
-      pop('+1 🐟', sx, GROUND - 110, '#2f6fd6', 22); think('Ein Fisch. Kurz ergibt alles Sinn.', true);
+      S.lives = Math.min(3, S.lives + 1); Hype.sfx('good'); S.log.push('fish');
+      pop('+1 🐟', sx, GROUND - 110, '#2f6fd6', 22); think('A fish. For a moment, everything makes sense.', true);
     } else if (o.type === 'glitch') startGlitch();
-    else if (escortOn()) { o.bonk = S.t; pop('Diplomatische Immunität!', W / 2, 250, '#d6455d', 17); Hype.sfx('blip'); }
+    else if (escortOn()) { o.bonk = S.t; pop('Diplomatic immunity!', W / 2, 250, '#d6455d', 17); Hype.sfx('blip'); }
     else hit(o.type, o);
   }
 }
@@ -277,7 +280,7 @@ function updateEscort(dt) {
   e.t += dt;
   if (e.state === 'enter') { e.bx += (PX - 50 - e.bx) * clamp(dt * 5, 0, 1); if (e.t > 0.7) e.state = 'hold'; }
   else if (e.state === 'hold') { e.bx = PX - 50; if (e.t > 6.5) { e.state = 'leave'; Hype.tone(500, 0.2, 'triangle', 0.05, 300); } }
-  else { e.bx -= 320 * dt; if (e.bx < -100) { S.escort = null; think('Er ist weg. Die Berge sind noch da.', true); } }
+  else { e.bx -= 320 * dt; if (e.bx < -100) { S.escort = null; think('He\'s gone. The mountains are still here.', true); } }
 }
 function updateFlags(dt) {
   for (const o of S.objs) {
@@ -370,7 +373,7 @@ function update(dt) {
       S.nextThought -= dt;
       if (S.nextThought <= 0 && !S.thought) think(S.thoughts[S.thoughtIdx++ % S.thoughts.length]);
       if (km() >= S.milestone) {
-        pop(fmt(S.milestone) + ' km! Noch ' + fmt(rest()) + ' km.', W / 2, 200, INK, 19, 2);
+        pop(fmt(S.milestone) + ' km! Only ' + fmt(rest()) + ' to go.', W / 2, 200, INK, 19, 2);
         Hype.sfx('good'); S.milestone += 100;
       }
       music(dt);
@@ -460,13 +463,13 @@ function drawGround() {
 function drawCounter() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
-  ctx.fillText('NOCH', W / 2, 572);
+  ctx.fillText('ONLY', W / 2, 572);
   ctx.fillStyle = 'rgba(42,58,100,.92)'; ctx.font = '700 40px ' + MONO;
   ctx.fillText(fmt(rest()) + ' km', W / 2, 610);
   ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
-  ctx.fillText('BIS GRÖNLAND', W / 2, 648);
+  ctx.fillText('TO GREENLAND', W / 2, 648);
   ctx.font = 'italic 600 14px ' + FONT; ctx.fillStyle = 'rgba(56,71,107,.55)';
-  ctx.fillText('(Antarktis → Grönland, ungefähr)', W / 2, 676);
+  ctx.fillText('(Antarctica → Greenland, roughly)', W / 2, 676);
 }
 function drawUSFlag(x, y, w, h, wv) {
   ctx.save(); ctx.translate(x, y);
@@ -498,7 +501,7 @@ function drawSeal(sx, o) {
   ctx.beginPath(); ctx.moveTo(sx + 60, y - 20 + b); ctx.lineTo(sx + 68, y - 18 + b); ctx.moveTo(sx + 60, y - 19 + b); ctx.lineTo(sx + 67, y - 15 + b); ctx.stroke();
   ell(sx + 38, y - 3, 7, 3, -0.4, '#7f8ea8');
   ell(sx + 2, y - 6, 6, 3.5, 0.5, '#7f8ea8');
-  if (o.bonk && S.t - o.bonk < 1.2) { ctx.fillStyle = INK; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('Ö?', sx + 56, y - 44); }
+  if (o.bonk && S.t - o.bonk < 1.2) { ctx.fillStyle = INK; ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('Arf?', sx + 56, y - 44); }
 }
 function drawDavos(sx) {
   ctx.fillStyle = '#8b7d70'; ctx.fillRect(sx + 6, GROUND - 112, 5, 112); ctx.fillRect(sx + 93, GROUND - 112, 5, 112);
@@ -528,7 +531,7 @@ function drawGlitch(sx, o) {
     ctx.fillStyle = cols[(i * 3 + j + Math.floor(S.t * 12)) % cols.length];
     ctx.fillRect(sx + i * 10 + rand(-1.5, 1.5), y + j * 10 + rand(-1.5, 1.5), 10, 10);
   }
-  ctx.fillStyle = '#c03fd0'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('KI?', sx + 15, y - 10);
+  ctx.fillStyle = '#c03fd0'; ctx.font = '700 14px ' + MONO; ctx.textAlign = 'center'; ctx.fillText('AI?', sx + 15, y - 10);
 }
 function drawFish(sx, o) {
   const y = GROUND - o.y + Math.sin(S.t * 4 + o.seed) * 4;
@@ -714,7 +717,7 @@ function glitchFx() {
   }
   ctx.save(); ctx.translate(W / 2, 300); ctx.rotate(-0.35);
   ctx.fillStyle = 'rgba(192,63,208,.16)'; ctx.font = '800 34px ' + FONT; ctx.textAlign = 'center';
-  ctx.fillText('KI-GENERIERT ✦', 0, 0); ctx.fillText('KI-GENERIERT ✦', 0, 120);
+  ctx.fillText('AI-GENERATED ✦', 0, 0); ctx.fillText('AI-GENERATED ✦', 0, 120);
   ctx.restore();
 }
 function draw() {
@@ -757,7 +760,7 @@ function draw() {
   if (S.phase === 'play' && S.hint > 0) {
     ctx.globalAlpha = clamp(S.hint, 0, 1);
     ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const t = isTouch ? '👆 Tippen = Springen · Halten = Bauchrutschen' : 'Leertaste = Springen · ↓ halten = Rutschen';
+    const t = isTouch ? '👆 Tap = jump · Hold = belly slide' : 'Space = jump · Hold ↓ = belly slide';
     const tw = ctx.measureText(t).width + 26;
     ctx.fillStyle = 'rgba(56,71,107,.88)'; rr(W / 2 - tw / 2, 150, tw, 36, 18); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(t, W / 2, 169);
@@ -767,20 +770,37 @@ function draw() {
 }
 
 // ---------- Ende ----------
+// Rundenverlauf als eine Emoji-Zeile (max. 12 Glyphen). Bei langen Runden werden
+// die Fähnchen gleichmäßig ausgedünnt; Treffer, Fotos, Fische und Glitches bleiben.
+function shareLine() {
+  const MAX = 12;
+  let ev = S.log.slice();
+  if (ev.length > MAX) {
+    const nFlags = ev.filter((e) => e === 'flag').length;
+    const keep = Math.max(0, MAX - (ev.length - nFlags));
+    let seen = 0, kept = 0;
+    ev = ev.filter((e) => {
+      if (e !== 'flag') return true;
+      seen++;
+      if (kept < keep && Math.floor(seen * keep / nFlags) > kept) { kept++; return true; }
+      return false;
+    });
+  }
+  if (ev.length > MAX) ev = ev.slice(-MAX);
+  return ev.map((e) => GLYPH[e] || '').join('');
+}
 function finish() {
   const k = km(), r = rest();
   let v;
-  if (k < 60) v = 'Nicht mal aus der Kolonie raus. Ehrlich gesagt: nachvollziehbar.';
-  else if (k < 200) v = 'Ein kurzer Spaziergang ins Nichts. Grönland bleibt ein Gerücht.';
-  else if (k < 450) v = 'Respekt. Weiter gekommen als die meisten Kaufangebote für Grönland.';
-  else if (k < 900) v = 'Der Pinguin hat Fragen gestellt, die keiner beantworten wollte. Und ist einfach weitergelaufen.';
-  else v = 'Legendär. Nur noch ' + fmt(r) + ' km – das ist praktisch schon ein Deal.';
-  const causes = { seal: 'eine sehr berechtigte Robbe', davos: 'Davos', drone: 'die Presse', crev: 'eine Gletscherspalte' };
-  const extra = `<br><small style="color:var(--muted);font-size:14px">Noch ${fmt(r)} km bis Grönland · ${S.flagsTotal} Fähnchen · ${S.thoughtsCount} existenzielle Gedanken · gestoppt von: ${causes[S.cause] || 'der Sinnfrage'}.</small>`;
-  Hype.end({
-    score: k, unit: 'km', verdict: v + extra,
-    shareText: `Mein Pinguin ist ${fmt(k)} km Richtung Grönland gewatschelt. Noch ${fmt(r)} km. Wozu eigentlich?`,
-  });
+  if (k < 60) v = 'Didn\'t even make it out of the colony. Honestly: relatable.';
+  else if (k < 200) v = 'A short walk into the void. Greenland remains a rumor.';
+  else if (k < 450) v = 'Respect. Got further than most offers to buy Greenland.';
+  else if (k < 900) v = 'The penguin asked questions nobody wanted to answer. Then it kept walking.';
+  else v = 'Legendary. Only ' + fmt(r) + ' km left. That\'s practically a deal.';
+  const causes = { seal: 'a seal with a fair point', davos: 'Davos', drone: 'the press', crev: 'a crevasse' };
+  const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const extra = `<br><small style="color:var(--muted);font-size:14px">${fmt(r)} km to Greenland · ${pl(S.flagsTotal, 'flag')} · ${pl(S.thoughtsCount, 'existential thought')} · stopped by: ${causes[S.cause] || 'the big why'}.</small>`;
+  Hype.end({ score: k, unit: 'km', verdict: v + extra, shareEmoji: shareLine() });
 }
 function start() {
   runId++;
@@ -790,7 +810,7 @@ function start() {
   S.phase = 'play';
   S.hud = '';
   updateHud();
-  setTimeout(() => { if (my === runId && S.phase === 'play') think('Okay. Berge. Los.', true); }, 900);
+  setTimeout(() => { if (my === runId && S.phase === 'play') think('Okay. Mountains. Fine.', true); }, 900);
   let last = performance.now();
   const loop = (now) => {
     if (my !== runId) return;
@@ -807,16 +827,17 @@ addEventListener('resize', () => { if (S && S.phase !== 'play' && S.phase !== 'd
 
 Hype.init({
   slug: 'penguin-greenland',
-  title: 'Ab nach Grönland',
-  date: '23.01.2026',
-  news: 'Mitten im Grönland-Vorstoß postet das Weiße Haus ein KI-Bild: Trump Hand in Hand mit dem „Nihilisten-Pinguin“, US-Flagge Richtung Grönland-Flagge. Das Netz antwortet einstimmig: In Grönland gibt es keine Pinguine.',
+  title: 'Greenland, I Guess',
+  emoji: '🐧',
+  date: 'Jan 23, 2026',
+  news: 'In the middle of its Greenland push, the White House posts an AI image: Trump hand in hand with the “nihilist penguin”, US flag pointed at the Greenland flag. The internet replies as one: there are no penguins in Greenland.',
   howto: [
-    '👆 Tippen / Leertaste = über Spalten & Robben springen',
-    '🫃 Halten / ↓ = Bauchrutschen: schneller, unter Davos & Drohnen durch',
-    '🚩 Fähnchen = −10 km. Fünf davon = offizielles Foto mit Begleitung',
-    '🐟 Drei Fische Lebenswille. Ziel: so viele Kilometer wie möglich',
+    '👆 Tap / Space = jump over crevasses & seals',
+    '🛷 Hold / ↓ = belly slide: faster, and it gets you under Davos & drones',
+    '🚩 Flag = −10 km. Five flags = an official photo, escort included',
+    '🐟 Three fish of will to live. Goal: as many kilometers as you can',
   ],
-  startLabel: 'Loswatscheln',
+  startLabel: 'Start waddling',
   onStart: start,
 });
 })();

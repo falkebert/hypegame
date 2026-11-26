@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -64,27 +64,27 @@ for (let i = 0; i < 26; i++) {
 const CAPS = Array.from({ length: 10 }, (_, i) => ({ x: 292 + (i % 3) * 22, y: 140 + Math.floor(i / 3) * 26 }));
 
 // ---------- Texte ----------
-const TABS = ['17 Linsen-Rezepte', 'Steuererklärung 2025', 'Wikipedia: Kängurus', 'Warenkorb (nie bestellt)', 'Wie viel RAM brauche ich?', '10 Stunden Regengeräusche',
-  'Hausaufgabe (bitte nicht schließen)', 'Das eine Video von vorhin', 'Flugpreise Mallorca', 'Mails (1.204 ungelesen)', 'Fantasy-Fußball', 'Bewerbung_final_FINAL2'];
-const SLAP_QUIPS = ['Autsch!', 'Aus dem Kontext gerissen!', 'War nur geliehen!', 'Effizienz!', 'Ich wollte nur gucken!', 'Du nutzt den eh nicht!', 'Ineffizient!'];
-const TICKER = '+++ DRAM-Preise steigen weiter +++ Ram Altman: Zitat „aus dem Kontext gerissen“ +++ Cloud meldet Rekord-Appetit +++ Studie: Ihr PC schläft 95 % des Tages, genau wie Sie +++ Experten raten: RAM nachts gut festhalten +++ Meme des Tages: „Sie halten DRAM vor der Cloud zurück, nicht wahr?“ +++ Neuer Trend: RAM-Riegel im Safe +++ ';
+const TABS = ['17 lentil recipes', '2025 taxes (started in March)', 'Wikipedia: Kangaroo', 'Cart (never checked out)', 'how much RAM do I need', '10 hours of rain sounds',
+  'Homework (DO NOT CLOSE)', 'That one video from earlier', 'Flights to Cancún', 'Inbox (1,204 unread)', 'Fantasy football', 'resume_final_FINAL2.pdf'];
+const SLAP_QUIPS = ['Ouch!', 'Out of context!', 'It was a loan!', 'Efficiency!', 'Just looking!', 'You weren’t even using it!', 'Inefficient!'];
+const TICKER = '+++ DRAM prices keep climbing +++ Ram Altman: quote “taken out of context” +++ Cloud reports record appetite +++ Study: your PC is asleep 95% of the day. Relatable +++ Experts: keep a firm grip on your RAM at night +++ Meme of the day: “You’re withholding DRAM from the cloud, aren’t you?” +++ New trend: RAM sticks in a safe +++ ';
 const BANNERS = [
-  { t: 0.4, a: 'Die Cloud hat Hunger.', b: 'Klatsch die Hände weg!' },
-  { t: 9, a: 'Höfliche Hände', b: '„nur ausgeliehen 🙏“ – brauchen zwei Klatscher' },
-  { t: 16, a: 'Express-Hände', b: 'Die schnellen kommen.' },
-  { t: 24, a: 'Wichtiges Update', b: 'Nicht alles, was wie ein Update aussieht, ist eins.' },
-  { t: 34, a: 'Drohnen „für die Cloud“', b: 'Von oben. Natürlich von oben.' },
-  { t: 48, a: '„Sie halten DRAM vor der Cloud zurück … nicht wahr?“', b: '– ein Meme, sinngemäß' },
-  { t: 70, a: 'Alle Hände an Deck', b: 'Also an deinem.' },
-  { t: 100, a: '5 % genutzt.', b: '100 % umzingelt.' },
+  { t: 0.4, a: 'The cloud is hungry.', b: 'Slap the hands away!' },
+  { t: 9, a: 'Polite hands', b: '“just borrowing 🙏” – they take two slaps' },
+  { t: 16, a: 'Express hands', b: 'Here come the fast ones.' },
+  { t: 24, a: 'Important update', b: 'Not everything that looks like an update is one.' },
+  { t: 34, a: 'Drones “for the cloud”', b: 'From above. Of course from above.' },
+  { t: 48, a: '“You’re withholding DRAM from the cloud … aren’t you?”', b: '– a meme, more or less' },
+  { t: 70, a: 'All hands on deck', b: 'Your deck, specifically.' },
+  { t: 100, a: '5% used.', b: '100% surrounded.' },
 ];
 function verdictFor(s) {
-  if (s < 15) return 'Dein RAM war schneller in der Cloud als deine Urlaubsfotos. Ram Altman bedankt sich herzlich für die Effizienz.';
-  if (s < 35) return 'Kurz gewehrt, dann gespendet. Dein PC lebt jetzt in der Cloud und schickt dir manchmal eine Postkarte.';
-  if (s < 60) return 'Respekt! Die Cloud musste sich richtig anstrengen. Das hier wird garantiert aus dem Kontext gerissen.';
-  if (s < 90) return 'Du hältst DRAM vor der Cloud zurück, nicht wahr? Ja. Und zwar meisterhaft.';
-  if (s < 130) return 'Eiserner Griff. Deine 5 % Nutzungszeit sind die effizientesten 5 % der Welt.';
-  return 'Legendär. Die Cloud hat aufgegeben und kauft jetzt selbst RAM. Zu Preisen, die du dir nicht vorstellen willst.';
+  if (s < 15) return 'Your RAM made it to the cloud faster than your vacation photos ever did. Ram Altman thanks you for your efficiency.';
+  if (s < 35) return 'A brief struggle, then a donation. Your PC lives in the cloud now and sends the occasional postcard.';
+  if (s < 60) return 'Respect. The cloud had to actually work for it. This will absolutely be taken out of context.';
+  if (s < 90) return 'You’re withholding DRAM from the cloud, aren’t you? Yes. Expertly.';
+  if (s < 130) return 'Iron grip. Your 5% of uptime is the most efficient 5% on Earth.';
+  return 'Legendary. The cloud gave up and is buying its own RAM now. At prices you don’t want to know.';
 }
 
 // ---------- Zustand ----------
@@ -97,7 +97,7 @@ function newGame(demo) {
     sticks: Array.from({ length: N_STICKS }, () => ({ present: true, off: 0, lift: 0, carry: null, thief: null })),
     thieves: [], fx: [], msgs: [], bubbles: [], letter: null, sale: null,
     nextSpawn: 1.0, nextLetter: R(19, 24), nextSale: R(16, 20), bannerIdx: 0, banner: null,
-    forced: FORCE.map((f) => ({ t: f[0], type: f[1], done: false })), slaps: 0, lost: 0, shake: 0, flash: 0, tabs: 47, fanA: 0, overT: 0, tickerX: 0, snap: 0,
+    forced: FORCE.map((f) => ({ t: f[0], type: f[1], done: false })), slaps: 0, lost: 0, log: [], shake: 0, flash: 0, tabs: 47, fanA: 0, overT: 0, tickerX: 0, snap: 0,
   };
 }
 const gbOf = () => G.sticks.filter((s) => s.present).length * GB_PER;
@@ -146,7 +146,7 @@ function spawnThief(i, type) {
   };
   const k = speedK(); th.appT /= k; th.reachT /= k; th.pullT /= k;
   if (type === 'fast') { th.appT *= 0.4; th.reachT *= 0.45; th.pullT *= 0.75; }
-  if (type === 'polite') { th.hp = 2; th.appT *= 1.2; th.reachT *= 1.25; G.bubbles.push({ th, text: 'nur ausgeliehen 🙏', t: 0, life: 2.2 }); }
+  if (type === 'polite') { th.hp = 2; th.appT *= 1.2; th.reachT *= 1.25; G.bubbles.push({ th, text: 'just borrowing 🙏', t: 0, life: 2.2 }); }
   if (type === 'update') { th.st = 'install'; th.dx = R(140, 260); th.updT = Math.max(2.2, 4.4 - e * 0.02) / k; th.pct = 0; }
   if (type === 'drone') { th.st = 'fly'; th.x0 = R(60, 340); th.dx = R(180, 220); th.x = th.x0; th.y = -40; th.flyT = Math.max(0.8, 1.5 - e * 0.005) / k; th.suckT = Math.max(0.9, 1.6 - e * 0.006) / k; th.rot = 0; }
   G.sticks[i].thief = th; G.thieves.push(th);
@@ -169,10 +169,18 @@ function isActive(th) { return !th.done && th.st !== 'slap'; }
 function steal(th, reason) {
   const s = G.sticks[th.i];
   th.done = true;
-  loseStick(th.i, reason || null);
+  loseStick(th.i, reason || null, th.type);
 }
-function loseStick(i, reason) {
+// Share-Zeile: wer hat welchen Riegel geholt (💾 = zurückgekauft)
+const SHARE_ICON = { hand: '☁️', fast: '⚡', polite: '🙏', update: '🔄', drone: '🛸', yes: '💙', timeout: '✉️' };
+function shareLine() {
+  let ev = G.log.slice();
+  if (ev.length > 12) ev = ev.slice(-12); // lange Runden: nur das Finale
+  return ev.join('');
+}
+function loseStick(i, reason, cause) {
   const s = G.sticks[i];
+  G.log.push(SHARE_ICON[cause] || '☁️');
   if (s.thief) { s.thief.done = true; s.thief = null; }
   const y = slotY(i) + 13;
   s.present = false; s.off = 0; s.lift = 0; s.carry = null;
@@ -195,12 +203,12 @@ function slap(th, px, py) {
     th.hp--; th.prev = th.st === 'stun' ? th.prev : th.st; th.st = 'stun'; th.stun = 0.6;
     if (th.prev === 'pull') th.u = Math.max(0, th.u - 0.45);
     G.bubbles = G.bubbles.filter((b) => b.th !== th);
-    G.bubbles.push({ th, text: 'Aber ich geb’s zurück! 🙏', t: 0, life: 1.3 });
-    G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.7, text: 'KLATSCH!', c: '#ffd43b' });
+    G.bubbles.push({ th, text: 'I’ll bring it back! 🙏', t: 0, life: 1.3 });
+    G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.7, text: 'SLAP!', c: '#ffd43b' });
     return;
   }
   G.slaps++;
-  G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.8, text: th.type === 'update' ? 'Update abgebrochen ✓' : 'KLATSCH!', c: '#ffd43b' });
+  G.fx.push({ k: 'txt', x: px, y: py - 20, t: 0, life: 0.8, text: th.type === 'update' ? 'Update canceled ✓' : 'SLAP!', c: '#ffd43b' });
   if (th.type === 'drone') { th.vx = R(-140, 140); th.vy = -140; }
   else if (Math.random() < 0.45) { G.bubbles = G.bubbles.filter((b) => b.th !== th); G.bubbles.push({ th, text: P(SLAP_QUIPS), t: 0, life: 1.0 }); }
   th.st = 'slap'; th.u = 0;
@@ -212,14 +220,14 @@ function updThief(th, dt) {
   const s = G.sticks[th.i], sy = slotY(th.i) + 13;
   th.age += dt;
   if (th.type === 'update') {
-    if (th.st === 'install') { th.u = Math.min(1, th.u + dt / th.updT); th.pct = Math.floor(th.u * 100); if (th.u > 0.6) s.lift = (th.u - 0.6) / 0.4 * 0.7; if (th.u >= 1) steal(th, 'Update abgeschlossen: 4 GB entfernt'); }
+    if (th.st === 'install') { th.u = Math.min(1, th.u + dt / th.updT); th.pct = Math.floor(th.u * 100); if (th.u > 0.6) s.lift = (th.u - 0.6) / 0.4 * 0.7; if (th.u >= 1) steal(th, 'Update complete: 4 GB removed'); }
     else if (th.st === 'slap') { th.u += dt / 0.35; if (th.u >= 1) th.done = true; }
     return;
   }
   if (th.type === 'drone') {
     if (th.st === 'fly') { th.u = Math.min(1, th.u + dt / th.flyT); th.x = th.x0 + (th.dx - th.x0) * easeIO(th.u); th.y = -40 + (sy - 36 + 40) * easeOut(th.u); if (th.u >= 1) { th.st = 'suck'; th.u = 0; Hype.tone(220, 0.5, 'sawtooth', 0.03, 520); } }
     else if (th.st === 'suck') { th.u = Math.min(1, th.u + dt / th.suckT); s.lift = th.u; th.y = sy - 36 + Math.sin(G.t * 20) * 1; if (th.u >= 1) { th.st = 'carry'; th.u = 0; } }
-    else if (th.st === 'carry') { th.u = Math.min(1, th.u + dt / 0.9); th.y = (sy - 36) - (sy + 60) * easeIn(th.u); s.carry = { x: th.x, y: th.y + 36 }; if (th.u >= 1) steal(th, 'Ab in die Cloud.'); }
+    else if (th.st === 'carry') { th.u = Math.min(1, th.u + dt / 0.9); th.y = (sy - 36) - (sy + 60) * easeIn(th.u); s.carry = { x: th.x, y: th.y + 36 }; if (th.u >= 1) steal(th, 'Off to the cloud.'); }
     else if (th.st === 'slap') { th.vy += 700 * dt; th.y += th.vy * dt; th.x += th.vx * dt; th.rot += dt * 14; if (th.y > H + 60) th.done = true; }
     return;
   }
@@ -254,13 +262,13 @@ function openLetter() { G.letter = { t: 0, dur: Math.max(4.2, 6 - G.t * 0.01), o
 function closeLetter(res) {
   const L = G.letter; if (!L) return;
   G.letter = null;
-  if (res === 'no') { Hype.sfx('good'); G.fx.push({ k: 'txt', x: 200, y: 420, t: 0, life: 1.4, text: 'Schade. Wir fragen bald wieder.', c: '#fff' }); return; }
+  if (res === 'no') { Hype.sfx('good'); G.fx.push({ k: 'txt', x: 200, y: 420, t: 0, life: 1.4, text: 'Too bad. We’ll ask again soon.', c: '#fff' }); return; }
   const pres = []; G.sticks.forEach((s, i) => { if (s.present) pres.push(i); });
-  if (pres.length) loseStick(P(pres), res === 'yes' ? 'Danke für Ihre Spende! 💙' : 'Schweigen gilt als Zustimmung.');
+  if (pres.length) loseStick(P(pres), res === 'yes' ? 'Thanks for your donation! 💙' : 'Silence counts as a yes.', res === 'yes' ? 'yes' : 'timeout');
 }
 function spawnSale() {
   if (G.sale) return;
-  G.sale = { x: R(120, 280), y: -30, t: 0, tag: P(['VB 349 €', 'gebraucht, 2× gelesen', 'Privatverkauf, kein Umtausch', 'von Oma, top gepflegt']) };
+  G.sale = { x: R(120, 280), y: -30, t: 0, tag: P(['$349 OBO', 'used, read twice', 'cash only, no lowballs', 'grandma’s, barely used']) };
   Hype.tone(1046, 0.08, 'triangle', 0.06);
 }
 function catchSale() {
@@ -269,7 +277,8 @@ function catchSale() {
   if (i < 0) return;
   const s = G.sticks[i]; s.present = true; s.carry = { x: sale.x, y: sale.y }; s.off = 0; s.lift = 0;
   Hype.sfx('coin'); Hype.vibrate(30);
-  G.fx.push({ k: 'txt', x: sale.x, y: sale.y - 10, t: 0, life: 1.2, text: '+4 GB (gebraucht)', c: '#3ddc84' });
+  G.fx.push({ k: 'txt', x: sale.x, y: sale.y - 10, t: 0, life: 1.2, text: '+4 GB (used)', c: '#3ddc84' });
+  G.log.push('💾');
   updateHud(); applyDegrade();
 }
 
@@ -285,8 +294,7 @@ function finish() {
   G.phase = 'done';
   const s = Math.floor(G.t);
   Hype.end({
-    score: s, unit: 'Sekunden', verdict: verdictFor(s),
-    shareText: `Ich hab meinen RAM ${s} Sekunden vor der Cloud verteidigt und ${G.slaps} Hände weggeklatscht. Ram Altman ist enttäuscht. Schaffst du mehr?`,
+    score: s, unit: 'sec', verdict: verdictFor(s), shareEmoji: shareLine(),
   });
 }
 
@@ -360,7 +368,7 @@ function update(dt) {
   // Brief
   if (G.letter) { G.letter.t += dt; if (G.letter.t >= G.letter.dur) closeLetter('timeout'); }
   // Angebot
-  if (G.sale) { const sl = G.sale; sl.t += dt; sl.y += 52 * dt; sl.x += Math.sin(sl.t * 2) * 22 * dt; if (sl.y > 650) { G.sale = null; G.fx.push({ k: 'txt', x: sl.x, y: 620, t: 0, life: 1, text: 'Angebot abgelaufen', c: '#a3a1b3' }); } }
+  if (G.sale) { const sl = G.sale; sl.t += dt; sl.y += 52 * dt; sl.x += Math.sin(sl.t * 2) * 22 * dt; if (sl.y > 650) { G.sale = null; G.fx.push({ k: 'txt', x: sl.x, y: 620, t: 0, life: 1, text: 'Sold to a data center', c: '#a3a1b3' }); } }
   for (const m of G.msgs) m.t += dt;
   G.msgs = G.msgs.filter((m) => m.t < m.life);
   for (const b of G.bubbles) b.t += dt;
@@ -380,8 +388,8 @@ function drawBoard(t) {
   ctx.fillStyle = '#c9b067'; for (const [x, y] of [[28, 112], [372, 112], [28, 634], [372, 634]]) { circ(x, y, 5); ctx.fillStyle = '#7c6a35'; ctx.fillRect(x - 3, y - 0.7, 6, 1.4); ctx.fillStyle = '#c9b067'; }
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left';
   ctx.fillText('HYPE-BOARD 5%', 30, 134);
-  ctx.fillText('NUR 5 % GENUTZT', 30, 272);
-  ctx.textAlign = 'right'; ctx.fillText('100 % MEINS', 370, 272);
+  ctx.fillText('ONLY 5% USED', 30, 272);
+  ctx.textAlign = 'right'; ctx.fillText('100% MINE', 370, 272);
   // Kondensatoren
   for (const c of CAPS) { ctx.fillStyle = '#20242c'; circ(c.x, c.y, 8); ctx.fillStyle = '#5a6170'; circ(c.x, c.y, 6); ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c.x - 4, c.y); ctx.lineTo(c.x + 4, c.y); ctx.moveTo(c.x, c.y - 4); ctx.lineTo(c.x, c.y + 4); ctx.stroke(); }
   // 24-Pin
@@ -407,7 +415,7 @@ function drawSlot(i) {
     ctx.fillStyle = '#1b1b20'; ctx.fillRect(58, y + 9, 284, 8);
     ctx.fillStyle = '#b8902c'; for (let x = 60; x < 340; x += 5) ctx.fillRect(x, y + 11, 2.5, 4);
     ctx.fillStyle = '#0b0b0e'; ctx.fillRect(150, y + 4, 100, 18);
-    ctx.fillStyle = 'rgba(255,120,140,.75)'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('— leer —', 200, y + 18);
+    ctx.fillStyle = 'rgba(255,120,140,.75)'; ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'center'; ctx.fillText('— empty —', 200, y + 18);
   }
 }
 function drawStick(i, x, y, sc, t, lift) {
@@ -461,9 +469,9 @@ function drawUpdate(th, t) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(x + 4, y + 5, 176, 60, 6); ctx.fill();
   ctx.fillStyle = '#f3f5f9'; rr(x, y, 176, 60, 6); ctx.fill();
   ctx.fillStyle = '#2f6fe4'; rr(x, y, 176, 20, 6); ctx.fill(); ctx.fillRect(x, y + 12, 176, 8);
-  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('Wichtiges Update', x + 8, y + 15);
+  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('Important update', x + 8, y + 15);
   ctx.textAlign = 'right'; ctx.fillText('✕', x + 168, y + 15);
-  ctx.fillStyle = '#20232b'; ctx.textAlign = 'left'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Wird installiert … ' + th.pct + ' %', x + 8, y + 38);
+  ctx.fillStyle = '#20232b'; ctx.textAlign = 'left'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Installing … ' + th.pct + '%', x + 8, y + 38);
   ctx.fillStyle = '#d6dbe5'; rr(x + 8, y + 45, 160, 8, 4); ctx.fill();
   ctx.fillStyle = '#2f6fe4'; rr(x + 8, y + 45, 160 * th.u, 8, 4); ctx.fill();
   ctx.restore();
@@ -480,7 +488,7 @@ function drawDrone(th, t) {
   ctx.restore();
   if (th.st !== 'slap') {
     ctx.fillStyle = '#fff'; rr(th.x - 54, th.y - 42, 108, 22, 5); ctx.fill();
-    ctx.fillStyle = '#20232b'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('für die Cloud', th.x, th.y - 26);
+    ctx.fillStyle = '#20232b'; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('for the cloud', th.x, th.y - 26);
   }
 }
 function drawSale(sl, t) {
@@ -489,7 +497,7 @@ function drawSale(sl, t) {
   ctx.fillStyle = '#1e2028'; rr(-66, -10, 132, 18, 3); ctx.fill();
   ctx.fillStyle = `hsl(${(t * 120) % 360},90%,60%)`; ctx.fillRect(-66, -10, 132, 3);
   ctx.fillStyle = '#ffd43b'; rr(-70, -32, 140, 22, 5); ctx.fill();
-  ctx.fillStyle = '#15130a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('4 GB · Kleinanzeige', 0, -16);
+  ctx.fillStyle = '#15130a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('4 GB · FOR SALE', 0, -16);
   ctx.fillStyle = '#fff'; ctx.font = `600 15px ${FONT}`; ctx.fillText(sl.tag, 0, 28);
   ctx.restore();
 }
@@ -509,16 +517,16 @@ function drawLetter(t) {
   ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(Lr.x + 6, Lr.y + 8, Lr.w, Lr.h, 12); ctx.fill();
   ctx.fillStyle = '#fffdf6'; rr(Lr.x, Lr.y, Lr.w, Lr.h, 12); ctx.fill();
   ctx.fillStyle = '#e8f1ff'; rr(Lr.x, Lr.y, Lr.w, 36, 12); ctx.fill(); ctx.fillRect(Lr.x, Lr.y + 24, Lr.w, 12);
-  ctx.fillStyle = '#1b3a7a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('☁️ Ein freundlicher Brief', Lr.x + 14, Lr.y + 24);
+  ctx.fillStyle = '#1b3a7a'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('☁️ A friendly letter', Lr.x + 14, Lr.y + 24);
   ctx.fillStyle = '#20232b'; ctx.font = `500 16px ${FONT}`;
-  const lines = ['Liebe:r PC-Besitzer:in,'].concat(wrap('Sie nutzen Ihren PC nur 5 % der Zeit. Wäre Ihr RAM in der Cloud nicht viel glücklicher?', Lr.w - 28));
+  const lines = ['Dear PC owner,'].concat(wrap('You only use your PC 5% of the time. Wouldn’t your RAM be so much happier in the cloud?', Lr.w - 28));
   lines.forEach((l, i) => ctx.fillText(l, Lr.x + 14, Lr.y + 62 + i * 21));
   const left = Math.max(0, L.dur - L.t);
-  ctx.fillStyle = '#8a8798'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Schweigen gilt in ' + left.toFixed(1) + ' s als Ja.', Lr.x + 14, Lr.y + 146);
+  ctx.fillStyle = '#8a8798'; ctx.font = `500 15px ${FONT}`; ctx.fillText('Silence counts as a yes in ' + left.toFixed(1) + ' s.', Lr.x + 14, Lr.y + 146);
   const y = Lr.yes; ctx.fillStyle = '#2f6fe4'; rr(y.x, y.y, y.w, y.h, 10); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Ja, RAM spenden 💙', 200, y.y + 31);
-  const n = Lr.no; ctx.fillStyle = '#9b98a8'; ctx.font = `500 15px ${FONT}`; ctx.fillText('nein danke', 200, n.y + 27);
-  const tw = ctx.measureText('nein danke').width; ctx.fillRect(200 - tw / 2, n.y + 31, tw, 1);
+  ctx.fillStyle = '#fff'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Yes, donate my RAM 💙', 200, y.y + 31);
+  const n = Lr.no; ctx.fillStyle = '#9b98a8'; ctx.font = `500 15px ${FONT}`; ctx.fillText('no thanks', 200, n.y + 27);
+  const tw = ctx.measureText('no thanks').width; ctx.fillRect(200 - tw / 2, n.y + 31, tw, 1);
   ctx.restore();
 }
 
@@ -573,8 +581,8 @@ function render(t) {
     ctx.globalAlpha = a;
     const y = 104 + k * 52;
     ctx.fillStyle = '#2b2f3a'; rr(20, y, 290, 46, 8); ctx.fill(); ctx.fillStyle = '#ff2e4d'; ctx.fillRect(20, y + 6, 4, 34);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `800 15px ${FONT}`; ctx.fillText('💥 Tab abgestürzt (zu wenig RAM)', 32, y + 19);
-    ctx.fillStyle = '#c9c7da'; ctx.font = `500 15px ${FONT}`; ctx.fillText('„' + m.text + '“', 32, y + 38);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `800 15px ${FONT}`; ctx.fillText('💥 Tab crashed (out of memory)', 32, y + 19);
+    ctx.fillStyle = '#c9c7da'; ctx.font = `500 15px ${FONT}`; ctx.fillText('“' + m.text + '”', 32, y + 38);
   });
   ctx.globalAlpha = 1;
   // Banner
@@ -596,7 +604,7 @@ function render(t) {
   // Status-Leiste
   ctx.fillStyle = '#0c0d12'; ctx.fillRect(0, 50, W, 40);
   ctx.font = `700 15px ${MONO}`; ctx.textAlign = 'left';
-  if (gb <= 8 && G.phase === 'play') { ctx.fillStyle = '#ff7a8c'; ctx.fillText('(Keine Rückmeldung)', 14, 76); }
+  if (gb <= 8 && G.phase === 'play') { ctx.fillStyle = '#ff7a8c'; ctx.fillText('(Not Responding)', 14, 76); }
   else { ctx.fillStyle = '#c9c7da'; ctx.fillText('Tabs: ' + G.tabs, 14, 76); }
   ctx.textAlign = 'right'; ctx.fillStyle = gb <= 12 ? '#ff7a8c' : '#3ddc84'; ctx.fillText(fpsFor(gb) + ' FPS', 386, 76);
   for (let i = 0; i < N_STICKS; i++) { ctx.fillStyle = G.sticks[i].present ? '#3ddc84' : '#3a2027'; ctx.fillRect(228 + i * 12, 64, 9, 14); }
@@ -620,9 +628,9 @@ function render(t) {
     ctx.save(); ctx.translate(200, cy); ctx.scale(2.6, 2.6); drawCloud(0, 0, 'hand', 'polite', t); ctx.restore();
     ctx.fillStyle = '#20232b'; rr(184, cy + 52, 32, 24, 3); ctx.fill(); ctx.fillStyle = '#4dabf7'; ctx.fillRect(187, cy + 55, 26, 16); ctx.fillStyle = '#20232b'; ctx.fillRect(194, cy + 76, 12, 5);
     ctx.textAlign = 'center'; ctx.fillStyle = '#14254d'; ctx.font = `800 28px ${FONT}`;
-    ctx.fillText('Ihr PC lebt jetzt', 200, 460); ctx.fillText('in der Cloud.', 200, 494);
+    ctx.fillText('Your PC lives', 200, 460); ctx.fillText('in the cloud now.', 200, 494);
     ctx.font = `500 16px ${FONT}`; ctx.fillStyle = '#3b4a6b';
-    ctx.fillText('Besuche ab 19,99 € im Monat.', 200, 530); ctx.fillText('Kündigung bitte per Fax.', 200, 552);
+    ctx.fillText('Visits from $19.99 a month.', 200, 530); ctx.fillText('Cancel anytime. By fax.', 200, 552);
     ctx.globalAlpha = 1;
   }
 }
@@ -646,15 +654,16 @@ requestAnimationFrame(frame);
 Hype.init({
   slug: 'ram-altman',
   title: 'Ram Altman',
-  date: '29.10.2026',
-  news: 'OpenAI-Chef Sam Altman findet es im Podcast ineffizient, dass knappe Speicherchips in PCs stecken, die nur rund 5 % der Zeit laufen. Nach dem Shitstorm nennt er sich auf X „Ram Altman“ und beklagt, man reiße seine Worte aus dem Kontext. Elon Musk antwortet mit einem Meme: „Sie halten DRAM vor der Cloud zurück, nicht wahr?“',
+  emoji: '💾',
+  date: 'Oct 29, 2026',
+  news: 'On a podcast, OpenAI CEO Sam Altman calls it inefficient that scarce memory chips sit in PCs that only run about 5% of the time. After the backlash he renames himself “Ram Altman” on X and complains his words were taken out of context. Elon Musk replies with a meme about “withholding DRAM from the cloud.”',
   howto: [
-    '👋 Hände aus der Cloud greifen nach deinem RAM: <b>antippen = wegklatschen</b>',
-    '🙏 Höfliche Hände brauchen zwei Klatscher, Updates und Drohnen sind auch nicht harmlos',
-    '✉️ Freundliche Briefe: <b>„nein danke“</b> tippen, bevor Schweigen als Ja gilt',
-    '💾 Jeder geklaute Riegel kostet 4 GB – und dein PC wird spürbar zäher. Bei 0 GB ist Schluss.',
+    '👋 Cloud hands are reaching for your RAM: <b>tap to slap</b>',
+    '🙏 Polite hands take two slaps. Updates and drones aren’t harmless either',
+    '✉️ Friendly letters: tap <b>“no thanks”</b> before silence counts as a yes',
+    '💾 Every stolen stick costs 4 GB, and your PC gets visibly laggier. At 0 GB it’s over.',
   ],
-  startLabel: 'RAM festhalten',
+  startLabel: 'Guard my RAM',
   onStart: start,
 });
 </script>

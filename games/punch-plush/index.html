@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Ein Plüschtier für Punch</title>
+<title>A Plushie for Punch</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   html, body { background: #fbe0dc; }
@@ -29,12 +29,12 @@
 <canvas id="c"></canvas>
 <div class="lvl" id="lvl" hidden>
   <div class="lvl-card">
-    <span class="lvl-tag">EILMELDUNG</span>
+    <span class="lvl-tag">BREAKING</span>
     <div class="lvl-plush">🦧💕</div>
     <h2 id="lvlHead"></h2>
     <p id="lvlSub"></p>
     <div class="lvl-stats" id="lvlStats"></div>
-    <button class="hype-btn" id="lvlBtn">Weiter kuscheln</button>
+    <button class="hype-btn" id="lvlBtn">Keep cuddling</button>
   </div>
 </div>
 <script src="../../shared/hype.js"></script>
@@ -61,14 +61,14 @@ const KINDS = [
 ];
 
 const HEADLINES = [
-  (s) => [`Ausverkauft in ${12 + (s.level - 1) * 7} Ländern!`, 'Der Plüsch-Orang-Utan aus dem Möbelhaus ist das neue Klopapier.'],
-  (s) => [`Punch hat jetzt ${s.total} Freunde`, 'Alle orange. Alle weich. Alle sehr gute Zuhörer.'],
-  () => ['Möbelhaus schickt Nachschub', 'Der Zoo bekommt eine Kiste Plüsch. Punch bekommt eine Kiste Glück.'],
-  () => ['Studie: Kuscheln hilft', 'Studienleitung: Punch. Methode: ganz fest drücken. Ergebnis: ♥'],
-  () => ['Plüsch-Index steigt um 300 %', 'Analysten raten: halten. Ganz fest halten.'],
-  () => ['Internet weint kollektiv', 'Diesmal vor Freude. Taschentücher jetzt auch ausverkauft.'],
-  (s) => ['Punch gründet Plüsch-WG', `${s.total} Mitbewohner, null Streit um den Abwasch.`],
-  () => ['Kuschel-Influencer des Jahres', 'Punch lehnt alle Werbedeals ab. Er hat ja schon alles, was zählt.'],
+  (s) => [`Sold out in ${12 + (s.level - 1) * 7} countries!`, 'The furniture-store plush orangutan is the new toilet paper.'],
+  (s) => [`Punch now has ${s.total} friends`, 'All orange. All soft. All excellent listeners.'],
+  () => ['Furniture store sends backup', 'The zoo gets a box of plush. Punch gets a box of joy.'],
+  () => ['Study: hugging works', 'Lead researcher: Punch. Method: squeeze very hard. Result: ♥'],
+  () => ['Plush index up 300%', 'Analysts say hold. Hold very, very tight.'],
+  () => ['Internet cries as one', 'Happy tears this time. Tissues are now sold out too.'],
+  (s) => ['Punch gets roommates', `${s.total} of them, and zero fights over the dishes.`],
+  () => ['Cuddle influencer of the year', 'Punch turns down every brand deal. He already has everything that matters.'],
 ];
 
 // ---------- Zeichen-Helfer ----------
@@ -309,8 +309,8 @@ function arrive() {
   s.punch.hug = 1;
   heartsAt(PUNCH_X, PUNCH_Y, 10);
   Hype.tone(1046, 0.18, 'triangle', 0.08); Hype.vibrate(30);
-  if (s.total === 1) { pop(PUNCH_X + 20, PUNCH_Y - 70, 'Punch hat einen Freund!', '#e2557a', 18); punchSay('♥!!', 2); }
-  else { pop(PUNCH_X + 20, PUNCH_Y - 70, `${s.total} Freunde!`, '#e2557a', 20); punchSay(pick(['♥', '♥♥', '♥', 'Kii! ♥']), 1.4); }
+  if (s.total === 1) { pop(PUNCH_X + 20, PUNCH_Y - 70, 'Punch has a friend!', '#e2557a', 18); punchSay('♥!!', 2); }
+  else { pop(PUNCH_X + 20, PUNCH_Y - 70, `${s.total} friends!`, '#e2557a', 20); punchSay(pick(['♥', '♥♥', '♥', 'Ook! ♥']), 1.4); }
   if (s.total >= 2) s.pileAnim[s.total - 2] = 0;
 }
 
@@ -378,8 +378,8 @@ async function resolve(groups, swapPos) {
     const f = 520 * Math.pow(1.122, Math.min(combo - 1, 10));
     Hype.tone(f, 0.12, 'triangle', 0.07, f * 1.5);
     if (combo >= 2) {
-      pop(W / 2, BY + ROWS * TS / 2, `Kaskade ×${combo}!`, '#ff7aa8', 20 + Math.min(combo, 5) * 2);
-      if (combo >= 3) { punchSay('Kii!', 1); s.punch.hug = Math.max(s.punch.hug, 0.5); }
+      pop(W / 2, BY + ROWS * TS / 2, `Combo ×${combo}!`, '#ff7aa8', 20 + Math.min(combo, 5) * 2);
+      if (combo >= 3) { punchSay('Ook!', 1); s.punch.hug = Math.max(s.punch.hug, 0.5); }
     }
     s.shake = Math.min(6, 1 + clear.size * 0.25);
     await sleep(150); if (run !== runId) return;
@@ -390,10 +390,10 @@ async function resolve(groups, swapPos) {
       const p = cellXY(sp.r, sp.c);
       sparkle(p.x, p.y, 14, '#ffb36b');
       if (sp.wave) {
-        pop(p.x, p.y - 30, 'Kuschelwelle!', '#ff5c8a', 22);
+        pop(p.x, p.y - 30, 'Cuddle wave!', '#ff5c8a', 22);
         for (let r = sp.r; r < ROWS; r++) heartsAt(p.x, BY + r * TS + TS / 2, 2);
         Hype.sfx('win');
-      } else { pop(p.x, p.y - 26, 'Plüschi!', '#e9762b', 20); Hype.sfx('coin'); }
+      } else { pop(p.x, p.y - 26, 'Plushie!', '#e9762b', 20); Hype.sfx('coin'); }
       s.punch.look = 1; punchSay('!', 1);
       Hype.vibrate(20);
     }
@@ -417,9 +417,9 @@ async function afterTurn() {
   await until(() => s.flights.length === 0); if (run !== runId) return;
   if (s.collected >= s.goal) { levelWon(); return; }
   if (s.moves <= 0) { levelLost(); return; }
-  if (s.moves === 3) { pop(W / 2, BY - 18, 'Nur noch 3 Züge!', '#e2557a', 18); punchSay('!?', 1.2); }
+  if (s.moves === 3) { pop(W / 2, BY - 18, '3 moves left!', '#e2557a', 18); punchSay('!?', 1.2); }
   if (!findMove()) {
-    pop(W / 2, BY + ROWS * TS / 2, 'Neu gemischt!', '#9b7bd8', 22);
+    pop(W / 2, BY + ROWS * TS / 2, 'Reshuffled!', '#9b7bd8', 22);
     shuffleBoard();
     await sleep(350); if (run !== runId) return;
   }
@@ -443,10 +443,12 @@ async function levelWon() {
   s.punch.hug = 1; punchSay('♥♥♥', 2);
   for (let i = 0; i < 24; i++) sparkle(rnd(BX, BX + COLS * TS), rnd(BY, BY + ROWS * TS), 1, pick(['#ff7aa8', '#ffd43b', '#9cd7ff', '#b9a4ff']));
   await sleep(1000); if (run !== runId) return;
+  const left = s.moves / levelCfg(s.level).moves;
+  s.hist.push(left >= 0.4 ? '💖' : left >= 0.15 ? '🧡' : '💛');
   const [h, sub] = HEADLINES[(s.level - 1) % HEADLINES.length](s);
   document.getElementById('lvlHead').textContent = h;
   document.getElementById('lvlSub').textContent = sub;
-  document.getElementById('lvlStats').textContent = `Level ${s.level} geschafft · ${s.total} Plüsch-Freund${s.total === 1 ? '' : 'e'}`;
+  document.getElementById('lvlStats').textContent = `Level ${s.level} cleared · ${s.total} plush friend${s.total === 1 ? '' : 's'}`;
   lvlEl.hidden = false;
 }
 async function levelLost() {
@@ -457,19 +459,25 @@ async function levelLost() {
   await sleep(1100); if (run !== runId) return;
   const n = s.total;
   Hype.end({
-    score: n, unit: n === 1 ? 'Plüschtier' : 'Plüschtiere', verdict: verdictFor(n, s),
-    shareText: `Ich hab Punch ${n} Plüsch-Orang-Utan${n === 1 ? '' : 's'} gebracht 🦧♥ Schaffst du mehr?`,
+    score: n, unit: n === 1 ? 'plushie' : 'plushies', verdict: verdictFor(n, s), shareEmoji: shareLine(s),
   });
+}
+// Share-Zeile: ein Herz pro geschafftem Level (Farbe = wie viele Züge übrig waren),
+// dann die Plüschis aus dem letzten Level, dann 💔 (Züge alle). Max. 12 Zeichen.
+function shareLine(s) {
+  const hearts = s.hist.slice(-8);
+  const plush = Math.min(s.collected, 11 - hearts.length);
+  return hearts.join('') + '🦧'.repeat(plush) + '💔';
 }
 function verdictFor(n, s) {
   let v;
-  if (n === 0) v = 'Punch schaut dich mit großen Augen an. Kein einziges Plüschtier? Na gut – war eh überall ausverkauft.';
-  else if (n <= 3) v = `${n === 1 ? 'Ein Kuschelfreund' : n + ' Kuschelfreunde'} für Punch. Klein, aber das Internet hat schon wegen weniger geweint.`;
-  else if (n <= 8) v = 'Punch kuschelt glücklich. Irgendwo jubelt die Lagerlogistik eines Möbelhauses.';
-  else if (n <= 15) v = 'Punch hat jetzt mehr Plüschfreunde als du echte LinkedIn-Kontakte. Und bessere.';
-  else if (n <= 25) v = 'Das Möbelhaus fragt, ob du im Lager aushelfen kannst. Punch bürgt für dich.';
-  else v = 'Punch lebt jetzt in einer Plüsch-WG. Du bist offiziell Kuschel-Logistiker:in des Jahres.';
-  return `${v}<br><small style="color:var(--muted);font-size:14px">Bis Level ${s.level} gekommen · größte Kaskade ×${s.bestCombo}</small>`;
+  if (n === 0) v = 'Punch looks up at you with very big eyes. Not one plushie? Fair. They were sold out everywhere anyway.';
+  else if (n <= 3) v = `${n === 1 ? 'One cuddle buddy' : n + ' cuddle buddies'} for Punch. A small haul, but the internet has cried over less.`;
+  else if (n <= 8) v = 'Punch is cuddling happily. Somewhere, a furniture-store warehouse crew is cheering.';
+  else if (n <= 15) v = 'Punch now has more plush friends than you have real LinkedIn connections. Better ones, too.';
+  else if (n <= 25) v = 'The furniture store would like to know if you can cover a warehouse shift. Punch will vouch for you.';
+  else v = 'Punch now lives in a house full of plush roommates. You are officially Cuddle Logistics Manager of the Year.';
+  return `${v}<br><small style="color:var(--muted);font-size:14px">Reached level ${s.level} · biggest combo ×${s.bestCombo}</small>`;
 }
 
 function setupLevel(n) {
@@ -478,7 +486,7 @@ function setupLevel(n) {
   s.dropBudget = Math.max(1, Math.round(cfg.goal * (n <= 2 ? 0.67 : 0.45)));
   s.idleT = 0; s.hint = null; s.sel = null; s.phase = 'busy';
   genBoard();
-  s.banner = { title: `Level ${n}`, sub: `Bring ${s.goal} Plüschis zu Punch`, t: 0, life: 2.2 };
+  s.banner = { title: `Level ${n}`, sub: `Bring Punch ${s.goal} plushies`, t: 0, life: 2.2 };
   Hype.tone(392, 0.12, 'triangle', 0.06); setTimeout(() => Hype.tone(523, 0.16, 'triangle', 0.06), 110);
   const run = s.run;
   until(allSettled).then(() => { if (run === runId && state.phase === 'busy') state.phase = 'idle'; });
@@ -493,7 +501,7 @@ function start() {
     run: runId, time: 0, level: 1, goal: 3, moves: 0, kinds: 5, collected: 0, total: 0, phase: 'busy',
     grid: null, dying: [], flights: [], parts: [], pops: [], pileAnim: [], banner: null, shake: 0,
     punch: { hug: 0, shake: 0, look: 0, bubble: null, bubbleT: 0, sadT: 2 },
-    sel: null, dropBudget: 0, bestCombo: 1, idleT: 0, hint: null,
+    sel: null, dropBudget: 0, bestCombo: 1, idleT: 0, hint: null, hist: [],
   };
   setupLevel(1);
   if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(loop); }
@@ -727,7 +735,7 @@ function drawPanel(t) {
   ctx.fillStyle = low ? `rgb(255,${Math.round(150 - pulse * 50)},${Math.round(170 - pulse * 40)})` : '#ffe6bd';
   rr(ctx, x0, 168, 100, 38, 19); ctx.fill();
   ctx.fillStyle = low ? '#fff' : '#7a4a20'; ctx.font = `800 18px ${SANS}`; ctx.textAlign = 'center';
-  ctx.fillText(`Züge ${s.moves}`, x0 + 50, 193);
+  ctx.fillText(`Moves ${s.moves}`, x0 + 50, 193);
   ctx.fillStyle = '#ff5c8a'; heart(ctx, x0 + 122, 186, 8);
   ctx.fillStyle = '#e2557a'; ctx.textAlign = 'left'; ctx.font = `800 20px ${SANS}`;
   ctx.fillText(`${s.total}`, x0 + 136, 194);
@@ -832,7 +840,7 @@ function render() {
     ctx.restore();
   }
   ctx.fillStyle = '#b0706a'; ctx.font = `700 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText('⬇  Plüschis in die unterste Reihe = Kuscheln  ⬇', W / 2, BY + ROWS * TS + 32);
+  ctx.fillText('⬇  Plushies to the bottom row = cuddles  ⬇', W / 2, BY + ROWS * TS + 32);
 }
 
 function loop(now) {
@@ -858,16 +866,17 @@ function loop(now) {
 
 Hype.init({
   slug: 'punch-plush',
-  title: 'Ein Plüschtier für Punch',
-  date: 'Februar 2026',
-  news: 'Affenbaby Punch aus einem Zoo in Japan wurde von seiner Mutter verstoßen – und klammerte sich an einen Plüsch-Orang-Utan aus dem Möbelhaus. Das Internet schmolz dahin, das Kuscheltier war in mehreren Ländern ausverkauft, der Hersteller spendete Nachschub.',
+  title: 'A Plushie for Punch',
+  emoji: '🦧',
+  date: 'Feb 2026',
+  news: 'Punch, a baby monkey at a zoo in Japan, was rejected by his mother and latched onto a plush orangutan from a furniture store instead. The internet melted, the plushie sold out in several countries, and the maker donated a fresh supply.',
   howto: [
-    '👆 Zwei Nachbarn tauschen: wischen oder nacheinander antippen',
-    '🍌 Drei Gleiche in einer Reihe verschwinden',
-    '🦧 Vierer-Reihe = Plüsch-Orang-Utan! Bring ihn in die <b>unterste Reihe</b> – dann kuschelt Punch',
-    '💕 Genug Plüschis sammeln, bevor die Züge alle sind',
+    '👆 Swap two neighbors: swipe, or tap one and then the other',
+    '🍌 Three of a kind in a row disappear',
+    '🦧 Four in a row = a plush orangutan! Get it to the <b>bottom row</b> and Punch gets his hug',
+    '💕 Collect enough plushies before you run out of moves',
   ],
-  startLabel: 'Kuscheln starten',
+  startLabel: 'Start cuddling',
   onStart: start,
 });
 })();

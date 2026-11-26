@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Er nimmt jeden Job</title>
+<title>He Takes Every Job</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   body { background: #060914; }
@@ -57,15 +57,15 @@
   .card.pap { background: #ffd43b; box-shadow: 0 3px 0 #a88a12, 0 0 18px rgba(255,212,59,.7); }
   .card.decoy { background: #8d93a8; color: #20222b; box-shadow: 0 3px 0 #5b6075; }
   .card.decoy::after, .card.his::after, .card.won::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 2px 6px; border: 3px solid currentColor; border-radius: 6px; font: 800 14px var(--font); letter-spacing: .06em; background: rgba(255,255,255,.1); white-space: nowrap; }
-  .card.decoy::after { content: 'VERGEBEN'; color: #6b0f1e; }
+  .card.decoy::after { content: 'TAKEN'; color: #6b0f1e; }
   .card.decoy.no { animation: no .3s ease; }
   @keyframes no { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   .card.won { animation: wonOut .5s ease forwards; }
-  .card.won::after { content: 'DEINS ✓'; color: #0f8a46; background: #e9ffef; font-size: 16px; }
+  .card.won::after { content: 'YOURS ✓'; color: #0f8a46; background: #e9ffef; font-size: 16px; }
   @keyframes wonOut { 0% { transform: scale(1.12); } 60% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(.6) translateY(-30px); opacity: 0; } }
   .card.his { background: #15101f; color: #f4f2ee; box-shadow: 0 3px 0 #000; animation: hisIn .3s ease; }
   .card.his .em, .card.his .pips, .card.his .bar { opacity: .25; }
-  .card.his::after { content: 'VERGEBEN'; color: #ff2e4d; background: rgba(0,0,0,.4); }
+  .card.his::after { content: 'TAKEN'; color: #ff2e4d; background: rgba(0,0,0,.4); }
   @keyframes hisIn { from { transform: rotateY(90deg); } }
   .card.gone { animation: fadeOut .35s ease forwards; }
   @keyframes fadeOut { to { opacity: 0; transform: scale(.8); } }
@@ -130,12 +130,12 @@
     <div class="beam" id="beamL"></div><div class="beam" id="beamR"></div>
     <div class="side" id="sideL"></div><div class="side" id="sideR"></div>
     <div id="tower">
-      <div id="sign">OFFENE STELLEN</div>
+      <div id="sign">NOW HIRING</div>
       <div id="grid"><div id="actors"></div></div>
     </div>
     <div id="news"><b>BREAKING</b><span id="newsTxt"></span></div>
     <div id="flash"></div>
-    <div id="finale"><div><small>EILMELDUNG</small><span id="finTxt"></span></div></div>
+    <div id="finale"><div><small>BREAKING</small><span id="finTxt"></span></div></div>
   </div>
   <div id="ticker"><b>+++ NEWS</b><div id="tickWrap"><div id="tickTrack"></div></div></div>
 </div>
@@ -154,65 +154,65 @@
 
   // t = Kartentitel, e = Emoji, h = „Pattinson ist …“, n = nötige Taps
   const JOBS = [
-    { t: 'Barista', e: '☕', h: 'der neue Barista', n: 1 },
-    { t: 'Snoopy (Stimme)', e: '🐶', h: 'die neue Stimme von Snoopy', n: 1 },
-    { t: 'Quarter' + SH + 'back', e: '🏈', h: 'der neue Quarterback', n: 2 },
-    { t: 'Nvidia-CEO', e: '💻', h: 'der neue Nvidia-CEO. Lederjacke inklusive', n: 3 },
-    { t: 'Bundes' + SH + 'kanzler', e: '🦅', h: 'der neue Bundeskanzler', n: 3 },
-    { t: 'Wetterfee', e: '🌦️', h: 'die neue Wetterfee', n: 1 },
-    { t: 'Pinguin in Grönland', e: '🐧', h: 'der erste Pinguin in Grönland', n: 1 },
-    { t: 'Papst', e: '⛪', h: 'der neue Papst', n: 3 },
-    { t: 'Bus' + SH + 'fahrer', e: '🚌', h: 'der neue Busfahrer der Linie 7', n: 1 },
-    { t: 'Bade' + SH + 'meister', e: '🏊', h: 'der neue Bademeister', n: 1 },
-    { t: 'Zahnarzt', e: '🦷', h: 'dein neuer Zahnarzt', n: 2 },
-    { t: 'Haus' + SH + 'meister', e: '🧹', h: 'der neue Hausmeister', n: 1 },
-    { t: 'Influencer', e: '📱', h: 'der neue Fitness-Influencer', n: 1 },
-    { t: 'Steuer' + SH + 'berater', e: '🧾', h: 'dein neuer Steuerberater', n: 2 },
-    { t: 'Pizza' + SH + 'bote', e: '🍕', h: 'der neue Pizzabote', n: 1 },
-    { t: 'Klassen' + SH + 'lehrer 3b', e: '✏️', h: 'der neue Klassenlehrer der 3b', n: 2 },
-    { t: 'Tatort-Kommissar', e: '🔎', h: 'der neue Tatort-Kommissar', n: 2 },
-    { t: 'Glühwein' + SH + 'stand', e: '🍷', h: 'der neue Glühweinverkäufer', n: 1 },
-    { t: 'Weihnachts' + SH + 'mann', e: '🎅', h: 'der neue Weihnachtsmann. Kinder: „Warum guckt er so traurig?“', n: 2 },
-    { t: 'Schorn' + SH + 'stein' + SH + 'feger', e: '🎩', h: 'der neue Schornsteinfeger', n: 1 },
-    { t: 'Bäcker', e: '🥨', h: 'der neue Bäcker um die Ecke', n: 1 },
-    { t: 'Techno-DJ', e: '🎧', h: 'der neue Techno-DJ', n: 1 },
-    { t: 'Nachrichten' + SH + 'sprecher', e: '📺', h: 'der neue Nachrichtensprecher', n: 2 },
-    { t: 'Astronaut', e: '🚀', h: 'der neue Astronaut auf der ISS', n: 2 },
-    { t: 'Imker', e: '🐝', h: 'der neue Imker', n: 1 },
-    { t: 'Schieds' + SH + 'richter', e: '🟨', h: 'der neue Schiedsrichter', n: 1 },
-    { t: 'Taxi' + SH + 'fahrer', e: '🚕', h: 'der neue Taxifahrer', n: 1 },
-    { t: 'Paket' + SH + 'bote', e: '📦', h: 'der neue Paketbote. Du wurdest „nicht angetroffen“', n: 1 },
-    { t: 'Ampel' + SH + 'männchen', e: '🚦', h: 'das neue Ampelmännchen', n: 1 },
-    { t: 'Garten' + SH + 'zwerg', e: '🍄', h: 'der neue Gartenzwerg', n: 1 },
-    { t: 'Navi-Stimme', e: '🗺️', h: 'die neue Navi-Stimme. „Bitte wenden. Seufz.“', n: 1 },
-    { t: 'KI-Chatbot', e: '🤖', h: 'der neue KI-Chatbot. Die KI ist sauer', n: 2 },
-    { t: 'Schach' + SH + 'welt' + SH + 'meister', e: '♟️', h: 'der neue Schachweltmeister', n: 3 },
-    { t: 'Oster' + SH + 'hase', e: '🐰', h: 'der neue Osterhase', n: 1 },
-    { t: 'Rentier Nr. 9', e: '🦌', h: 'das neue Rentier Nr. 9', n: 1 },
-    { t: 'Bundes' + SH + 'trainer', e: '⚽', h: 'der neue Bundestrainer', n: 3 },
-    { t: 'ESC-Act', e: '🎤', h: 'Deutschlands neuer ESC-Act. Null Punkte, aber dieser Blick', n: 2 },
-    { t: 'Kassierer', e: '🛒', h: 'der neue Kassierer. „Sammeln Sie Punkte?“', n: 1 },
-    { t: 'Zug' + SH + 'begleiter', e: '🚆', h: 'der neue Zugbegleiter. Verspätung: 13 Minuten', n: 1 },
-    { t: 'Trau' + SH + 'zeuge', e: '💍', h: 'der Trauzeuge deines Bruders', n: 1 },
-    { t: 'Freund deiner Ex', e: '💔', h: 'der neue Freund deiner Ex', n: 1 },
-    { t: 'Mona-Lisa-Modell', e: '🖼️', h: 'das neue Modell für die Mona Lisa', n: 2 },
-    { t: 'Fledermaus-Detektiv', e: '🦇', h: 'schon wieder der Fledermaus-Detektiv', n: 2 },
-    { t: 'Vampir (Teilzeit)', e: '🧛', h: 'wieder Vampir. Teilzeit', n: 1 },
-    { t: 'Bürger' + SH + 'meister', e: '🏰', h: 'der neue Bürgermeister von Castrop-Rauxel', n: 2 },
-    { t: 'Mars-Rover', e: '🛰️', h: 'der neue Mars-Rover', n: 2 },
-    { t: 'Kuckucks' + SH + 'uhr', e: '🕰️', h: 'die neue Kuckucksuhr. „Kuckuck.“ Pause. „Seufz.“', n: 1 },
-    { t: 'Tamagotchi', e: '🥚', h: 'jetzt dein Tamagotchi', n: 1 },
-    { t: 'Elfmeter' + SH + 'schütze', e: '🥅', h: 'der neue Elfmeterschütze', n: 1 },
-    { t: 'Tages' + SH + 'schau-Gong', e: '🔔', h: 'der neue Tagesschau-Gong', n: 1 },
-    { t: 'Döner' + SH + 'mann', e: '🥙', h: 'dein neuer Dönermann. „Mit allem? Mit Schwermut.“', n: 1 },
-    { t: 'Bachelor', e: '🌹', h: 'der neue Bachelor. Alle Rosen gehen an ihn selbst', n: 1 },
-    { t: 'Dorf' + SH + 'polizist', e: '👮', h: 'der neue Dorfpolizist', n: 1 },
-    { t: 'Yoga-Lehrer', e: '🧘', h: 'dein neuer Yoga-Lehrer. Pose: „Grübelnder Hund“', n: 1 },
+    { t: 'Barista', e: '☕', h: 'your new barista', n: 1 },
+    { t: 'Snoopy (voice)', e: '🐶', h: 'the new voice of Snoopy', n: 1 },
+    { t: 'Quarter' + SH + 'back', e: '🏈', h: 'the new starting quarterback', n: 2 },
+    { t: 'Nvidia CEO', e: '💻', h: 'the new Nvidia CEO. Leather jacket included', n: 3 },
+    { t: 'President', e: '🦅', h: 'the new President. Of what? Yes', n: 3 },
+    { t: 'Weather' + SH + 'man', e: '🌦️', h: 'the new weatherman. Outlook: brooding', n: 1 },
+    { t: 'Penguin in Greenland', e: '🐧', h: 'the first penguin in Greenland', n: 1 },
+    { t: 'Pope', e: '⛪', h: 'the new Pope', n: 3 },
+    { t: 'Bus driver', e: '🚌', h: 'the new driver of the number 7 bus', n: 1 },
+    { t: 'Lifeguard', e: '🏊', h: 'the new lifeguard', n: 1 },
+    { t: 'Dentist', e: '🦷', h: 'your new dentist', n: 2 },
+    { t: 'Janitor', e: '🧹', h: 'the new janitor', n: 1 },
+    { t: 'Influ' + SH + 'encer', e: '📱', h: 'the new fitness influencer', n: 1 },
+    { t: 'Account' + SH + 'ant', e: '🧾', h: 'your new accountant', n: 2 },
+    { t: 'Pizza guy', e: '🍕', h: 'the new pizza guy', n: 1 },
+    { t: '3rd-grade teacher', e: '✏️', h: 'the new third-grade teacher', n: 2 },
+    { t: 'TV detective', e: '🔎', h: 'the new detective on every crime show', n: 2 },
+    { t: 'Hot dog cart', e: '🌭', h: 'the new hot dog guy', n: 1 },
+    { t: 'Mall Santa', e: '🎅', h: 'the new mall Santa. Kids: “Why is he so sad?”', n: 2 },
+    { t: 'Chimney sweep', e: '🎩', h: 'the new chimney sweep', n: 1 },
+    { t: 'Baker', e: '🥐', h: 'the new baker down the street', n: 1 },
+    { t: 'Techno DJ', e: '🎧', h: 'the new techno DJ', n: 1 },
+    { t: 'News anchor', e: '📺', h: 'the new evening news anchor', n: 2 },
+    { t: 'Astronaut', e: '🚀', h: 'the new astronaut on the ISS', n: 2 },
+    { t: 'Beekeeper', e: '🐝', h: 'the new beekeeper', n: 1 },
+    { t: 'Referee', e: '🟨', h: 'the new referee', n: 1 },
+    { t: 'Cab driver', e: '🚕', h: 'the new cab driver', n: 1 },
+    { t: 'Courier', e: '📦', h: 'the new courier. “Sorry we missed you”', n: 1 },
+    { t: 'Walk signal', e: '🚦', h: 'the new little guy on the walk signal', n: 1 },
+    { t: 'Garden gnome', e: '🍄', h: 'the new garden gnome', n: 1 },
+    { t: 'GPS voice', e: '🗺️', h: 'the new GPS voice. “Make a U-turn. Sigh.”', n: 1 },
+    { t: 'AI chatbot', e: '🤖', h: 'the new AI chatbot. The AI is furious', n: 2 },
+    { t: 'Chess champ', e: '♟️', h: 'the new world chess champion', n: 3 },
+    { t: 'Easter Bunny', e: '🐰', h: 'the new Easter Bunny', n: 1 },
+    { t: 'Reindeer #10', e: '🦌', h: 'the new tenth reindeer', n: 1 },
+    { t: 'England manager', e: '⚽', h: 'the new England manager', n: 3 },
+    { t: 'Euro' + SH + 'vision act', e: '🎤', h: 'the UK’s new Eurovision act. Nul points, but that stare', n: 2 },
+    { t: 'Cashier', e: '🛒', h: 'the new cashier. “Rewards card?”', n: 1 },
+    { t: 'Train conductor', e: '🚆', h: 'the new train conductor. Delay: 13 minutes', n: 1 },
+    { t: 'Best man', e: '💍', h: 'your brother’s best man', n: 1 },
+    { t: 'Your ex’s new guy', e: '💔', h: 'your ex’s new boyfriend', n: 1 },
+    { t: 'Mona Lisa', e: '🖼️', h: 'the new Mona Lisa. The smile did not survive', n: 2 },
+    { t: 'Bat detective', e: '🦇', h: 'the bat detective. Again', n: 2 },
+    { t: 'Vampire (part-time)', e: '🧛', h: 'a vampire again. Part-time', n: 1 },
+    { t: 'Small-town mayor', e: '🏛️', h: 'the new mayor of a town with one stoplight', n: 2 },
+    { t: 'Mars rover', e: '🛰️', h: 'the new Mars rover', n: 2 },
+    { t: 'Cuckoo clock', e: '🕰️', h: 'the new cuckoo clock. “Cuckoo.” Pause. “Sigh.”', n: 1 },
+    { t: 'Tama' + SH + 'gotchi', e: '🥚', h: 'your Tamagotchi now', n: 1 },
+    { t: 'Penalty taker', e: '🥅', h: 'the new penalty taker', n: 1 },
+    { t: 'Hold music', e: '☎️', h: 'the new hold music. Your call is important to him', n: 1 },
+    { t: 'Kebab guy', e: '🥙', h: 'your new kebab guy. Comes with everything, including sorrow', n: 1 },
+    { t: 'Bachelor', e: '🌹', h: 'the new Bachelor. He keeps every rose', n: 1 },
+    { t: 'Mall cop', e: '👮', h: 'the new mall cop', n: 1 },
+    { t: 'Yoga teacher', e: '🧘', h: 'your new yoga teacher. Pose: “Brooding Dog”', n: 1 },
   ];
-  const MINE = { t: 'DEIN JOB', e: '🪪', h: 'jetzt du', n: 3 };
+  const MINE = { t: 'YOUR JOB', e: '🪪', h: 'you now', n: 3 };
   const PAP = { t: 'Paparazzi', e: '📸', n: 1 };
-  const DECOY = { t: 'Geheim' + SH + 'agent', e: '🕶️', n: 1 };
-  const SUFFIX = ['Fans gespalten', '69 Mio. Aufrufe', 'Kritiker loben den Blick', 'Agentur schweigt', 'seine Frisur auch', 'Internet: „Natürlich.“', 'Gage unbekannt', 'Casting dauerte 4 Sekunden'];
+  const DECOY = { t: 'Secret agent', e: '🕶️', n: 1 };
+  const SUFFIX = ['fans divided', '69M views', 'critics praise the stare', 'agency declines to comment', 'his hair also got the part', 'internet: “Of course.”', 'salary undisclosed', 'audition took 4 seconds'];
   const DECOR = ['🪴', '🖥️', '🗄️', '☕', '📎', '🖨️', '', '', ''];
 
   const PAT_SVG = `<svg viewBox="0 0 60 80" aria-hidden="true">
@@ -265,12 +265,12 @@
 
   // ---------- Eilmeldung & Ticker ----------
   function showNews(text, kind = '', ms = 1900) {
-    newsTag.textContent = kind === 'alert' ? 'ACHTUNG' : kind === 'info' ? 'EILMELDUNG' : 'BREAKING';
+    newsTag.textContent = kind === 'alert' ? 'ALERT' : kind === 'info' ? 'JUST IN' : 'BREAKING';
     newsTxt.textContent = text;
     news.className = kind; void news.offsetWidth; news.classList.add('on');
     clearTimeout(newsTimer); newsTimer = setTimeout(() => news.classList.remove('on'), ms);
   }
-  const TICK_START = ['Amazon MGM: Robert Pattinson wird der neue James Bond', 'Verkündungs-Post knackt 69 Mio. Aufrufe in unter zwei Tagen', 'Internet: „Die KI nimmt mir nicht den Job weg. Robert Pattinson schon.“'];
+  const TICK_START = ['Amazon MGM: Robert Pattinson is the next James Bond', 'Announcement post hits 69M views in under two days', 'Internet: “AI isn’t taking my job. Robert Pattinson is.”'];
   function setTicker(items) { tickTrack.textContent = '+++ ' + items.join(' +++ ') + ' +++'; }
   function addTicker(line) { S.tick.push(line); if (S.tick.length > 6) S.tick.shift(); setTicker(S.tick); }
 
@@ -333,7 +333,7 @@
     if (c.kind === 'decoy') {
       c.el.classList.remove('no'); void c.el.offsetWidth; c.el.classList.add('no');
       Hype.sfx('bad'); Hype.vibrate(30);
-      showNews('Geheimagent? Längst vergeben. Rate mal, an wen.', 'info', 1500);
+      showNews('Secret agent? Already filled. Guess who.', 'info', 1500);
       return;
     }
     c.done++;
@@ -344,13 +344,13 @@
     if (c.kind === 'pap') { paparazzi(c); return; }
     c.el.classList.add('won');
     clearCard(c, 500, 0.5);
-    S.kept++; S.keptList.push(plain(c.job.t));
+    S.kept++; if (c.kind !== 'mine') S.keptList.push(plain(c.job.t));
     plus(c.i, '+1');
     Hype.sfx('coin'); Hype.vibrate(15);
     bumpEl(hudKept); hud();
     if (c.kind === 'mine') {
       stage.classList.remove('alarm');
-      showNews('Puh. Dein Job bleibt deiner. Vorerst.', 'info', 1600);
+      showNews('Phew. Your job is still yours. For now.', 'info', 1600);
       Hype.sfx('win');
     }
   });
@@ -361,7 +361,7 @@
     S.frozen = 3;
     flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
     [0, 280, 560, 900].forEach((d) => setTimeout(() => { Hype.tone(2400, 0.03, 'square', 0.05); Hype.tone(900, 0.06, 'triangle', 0.04); }, d));
-    showNews('Paparazzi! Alle Pattinsons müssen jetzt erst mal grüblerisch gucken.', 'info', 2200);
+    showNews('Paparazzi! Every Pattinson has to stop and brood for the cameras.', 'info', 2200);
   }
 
   // ---------- Pattinsons ----------
@@ -375,7 +375,7 @@
     setTimeout(() => el.classList.remove('spawn'), 520);
     S.pats.push(p);
     if (n > 1) {
-      showNews(`Es gibt jetzt ${n} Pattinsons. Die Agentur nennt es „Franchise“.`, 'info', 1800);
+      showNews(`There are now ${n} Pattinsons. His agency calls it a “franchise”.`, 'info', 1800);
       Hype.sfx('jump');
     }
     return p;
@@ -403,7 +403,7 @@
   const spot = (c) => { const [x, y] = cellXY(c.i); return [x + 0.27, y + 0.12]; };
 
   function updatePat(p, dt, speed, signTime) {
-    if (S.frozen > 0) { bubble(p, '📸 *grübelt*'); p.cls = 'frozen'; return; }
+    if (S.frozen > 0) { bubble(p, '📸 *broods*'); p.cls = 'frozen'; return; }
     const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine');
     switch (p.state) {
       case 'idle': {
@@ -427,11 +427,11 @@
       }
       case 'sign': {
         const c = p.target;
-        if (!c || c.dead) { release(p); setState(p, 'sulk', 0.7); bubble(p, pick(['…', '*seufzt*', 'Hm.'])); break; }
+        if (!c || c.dead) { release(p); setState(p, 'sulk', 0.7); bubble(p, pick(['…', '*sighs*', 'Hm.'])); break; }
         if (mine && c !== mine) { release(p); p.target = mine; setState(p, 'move'); break; }
         c.signing = true; bubble(p, '✍️');
         if (!c._adv) { c._adv = true; c.sign += dt / signTime * (c.kind === 'mine' ? 0.75 : 1); }
-        if (c.sign >= 1) { steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, pick(['😔', '*grübelt*', 'Klar.'])); }
+        if (c.sign >= 1) { steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, pick(['😔', '*broods*', 'Obviously.'])); }
         p.cls = 'sign';
         break;
       }
@@ -452,7 +452,7 @@
     c.el.classList.add('his');
     setTimeout(() => c.el.classList.add('gone'), 800);
     S.lost++; S.lostList.push(c.job);
-    const head = 'Pattinson ist ' + c.job.h + '.';
+    const head = 'Pattinson is ' + c.job.h + '.';
     showNews(head);
     addTicker(head.replace(/\.$/, '') + ' – ' + pick(SUFFIX));
     plus(c.i, '−1', true);
@@ -474,7 +474,7 @@
     if (t >= S.nextMine) {
       if (placeCard('mine', MINE)) {
         stage.classList.add('alarm');
-        showNews('DEIN JOB ist ausgeschrieben! 3× tippen, schnell!', 'alert', 2000);
+        showNews('YOUR JOB just got posted! Tap it 3×, fast!', 'alert', 2000);
         [0, 260, 520].forEach((d) => setTimeout(() => { Hype.tone(880, 0.12, 'square', 0.06); setTimeout(() => Hype.tone(660, 0.12, 'square', 0.06), 130); }, d));
         Hype.vibrate([60, 40, 60]);
       }
@@ -530,8 +530,8 @@
     cancelAnimationFrame(rafId);
     render();
     stage.classList.remove('alarm');
-    S.pats.forEach((q) => { q.el.className = 'pat frozen'; bubble(q, pick(['😔', '*grübelt*', '…'])); });
-    finTxt.textContent = reason === 'mine' ? 'Pattinson ist jetzt du.' : `${MAX_LOST} Jobs weg. Er ist ausgebucht bis 2031.`;
+    S.pats.forEach((q) => { q.el.className = 'pat frozen'; bubble(q, pick(['😔', '*broods*', '…'])); });
+    finTxt.textContent = reason === 'mine' ? 'Pattinson is you now.' : `${MAX_LOST} jobs gone. He’s booked through 2031.`;
     stage.classList.add('over');
     Hype.sfx('lose'); Hype.vibrate([120, 60, 200]);
     later(() => finish(reason), 2300);
@@ -539,17 +539,16 @@
   function finish(reason) {
     const k = S.kept;
     const kl = shuffle(S.keptList);
+    const j1 = kl[0] || 'Barista', j2 = kl[1] || 'Janitor';
     let v;
-    if (k < 15) v = 'Die KI hat deinen Job nicht genommen. Ein Brite mit Frisur schon.';
-    else if (k < 45) v = `Solide. Du bist jetzt ${kl[0]} und ${kl[1]} in Teilzeit. Er ist trotzdem Bond.`;
-    else if (k < 90) v = `Respekt: ${k} Jobs, darunter ${kl[0]}. Seine Agentur hat dich auf allen Kanälen blockiert.`;
-    else v = 'Du hast mehr Jobs als er Castings. Hollywood ruft an – leider wieder für ihn.';
-    if (reason === 'mine') v = 'Er hat deinen Job. Deine Tasse, dein Badge, dein Platz am Fenster – und er guckt besser raus. ' + v;
-    const lastLost = S.lostList.length ? S.lostList[S.lostList.length - 1] : null;
-    const share = reason === 'mine'
-      ? `Robert Pattinson hat jetzt meinen Job. Vorher hab ich noch ${k} andere gerettet. 🤵 Schaffst du mehr?`
-      : `Ich hab ${k} Jobs vor Robert Pattinson gerettet.` + (lastLost ? ` Er ist trotzdem ${lastLost.h.split('.')[0]}.` : '') + ' 🤵 Schaffst du mehr?';
-    Hype.end({ score: k, unit: k === 1 ? 'Job behalten' : 'Jobs behalten', verdict: v, shareText: share });
+    if (k < 15) v = 'AI didn’t take your job. A Brit with a haircut did.';
+    else if (k < 45) v = `Solid. New LinkedIn headline: “${j1} | ${j2}”. He’s still Bond.`;
+    else if (k < 90) v = `Respect: ${k} jobs, “${j1}” among them. His agency has blocked you on every platform.`;
+    else v = 'You have more jobs than he has auditions. Hollywood is calling. For him, again.';
+    if (reason === 'mine') v = 'He has your job. Your mug, your badge, your window seat. And he stares out of it better. ' + v;
+    // Share-Zeile: die Jobs, die er sich in dieser Runde geholt hat, in Reihenfolge (max. MAX_LOST; 🪪 am Ende = dein Job)
+    const line = S.lostList.slice(-12).map((j) => j.e).join('');
+    Hype.end({ score: k, unit: k === 1 ? 'job' : 'jobs', verdict: v, shareEmoji: line });
   }
 
   // ---------- Start ----------
@@ -572,23 +571,24 @@
     };
     setTicker(S.tick);
     hud();
-    showNews('Er nimmt jeden Job. Schnapp sie dir zuerst!', 'info', 2000);
+    showNews('He takes every job. Grab them first!', 'info', 2000);
     rafId = requestAnimationFrame(loop);
   }
 
   setTicker(TICK_START);
   Hype.init({
     slug: 'pattinson-jobs',
-    title: 'Er nimmt jeden Job',
-    date: '16.11.2026',
-    news: 'Amazon MGM hat Robert Pattinson als neuen James Bond verkündet – der Post knackte in unter zwei Tagen 69 Mio. Aufrufe. Das Netz: „Die KI nimmt mir nicht den Job weg. Robert Pattinson schon.“',
+    title: 'He Takes Every Job',
+    emoji: '🤵',
+    date: 'Nov 16, 2026',
+    news: 'Amazon MGM announced Robert Pattinson as the next James Bond, and the post hit 69M views in under two days. The internet: “AI isn’t taking my job. Robert Pattinson is.”',
     howto: [
-      '👆 Tippe Jobangebote an, bevor der Brite mit der Frisur sie unterschreibt.',
-      '●●○ Große Jobs brauchen mehrere Taps. Rot umrandet = er ist schon unterwegs.',
-      '🪪 Taucht <b>DEIN JOB</b> auf: sofort 3× tippen. Nimmt er den, ist Schluss.',
-      '📸 Paparazzi-Karte lässt alle Pattinsons kurz grübeln. Er klont sich übrigens.',
+      '👆 Tap job offers before the Brit with the hair signs them.',
+      '●●○ Big jobs take several taps. Red outline = he’s already on his way.',
+      '🪪 If <b>YOUR JOB</b> shows up, tap it 3× right away. If he gets it, it’s over.',
+      '📸 The paparazzi card makes every Pattinson stop and brood. Also, he clones himself.',
     ],
-    startLabel: 'Bewerben!',
+    startLabel: 'Apply now',
     onStart: start,
   });
 })();

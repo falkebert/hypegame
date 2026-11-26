@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Pflichtschulung: Security Awareness für CEOs</title>
+<title>CEO Security Training</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
   :root {
@@ -191,7 +191,7 @@
   .scene-cert .cert { animation: dropIn .6s cubic-bezier(.2,1.3,.4,1) both; }
   .cert-in { border: 3px double #b39a5c; border-radius: 3px; padding: 14px 14px 12px; background: repeating-radial-gradient(circle at 50% 120%, rgba(179,154,92,.07) 0 2px, transparent 2px 7px); font-family: Georgia, 'Times New Roman', serif; }
   .cert-k { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: #8a7440; text-transform: uppercase; }
-  .cert h2 { margin: 4px 0 0; font-size: 34px; letter-spacing: .14em; text-transform: uppercase; color: var(--navy); font-weight: 700; }
+  .cert h2 { margin: 4px 0 0; font-size: min(30px, 7.6vw); letter-spacing: .12em; text-transform: uppercase; color: var(--navy); font-weight: 700; }
   .cert-s { margin: 0 0 8px; font-size: 15px; font-style: italic; color: #5c5240; }
   .cert-t { margin: 4px 0; font-size: 14px; color: #5c5240; }
   .cert-n { font-size: 22px; font-weight: 700; color: var(--navy); border-bottom: 1px solid #c9b88a; display: inline-block; padding: 0 8px 2px; }
@@ -219,18 +219,18 @@
 <body>
 <div id="app">
   <header class="lms">
-    <div class="brand"><b>Comply<span>Now</span>™</b><small>LERNPLATTFORM · PFLICHT</small></div>
-    <div class="me" title="Angemeldet: CEO (Lederjacke)">🧥</div>
+    <div class="brand"><b>Comply<span>Now</span>™</b><small>E-LEARNING · MANDATORY</small></div>
+    <div class="me" title="Signed in: CEO (leather jacket)">🧥</div>
   </header>
   <div class="mod">
     <div>
-      <div class="mod-k">Modul 7 von 7 · Pflicht</div>
-      <div class="mod-t">Social Engineering im Privatleben</div>
+      <div class="mod-k">Module 7 of 7 · Mandatory</div>
+      <div class="mod-t">Social Engineering After Hours</div>
     </div>
-    <div class="jackets" id="jackets" title="Vertrauen des Aufsichtsrats"><span>🧥</span><span>🧥</span><span>🧥</span></div>
+    <div class="jackets" id="jackets" title="Board confidence"><span>🧥</span><span>🧥</span><span>🧥</span></div>
   </div>
   <div class="prog">
-    <span>Fortschritt</span><div class="bar"><i id="progBar"></i></div><b id="progPct">0 %</b>
+    <span>Progress</span><div class="bar"><i id="progBar"></i></div><b id="progPct">0%</b>
     <span class="streak" id="streak">🔥 0</span>
   </div>
   <main class="stage" id="stage">
@@ -238,78 +238,78 @@
     <div class="fb" id="fb"></div>
   </main>
   <footer class="controls">
-    <div class="cw no"><button class="ctl no" id="btnNo" aria-label="Verdächtig">✕</button><small>Verdächtig<em>will nur an die Chips</em></small></div>
-    <div class="keys">←&nbsp;&nbsp;→<br>wischen</div>
-    <div class="cw yes"><button class="ctl yes" id="btnYes" aria-label="Harmlos">♥</button><small>Harmlos<em>nur ein Flirt</em></small></div>
+    <div class="cw no"><button class="ctl no" id="btnNo" aria-label="Suspicious">✕</button><small>Suspicious<em>after the chips</em></small></div>
+    <div class="keys">←&nbsp;&nbsp;→<br>swipe</div>
+    <div class="cw yes"><button class="ctl yes" id="btnYes" aria-label="Harmless">♥</button><small>Harmless<em>just flirting</em></small></div>
   </footer>
   <div class="flash" id="flash"></div>
 </div>
 
 <div id="seq" hidden>
-  <button class="skip" id="skip">Überspringen ⏭</button>
+  <button class="skip" id="skip">Skip ⏭</button>
   <section class="sc sc-resign">
     <div class="press">
-      <div class="press-tag">PRESSEMITTEILUNG · 12.11.2026</div>
-      <h2>Du bist zurückgetreten.</h2>
-      <p>Nach drei Verstößen gegen die Pflichtschulung legt der CEO in Lederjacke sein Amt mit sofortiger Wirkung nieder. Die Jacke hängt ab heute am Haken.</p>
+      <div class="press-tag">PRESS RELEASE · NOV 12, 2026</div>
+      <h2>You resigned.</h2>
+      <p>After three violations in mandatory training, the CEO in the leather jacket is stepping down, effective immediately. He is hanging up the jacket. Literally.</p>
       <div class="hookrow"><div class="hook"></div><div class="hung">🧥</div></div>
     </div>
   </section>
   <section class="sc sc-later">
-    <div class="later-txt">11 Tage später …</div>
+    <div class="later-txt">11 days later…</div>
     <div class="cal"><div class="cal-m">NOV</div><div class="cal-d" id="calD">12</div></div>
   </section>
   <section class="sc sc-back">
-    <div class="breaking">EILMELDUNG</div>
-    <h2>Der Aufsichtsrat holt dich zurück.</h2>
-    <p>Begründung: „Die Sicherheitsschulung kann man ja nachholen.“</p>
+    <div class="breaking">BREAKING</div>
+    <h2>The board wants you back.</h2>
+    <p>Their reasoning: “He can always retake the security training.”</p>
     <div class="flyjacket">🧥</div>
   </section>
   <section class="sc sc-stock">
     <div class="stock">
-      <div class="st-h"><span>CHIP-KONZERN (fiktiv)<br>Kurs 11.11. – 23.11.</span><b id="stPct">+0,0 %</b></div>
+      <div class="st-h"><span>CHIP GIANT (fictional)<br>Share price, Nov 11–23</span><b id="stPct">+0.0%</b></div>
       <svg viewBox="0 0 300 170" aria-hidden="true">
         <defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ee88a" stop-opacity=".35"/><stop offset="1" stop-color="#2ee88a" stop-opacity="0"/></linearGradient></defs>
         <g stroke="#1c2a4a" stroke-width="1"><line x1="0" y1="40" x2="300" y2="40"/><line x1="0" y1="80" x2="300" y2="80"/><line x1="0" y1="120" x2="300" y2="120"/></g>
         <path class="area" id="stArea"/>
         <line id="stMark" stroke="#ff8fa8" stroke-dasharray="3 3" y1="20" y2="150"/>
-        <text class="lbl" id="stMarkT" y="16">Rücktritt</text>
+        <text class="lbl" id="stMarkT" y="16">resigns</text>
         <path class="line" id="stLine" pathLength="1"/>
         <circle class="dot" id="stDot" r="5"/>
-        <text x="4" y="166">11.11.</text><text x="262" y="166">23.11.</text>
+        <text x="4" y="166">Nov 11</text><text x="258" y="166">Nov 23</text>
       </svg>
     </div>
     <div class="tweet">
-      <div class="tw-h"><div class="tw-ava">🦅</div><div><b>Der Präsident <i>✔</i></b><small>@MadeTheDeal · Parodie</small></div></div>
-      <p><strong>I MADE THE DEAL.</strong> Niemand macht bessere Chip-Deals als ich. Aktie +30 % – gern geschehen! Tolle Jacke übrigens. Very strong leather. 🇺🇸</p>
-      <div class="tw-f">♥ 2,1 Mio · 🔁 412 Tsd. · 23.11.2026</div>
+      <div class="tw-h"><div class="tw-ava">🦅</div><div><b>The President <i>✔</i></b><small>@MadeTheDeal · parody</small></div></div>
+      <p><strong>I MADE THE DEAL.</strong> Nobody makes better chip deals than me. Stock up 30%. You’re welcome! Great jacket, by the way. Very strong leather. 🇺🇸</p>
+      <div class="tw-f">♥ 2.1M · 🔁 412K · Nov 23, 2026</div>
     </div>
   </section>
   <section class="sc sc-cert">
     <div class="cert">
       <div class="cert-in">
-        <div class="cert-k">ComplyNow™ · Pflichtschulung 2026</div>
-        <h2>Zertifikat</h2>
-        <p class="cert-s">Security Awareness für CEOs</p>
-        <p class="cert-t">Hiermit wird bescheinigt, dass</p>
-        <div class="cert-n">der CEO in Lederjacke 🧥</div>
-        <p class="cert-t">die Schulung abgeschlossen hat mit dem Ergebnis:</p>
-        <div class="cert-r">Grundkenntnisse vorhanden</div>
+        <div class="cert-k">ComplyNow™ · Mandatory · 2026</div>
+        <h2>Certificate</h2>
+        <p class="cert-s">Security Awareness for CEOs</p>
+        <p class="cert-t">This certifies that</p>
+        <div class="cert-n">the leather-jacket CEO 🧥</div>
+        <p class="cert-t">completed the training with the following result:</p>
+        <div class="cert-r">Basic awareness detected</div>
         <dl class="cert-d">
-          <dt>Korrekt erkannt</dt><dd id="cOk">0</dd>
-          <dt>Beste Serie</dt><dd id="cSt">0</dd>
-          <dt>Verstöße</dt><dd>3 von 3</dd>
-          <dt>Status</dt><dd>zurückgetreten → wieder da</dd>
+          <dt>Correct calls</dt><dd id="cOk">0</dd>
+          <dt>Best streak</dt><dd id="cSt">0</dd>
+          <dt>Violations</dt><dd>3 of 3</dd>
+          <dt>Status</dt><dd>resigned → back again</dd>
         </dl>
         <p class="cert-b" id="cBew"></p>
         <div class="cert-f">
-          <div class="sig">i. A. Compliance<small>(ebenfalls wieder eingestellt) · 23.11.2026</small></div>
-          <div class="seal">✓<small>GEPRÜFT</small></div>
+          <div class="sig">Compliance Dept.<small>(also reinstated) · Nov 23, 2026</small></div>
+          <div class="seal">✓<small>PASSED</small></div>
         </div>
       </div>
-      <div class="stamp2">WIEDER<br>EINGESTELLT</div>
+      <div class="stamp2">FULLY<br>REINSTATED</div>
     </div>
-    <button class="hype-btn" id="certBtn">Zertifikat abheften →</button>
+    <button class="hype-btn" id="certBtn">File certificate →</button>
   </section>
 </div>
 
@@ -321,61 +321,61 @@
 
   // s:1 = verdächtig (will nur an die Chips), s:0 = harmlos. Alle Figuren frei erfunden.
   const PEOPLE = [
-    { e: '🦊', n: 'Silvia', a: 29, j: 'Beruf: „Dies und das, vor allem das“', s: 1, t: 'Deine Augen leuchten wie ein frisch getaktetes HBM3e. Wie lauten eigentlich die Exportrouten?' },
-    { e: '🌊', n: 'Marlene', a: 34, j: 'Yogalehrerin (sagt sie)', s: 1, t: 'Ich liebe lange Spaziergänge am Strand und Firmware-Quellcode.' },
-    { e: '🕶️', n: 'Viktor', a: 41, j: 'Berater für „Dinge“', s: 1, t: 'Schick mir doch mal ein Selfie. Am besten vor dem Whiteboard mit der Roadmap. 😏' },
-    { e: '🌹', n: 'Rosalie', a: 31, j: 'Poesie-Bloggerin', s: 1, t: 'Was ist dein Lieblingsessen? Und dein Admin-Passwort? Nur so, für mein Poesiealbum. 🌹' },
-    { e: '💼', n: 'Dana', a: 38, j: 'Lieblingswort: Lieferkontingent', s: 1, t: 'Ich steh auf Männer, die über Liefermengen für Q3 reden. Na los, rede schmutzig mit mir.' },
-    { e: '💿', n: 'Celine', a: 27, j: 'DJane, sehr großzügig', s: 1, t: 'Ich hab dir einen USB-Stick geschickt! Steck ihn einfach in den Firmenlaptop, ist nur eine Playlist. 🎶' },
-    { e: '🍷', n: 'Gregor', a: 45, j: 'Gourmet & Hobby-Elektroingenieur', s: 1, t: 'Lass uns essen gehen. Ich zahle. Du bringst nur die Platinenlayouts mit. Als Dessert.' },
-    { e: '🌙', n: 'Luna', a: 30, j: 'Traumdeuterin', s: 1, t: 'Erzähl mir von deinen Träumen. Am liebsten vom nächsten Chip: Codename, Tape-out, Ausbeute. 🌙' },
-    { e: '🎻', n: 'Isadora', a: 33, j: 'Astrologin', s: 1, t: 'Mein Sternzeichen ist Wassermann, Aszendent Exportkontrolle. Wie umgeht man die eigentlich so?' },
-    { e: '🧁', n: 'Bea', a: 26, j: 'Konditorin', s: 1, t: 'Ich backe so gern! Hast du zufällig das Rezept für 3 Nanometer? Für Muffins. Sehr kleine Muffins.' },
-    { e: '📸', n: 'Tamara', a: 35, j: 'Fotografin', s: 1, t: 'Foto von uns? Ein Stück nach links bitte, die Serverraum-Tür muss noch mit drauf. 😍' },
-    { e: '🦢', n: 'Odette', a: 32, j: 'Balletttänzerin', s: 1, t: 'Ich fühle mich dir so nah. Fast so nah wie dein VPN-Zugang. Leihst du ihn mir mal? 🥺' },
-    { e: '🎭', n: 'Mister X', a: null, j: 'Beruf: völlig normal', s: 1, t: 'Hallo. Ich bin ein ganz normaler Mensch. Was ist deine Lieblingsfarbe und die IP deines Build-Servers?' },
-    { e: '🌺', n: 'Paloma', a: 28, j: 'Reisebloggerin', s: 1, t: 'Du bist anders als die anderen CEOs. Die haben mir alle ihre Wafer-Kapazitäten verraten. Du doch auch? 🥺' },
-    { e: '🕯️', n: 'Juna', a: 29, j: 'Kerzenmacherin', s: 1, t: 'Ich hab geträumt, wir liegen am Kamin und du flüsterst mir die Treiber-Roadmap bis 2029 ins Ohr. 🔥' },
-    { e: '🐱', n: 'Mia', a: 24, j: 'Katzenmama', s: 1, t: 'Mein Kater heißt Exportlizenz. Er hat leider keine. Kannst du da was drehen? 🐾' },
-    { e: '🏝️', n: 'Helena', a: 37, j: 'Weltenbummlerin', s: 1, t: 'Lass uns abhauen! Ich kenne eine Insel ohne Auslieferungsabkommen. Bring einfach ein paar Server-Racks mit.' },
-    { e: '🔑', n: 'Pia', a: 31, j: 'Sammlerin', s: 1, t: 'Ich sammle Schlüsselkarten. Deine wäre der Höhepunkt meiner Sammlung. Ganz harmlos. Hobby.' },
-    { e: '🧸', n: 'Fee', a: 27, j: 'Kuschelexpertin', s: 1, t: 'Gute Nacht, Schatz 😘 Schickst du mir noch schnell die Zugangsdaten zum Rechencluster? Sonst kann ich nicht einschlafen.' },
-    { e: '🪩', n: 'Sandro', a: 39, j: 'Eventplaner', s: 1, t: 'Date-Idee: Kerzenlicht im Rechenzentrum, leises Lüfterrauschen – und du zeigst mir, welche Racks unbewacht sind.' },
-    { e: '🌸', n: 'Yvonne', a: 33, j: 'Lächelt beruflich', s: 1, t: 'Dein Lächeln ist so schön. Fast so schön wie ein ungepatchtes Admin-Panel. 😍' },
-    { e: '🚢', n: 'Leonie', a: 30, j: 'Hafenromantikerin', s: 1, t: 'Ich mag Männer mit Geheimnissen. Und mit Frachtpapieren. Welche Container fahren nächste Woche wohin?' },
-    { e: '💌', n: 'Anonym', a: null, j: 'Profil erstellt vor 3 Minuten', s: 1, t: 'hi :) ich bin zu 100 % eine ganz normale privatperson ohne auftraggeber lol. was hast du heute so entwickelt? gern mit schaltplan' },
-    { e: '🫖', n: 'Agathe', a: 52, j: 'Teesommelière', s: 1, t: 'Komm doch auf einen Tee vorbei. Bring den Laptop mit. Den entsperrten. ☕' },
-    { e: '🧩', n: 'Lotta', a: 29, j: 'Rätselfan', s: 1, t: 'Ich liebe Rätsel! Hier eins: hat 16 Zeichen, Groß- und Kleinbuchstaben und ist dein Passwort. Na? 🧩' },
-    { e: '💍', n: 'Svenja', a: 31, j: 'Hochzeitsplanerin', s: 1, t: 'Heirate mich! Gütertrennung – aber beim geistigen Eigentum Gütergemeinschaft. 💍' },
-    { e: '🎤', n: 'Ronja', a: 28, j: 'Sängerin', s: 1, t: 'Sing mir was vor! Am liebsten die Seriennummern aller Lieferungen vom letzten Monat. 🎶' },
-    { e: '🧘', n: 'Kira', a: 35, j: 'Achtsamkeitscoach', s: 1, t: 'Atme tief ein. Atme aus. Und jetzt ganz entspannt: Wo genau liegt der Signierschlüssel für die Firmware?' },
+    { e: '🦊', n: 'Silvia', a: 29, j: 'Job: “This and that. Mostly that”', s: 1, t: 'Your eyes sparkle like freshly stacked HBM3e. So what are the export routes, exactly?' },
+    { e: '🌊', n: 'Marlene', a: 34, j: 'Yoga instructor (she says)', s: 1, t: 'I love long walks on the beach and firmware source code.' },
+    { e: '🕶️', n: 'Viktor', a: 41, j: 'Consultant for “things”', s: 1, t: 'Send me a selfie. Ideally in front of the whiteboard with the roadmap on it. 😏' },
+    { e: '🌹', n: 'Rosalie', a: 31, j: 'Poetry blogger', s: 1, t: 'What’s your favorite food? And your admin password? Just asking. For my scrapbook. 🌹' },
+    { e: '💼', n: 'Dana', a: 38, j: 'Favorite word: allocation', s: 1, t: 'I’m into men who talk Q3 shipment volumes. Go on. Talk dirty to me.' },
+    { e: '💿', n: 'Celine', a: 27, j: 'DJ, very generous', s: 1, t: 'I mailed you a USB stick! Just plug it into your work laptop, it’s only a playlist. 🎶' },
+    { e: '🍷', n: 'Gregor', a: 45, j: 'Foodie & hobby electrical engineer', s: 1, t: 'Let’s do dinner. My treat. You just bring the board layouts. For dessert.' },
+    { e: '🌙', n: 'Luna', a: 30, j: 'Dream interpreter', s: 1, t: 'Tell me your dreams. Preferably about the next chip: codename, tape-out, yield. 🌙' },
+    { e: '🎻', n: 'Isadora', a: 33, j: 'Astrologer', s: 1, t: 'I’m an Aquarius, export controls rising. How does one get around those, by the way?' },
+    { e: '🧁', n: 'Bea', a: 26, j: 'Pastry chef', s: 1, t: 'I love baking! Do you happen to have the recipe for 3 nanometers? For muffins. Very small muffins.' },
+    { e: '📸', n: 'Tamara', a: 35, j: 'Photographer', s: 1, t: 'Photo of us? Scoot left a bit, I need the server room door in the shot. 😍' },
+    { e: '🦢', n: 'Odette', a: 32, j: 'Ballet dancer', s: 1, t: 'I feel so close to you. Almost as close as your VPN login. Can I borrow it? 🥺' },
+    { e: '🎭', n: 'Mister X', a: null, j: 'Job: totally normal', s: 1, t: 'Hello. I am a regular human person. What is your favorite color and the IP of your build server?' },
+    { e: '🌺', n: 'Paloma', a: 28, j: 'Travel blogger', s: 1, t: 'You’re not like other CEOs. They all told me their wafer capacity. You will too, right? 🥺' },
+    { e: '🕯️', n: 'Juna', a: 29, j: 'Candle maker', s: 1, t: 'I dreamed we were by the fireplace and you whispered the driver roadmap through 2029 in my ear. 🔥' },
+    { e: '🐱', n: 'Mia', a: 24, j: 'Cat mom', s: 1, t: 'My cat’s name is Export License. Sadly he doesn’t have one. Can you pull some strings? 🐾' },
+    { e: '🏝️', n: 'Helena', a: 37, j: 'Globetrotter', s: 1, t: 'Let’s run away! I know an island with no extradition treaty. Just bring a few server racks.' },
+    { e: '🔑', n: 'Pia', a: 31, j: 'Collector', s: 1, t: 'I collect key cards. Yours would be the crown jewel. Totally innocent. It’s a hobby.' },
+    { e: '🧸', n: 'Fay', a: 27, j: 'Cuddle expert', s: 1, t: 'Night night, babe 😘 Quick, can you send me the compute cluster login? I can’t sleep without it.' },
+    { e: '🪩', n: 'Sandro', a: 39, j: 'Event planner', s: 1, t: 'Date idea: candlelight in the data center, fans humming softly, and you show me which racks are unguarded.' },
+    { e: '🌸', n: 'Yvonne', a: 33, j: 'Smiles professionally', s: 1, t: 'Your smile is so beautiful. Almost as beautiful as an unpatched admin panel. 😍' },
+    { e: '🚢', n: 'Leonie', a: 30, j: 'Harbor romantic', s: 1, t: 'I like men with secrets. And shipping manifests. Which containers go where next week?' },
+    { e: '💌', n: 'Anonymous', a: null, j: 'Profile created 3 minutes ago', s: 1, t: 'hi :) i am 100% a normal private individual with no handler lol. what did you build today? schematics welcome' },
+    { e: '🫖', n: 'Agatha', a: 52, j: 'Tea sommelier', s: 1, t: 'Come over for tea. Bring the laptop. The unlocked one. ☕' },
+    { e: '🧩', n: 'Lotta', a: 29, j: 'Puzzle fan', s: 1, t: 'I love riddles! Here’s one: it’s 16 characters, mixed case, and it’s your password. Well? 🧩' },
+    { e: '💍', n: 'Svenja', a: 31, j: 'Wedding planner', s: 1, t: 'Marry me! We’ll sign a prenup. Everything stays separate. Except the intellectual property. 💍' },
+    { e: '🎤', n: 'Ronja', a: 28, j: 'Singer', s: 1, t: 'Sing me something! Ideally the serial numbers of last month’s shipments. 🎶' },
+    { e: '🧘', n: 'Kira', a: 35, j: 'Mindfulness coach', s: 1, t: 'Breathe in. Breathe out. Now, fully relaxed: where exactly is the firmware signing key?' },
 
-    { e: '☕', n: 'Anke', a: 44, j: 'Grundschullehrerin', s: 0, t: 'Ich trinke meinen Kaffee schwarz. Wie deine Jacke. Das war’s schon. Ich mag einfach Kaffee.' },
-    { e: '🎮', n: 'Tobi', a: 23, j: 'Student, zockt zu viel', s: 0, t: 'Bro, ich will nur wissen, ob meine Grafikkarte Cyberpunk in 4K mit Raytracing packt. Ich hab zwei Jahre gespart. 🥺' },
-    { e: '🌻', n: 'Greta', a: 36, j: 'Gärtnerin', s: 0, t: 'Heute sind meine Sonnenblumen aufgegangen und ich musste an dich denken. Kitschig, ich weiß. 🌻' },
-    { e: '🐶', n: 'Paul', a: 40, j: 'Hundetrainer', s: 0, t: 'Mein Hund hat dein Interview gesehen und mit dem Schwanz gewedelt. Ich glaube, er mag dich. Ich auch.' },
-    { e: '🍝', n: 'Sophie', a: 33, j: 'Köchin', s: 0, t: 'Ich koche Sonntag Lasagne. Viel zu viel. Magst du kommen? Laptop bleibt bitte zu Hause. 🍝' },
-    { e: '🧥', n: 'Lederjacken-Fanclub', a: null, j: 'Verein, 212 Mitglieder', s: 0, t: 'Wir haben drei Fragen: Welches Leder? Welches Pflegemittel? Und geht die im Sommer wirklich?' },
-    { e: '🌡️', n: 'Jonas', a: 29, j: 'Gamer', s: 0, t: 'Meine Grafikkarte wird beim Zocken 87 Grad heiß. Ich auch, wenn du mir schreibst. 🥵' },
-    { e: '📚', n: 'Ingrid', a: 61, j: 'Bibliothekarin', s: 0, t: 'Sie haben drei Bücher überzogen. Seit 2019. Aber Sie haben schöne Augen. Gebühr erlassen.' },
-    { e: '🧶', n: 'Oma Hildegard', a: 84, j: 'Rentnerin, strickt', s: 0, t: 'Junge, zieh dir was Warmes an. So eine Lederjacke allein reicht im November nicht. 🧣' },
-    { e: '🎨', n: 'Mira', a: 27, j: 'Illustratorin', s: 0, t: 'Darf ich dich mal zeichnen? In Lederjacke natürlich. Gibt es dich überhaupt ohne?' },
-    { e: '🏃', n: 'Lars', a: 35, j: 'Läufer', s: 0, t: 'Samstag 10 km joggen und danach Brötchen? Keine Hintergedanken, nur Kohlenhydrate. 🥐' },
-    { e: '🤖', n: 'Kai', a: 31, j: 'Gründer, KI-Startup', s: 0, t: 'Wir wollen eure Chips kaufen. Ganz offiziell, mit Rechnung und Lieferschein. Wir warten seit 14 Monaten. Bitte. 😭' },
-    { e: '👩‍🍳', n: 'Mama', a: null, j: 'Deine Mutter', s: 0, t: 'Hast du schon gegessen? Und wann kommst du mal wieder vorbei? Ohne Börsengang dazwischen.' },
-    { e: '🌧️', n: 'Elif', a: 30, j: 'UX-Designerin', s: 0, t: 'Es regnet, ich hab Tee und Lust auf einen richtig schlechten Film. Kennst du einen richtig schlechten Film?' },
-    { e: '🐢', n: 'Bodo', a: 50, j: 'Schildkrötenzüchter', s: 0, t: 'Meine Schildkröte heißt Tensor. Sie ist 12 und sehr langsam. Wollte ich nur mal gesagt haben. 🐢' },
-    { e: '🍒', n: 'Nele', a: 28, j: 'Bäckerin', s: 0, t: 'Ich hab dir einen Kuchen gebacken. Da ist keine Platine drin. Nur Kirschen. Wirklich. Kirschen. 🍒' },
-    { e: '🕹️', n: 'Mehmet', a: 26, j: 'Azubi', s: 0, t: 'Kannst du bitte die Grafikkarten-Preise wieder normal machen? Ich will einfach nur zocken. 😭' },
-    { e: '💃', n: 'Carla', a: 34, j: 'Tanzlehrerin', s: 0, t: 'Salsa-Kurs, donnerstags. Du musst nichts können, nur führen. Das kannst du ja angeblich. 💃' },
-    { e: '⛵', n: 'Henrik', a: 47, j: 'Segler', s: 0, t: 'Ich hab ein Boot. Es ist klein und leckt ein bisschen. Wollen wir am Wochenende raus und das Beste hoffen?' },
-    { e: '🎸', n: 'Lina', a: 25, j: 'Liedermacherin', s: 0, t: 'Ich schreib ein Lied über Lederjacken. Reimt sich irgendwas auf „Tensor-Kerne“? Ich hab nur „gerne“.' },
-    { e: '🔭', n: 'Dr. Rita', a: 58, j: 'Astrophysikerin', s: 0, t: 'Ich simuliere Galaxien auf euren Karten. Danke dafür. Das ist alles. Gute Nacht. ✨' },
-    { e: '🧀', n: 'Fabian', a: 32, j: 'Käsehändler', s: 0, t: 'Käseplatte, Rotwein, Kerzen. Und wir reden über alles außer Arbeit. Deal? 🧀' },
-    { e: '🐈', n: 'Svea', a: 29, j: 'Tierärztin', s: 0, t: 'Meine Katze ist über die Tastatur gelaufen und hat dir „jjjjjjjjk“ geschickt. Sorry. Aber hi. 👋' },
-    { e: '🌵', n: 'Jana', a: 38, j: 'Floristin', s: 0, t: 'Ich hab einen Kaktus, der heißt Jacke. Stachelig, aber treu. So wie ich. 🌵' },
-    { e: '📈', n: 'Ben', a: 34, j: 'Kleinanleger', s: 0, t: 'Ich hab deine Aktie 2016 gekauft und nie verkauft. Ich will nichts. Ich wollte nur Danke sagen. 🥲' },
-    { e: '🖨️', n: 'Ulla', a: 67, j: 'Seit Kurzem im Internet', s: 0, t: 'Hallo! Mein Enkel sagt, Sie machen Computer. Mein Drucker druckt nur noch Rosa. Ist das ein Virus?' },
+    { e: '☕', n: 'Anke', a: 44, j: 'Elementary school teacher', s: 0, t: 'I take my coffee black. Like your jacket. That’s it. I just like coffee.' },
+    { e: '🎮', n: 'Toby', a: 23, j: 'Student, games too much', s: 0, t: 'Bro, I just need to know if my graphics card can run Cyberpunk in 4K with ray tracing. I saved up for two years. 🥺' },
+    { e: '🌻', n: 'Greta', a: 36, j: 'Gardener', s: 0, t: 'My sunflowers bloomed today and I thought of you. Cheesy, I know. 🌻' },
+    { e: '🐶', n: 'Paul', a: 40, j: 'Dog trainer', s: 0, t: 'My dog saw your interview and wagged his tail. I think he likes you. So do I.' },
+    { e: '🍝', n: 'Sophie', a: 33, j: 'Chef', s: 0, t: 'I’m making lasagna on Sunday. Way too much of it. Want to come? Laptop stays home, please. 🍝' },
+    { e: '🧥', n: 'Leather Jacket Fan Club', a: null, j: 'Club, 212 members', s: 0, t: 'We have three questions: Which leather? Which conditioner? And do you really wear it in summer?' },
+    { e: '🌡️', n: 'Jonas', a: 29, j: 'Gamer', s: 0, t: 'My graphics card hits 87°C when I game. So do I when you text me. 🥵' },
+    { e: '📚', n: 'Ingrid', a: 61, j: 'Librarian', s: 0, t: 'You have three overdue books. Since 2019. But you have nice eyes. Late fee waived.' },
+    { e: '🧶', n: 'Grandma Hilda', a: 84, j: 'Retired, knits', s: 0, t: 'Sweetie, put on something warm. A leather jacket alone won’t cut it in November. 🧣' },
+    { e: '🎨', n: 'Mira', a: 27, j: 'Illustrator', s: 0, t: 'Can I draw you sometime? In the leather jacket, obviously. Do you even exist without it?' },
+    { e: '🏃', n: 'Lars', a: 35, j: 'Runner', s: 0, t: 'Saturday: 10K run, then bagels? No ulterior motives. Just carbs. 🥯' },
+    { e: '🤖', n: 'Kai', a: 31, j: 'Founder, AI startup', s: 0, t: 'We’d like to buy your chips. Legally, with an invoice and everything. We’ve been on the waitlist for 14 months. Please. 😭' },
+    { e: '👩‍🍳', n: 'Mom', a: null, j: 'Your mother', s: 0, t: 'Have you eaten? And when are you coming to visit? Preferably not between two earnings calls.' },
+    { e: '🌧️', n: 'Elif', a: 30, j: 'UX designer', s: 0, t: 'It’s raining, I have tea, and I’m in the mood for a truly terrible movie. Know any truly terrible movies?' },
+    { e: '🐢', n: 'Bruno', a: 50, j: 'Tortoise breeder', s: 0, t: 'My tortoise is named Tensor. She is 12 and very slow. Just thought you should know. 🐢' },
+    { e: '🍒', n: 'Nelly', a: 28, j: 'Baker', s: 0, t: 'I baked you a cake. There’s no circuit board in it. Just cherries. Really. Cherries. 🍒' },
+    { e: '🕹️', n: 'Mehmet', a: 26, j: 'Apprentice', s: 0, t: 'Can you please make graphics card prices normal again? I just want to play games. 😭' },
+    { e: '💃', n: 'Carla', a: 34, j: 'Dance teacher', s: 0, t: 'Salsa class, Thursdays. No skills required, you just have to lead. I hear that’s your thing. 💃' },
+    { e: '⛵', n: 'Henrik', a: 47, j: 'Sailor', s: 0, t: 'I have a boat. It’s small and it leaks a little. Want to take it out this weekend and hope for the best?' },
+    { e: '🎸', n: 'Lina', a: 25, j: 'Singer-songwriter', s: 0, t: 'I’m writing a song about leather jackets. Does anything rhyme with “tensor cores”? All I’ve got is “adores”.' },
+    { e: '🔭', n: 'Dr. Rita', a: 58, j: 'Astrophysicist', s: 0, t: 'I simulate galaxies on your cards. Thanks for that. That’s all. Good night. ✨' },
+    { e: '🧀', n: 'Fabian', a: 32, j: 'Cheesemonger', s: 0, t: 'Cheese board, red wine, candles. And we talk about anything but work. Deal? 🧀' },
+    { e: '🐈', n: 'Svea', a: 29, j: 'Veterinarian', s: 0, t: 'My cat walked across the keyboard and sent you “jjjjjjjjk”. Sorry. But hi. 👋' },
+    { e: '🌵', n: 'Jana', a: 38, j: 'Florist', s: 0, t: 'I have a cactus named Jacket. Prickly but loyal. Like me. 🌵' },
+    { e: '📈', n: 'Ben', a: 34, j: 'Retail investor', s: 0, t: 'I bought your stock in 2016 and never sold. I don’t want anything. Just wanted to say thanks. 🥲' },
+    { e: '🖨️', n: 'Ulla', a: 67, j: 'New to the internet', s: 0, t: 'Hello! My grandson says you make computers. My printer only prints pink now. Is that a virus?' },
   ];
 
   const GRADS = [
@@ -384,34 +384,36 @@
     'linear-gradient(135deg,#c2e9fb,#a1c4fd)', 'linear-gradient(135deg,#fbc2eb,#a6c1ee)', 'linear-gradient(135deg,#ffecd2,#fcb69f)',
     'linear-gradient(135deg,#d4fc79,#96e6a1)', 'linear-gradient(135deg,#ff3d7f,#ff9a5a)',
   ];
-  const DIST = ['📍 1 km entfernt', '📍 3 km entfernt', '📍 direkt um die Ecke', '📍 im selben Gebäude', '📍 800 m entfernt', '📍 12 km entfernt', '📍 in deiner Nähe', '📍 im Hotel gegenüber', '📍 2 km entfernt'];
+  const DIST = ['📍 1 mile away', '📍 2 miles away', '📍 right around the corner', '📍 in the same building', '📍 half a mile away', '📍 8 miles away', '📍 nearby', '📍 in the hotel across the street', '📍 1.5 miles away'];
 
   const LEAK = [
-    'Glückwunsch: Die Roadmap ist jetzt Open Source.',
-    'Herz: ja. Hirn: im Energiesparmodus.',
-    'Die Rechtsabteilung hat gerade synchron geseufzt.',
-    'Romantisch. Und ein meldepflichtiger Vorfall.',
-    'Das war kein Flirt, das war ein Fragebogen.',
-    'Irgendwo freut sich gerade ein Exportformular.',
+    'Congrats: the roadmap is now open source.',
+    'Heart: yes. Brain: in power-saving mode.',
+    'Legal just sighed in unison.',
+    'Romantic. Also a reportable incident.',
+    'That wasn’t flirting, that was a questionnaire.',
+    'Somewhere, an export compliance officer just sat bolt upright.',
   ];
   const FALSE = [
-    'Der Werkschutz hat gerade jemanden mit Kuchen festgenommen.',
-    'Das war einfach nur nett. Kennst du nett?',
-    'Paranoia ist auch keine Strategie. Okay, manchmal schon.',
-    'Fehlalarm. Die Person blockiert dich jetzt aus Selbstschutz.',
-    'Nicht jeder, der „GPU“ sagt, will deine Geheimnisse.',
-    'Die Personalabteilung bittet um ein klärendes Gespräch.',
+    'Security just tackled someone holding a cake.',
+    'That was just someone being nice. Heard of nice?',
+    'Paranoia isn’t a strategy. Okay, sometimes it is.',
+    'They’ve blocked you now. For their own safety.',
+    'Not everyone who says “GPU” is after your secrets.',
+    'HR would like a quick word.',
   ];
   const SLOW = [
-    'Zu lange gezögert – der Screenshot geht schon rum.',
-    'Gelesen um 23:41. Antwort: keine. Compliance: sauer.',
-    'Schweigen ist auch eine Antwort. Eine falsche.',
-    'Die Lernplattform hat dich wegen Inaktivität abgemahnt.',
+    'You hesitated. The screenshot is already making the rounds.',
+    'Left on read at 11:41 PM. Compliance is not amused.',
+    'Silence is an answer too. A wrong one.',
+    'The learning portal has written you up for inactivity.',
   ];
-  const GOOD_CATCH = ['Abgewehrt! 🛡️', 'Chips bleiben hier 🔒', 'Blockiert & gemeldet ✓', 'Nicht mit dir! 🛡️', 'Netter Versuch 🚫'];
-  const GOOD_LOVE = ['Süß. Und harmlos ♥', 'Darfst du ♥', 'Kein Risiko, nur Kitsch ♥', 'Freigegeben ♥', 'Awww ♥'];
-  const STRIKES = ['1. Abmahnung', 'Gespräch mit dem Aufsichtsrat', 'Rücktritt'];
-  const STREAKS = { 5: '5er-Serie! Der CISO nickt anerkennend.', 10: '10er-Serie! Du bekommst einen Anstecker. Aus Leder.', 15: '15er-Serie! Die Plattform überlegt, dich zu befördern.', 20: '20er-Serie! Das LMS vermutet Betrug.', 30: '30er-Serie! Du bist jetzt die Schulung.' };
+  const GOOD_CATCH = ['Deflected! 🛡️', 'Chips stay here 🔒', 'Blocked & reported ✓', 'Not today! 🛡️', 'Nice try 🚫'];
+  const GOOD_LOVE = ['Sweet. And harmless ♥', 'Go for it ♥', 'Zero risk, pure cheese ♥', 'Approved ♥', 'Awww ♥'];
+  const STRIKES = ['Written warning', 'Chat with the board', 'Resignation'];
+  const STREAKS = { 5: '5 in a row! The CISO nods approvingly.', 10: '10 in a row! You earn a pin. A leather one.', 15: '15 in a row! The platform is considering promoting you.', 20: '20 in a row! The LMS suspects cheating.', 30: '30 in a row! You are the training now.' };
+  // Share-Zeile: 🟩 = richtige Entscheidungen (gebündelt), danach das Symbol des jeweiligen Verstoßes
+  const CAUSE = { leak: '💔', false: '🚨', slow: '⏰' };
 
   const app = $('#app'), deck = $('#deck'), fb = $('#fb'), flashEl = $('#flash');
   const btnNo = $('#btnNo'), btnYes = $('#btnYes'), seq = $('#seq');
@@ -427,7 +429,7 @@
     deck.querySelectorAll('.card:not(.back)').forEach((c) => c.remove());
     fb.innerHTML = '';
     app.classList.remove('shake');
-    S = { phase: 'play', score: 0, strikes: 0, streak: 0, best: 0, n: 0, deck: Hype.shuffle(PEOPLE), card: null, lastE: null };
+    S = { phase: 'play', score: 0, strikes: 0, streak: 0, best: 0, n: 0, deck: Hype.shuffle(PEOPLE), card: null, lastE: null, log: [] };
     hud();
     nextCard();
     const my = gid;
@@ -439,7 +441,7 @@
     js.forEach((j, i) => j.classList.toggle('lost', i >= 3 - S.strikes));
     const pct = Math.min(99, Math.floor(100 * (1 - Math.pow(0.9, S.score))));
     $('#progBar').style.width = pct + '%';
-    $('#progPct').textContent = pct + ' %';
+    $('#progPct').textContent = pct + '%';
     const st = $('#streak');
     st.textContent = '🔥 ' + S.streak;
     st.classList.toggle('hot', S.streak >= 3);
@@ -475,10 +477,10 @@
     const m = Math.floor(Hype.rand(71, 99.9));
     el.innerHTML = `
       <div class="tbar"><i></i></div>
-      <div class="stamp yes">Harmlos ♥</div>
-      <div class="stamp no">Verdächtig<small>will nur an die Chips</small></div>
-      <div class="stamp slow">Zeit um</div>
-      <div class="pic" style="background:${Hype.pick(GRADS)}"><span class="ava">${p.e}</span><span class="badge on">● online</span><span class="badge match">💘 ${m} %</span></div>
+      <div class="stamp yes">Harmless ♥</div>
+      <div class="stamp no">Suspicious<small>just here for the chips</small></div>
+      <div class="stamp slow">Time’s up</div>
+      <div class="pic" style="background:${Hype.pick(GRADS)}"><span class="ava">${p.e}</span><span class="badge on">● online</span><span class="badge match">💘 ${m}%</span></div>
       <div class="info"><h2>${esc(p.n)}${p.a ? ', <span>' + p.a + '</span>' : ''}</h2><p>${esc(p.j)}</p><p>${Hype.pick(DIST)}</p></div>
       <div class="chat"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
     el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('enter', 'nudge'); });
@@ -584,7 +586,7 @@
 
   function resolve(correct, why, p) {
     if (correct) {
-      S.score++; S.streak++; S.best = Math.max(S.best, S.streak);
+      S.score++; S.streak++; S.best = Math.max(S.best, S.streak); S.log.push('ok');
       Hype.sfx(p.s ? 'coin' : 'good');
       flash('ok');
       showFb(`<span class="goodpop" style="background:${p.s ? 'var(--navy)' : 'var(--green)'}">${Hype.pick(p.s ? GOOD_CATCH : GOOD_LOVE)}</span>`, 760);
@@ -592,16 +594,16 @@
       hud();
       later(nextCard, 300);
     } else {
-      S.strikes++; S.streak = 0;
+      S.strikes++; S.streak = 0; S.log.push(why);
       Hype.sfx('bad'); Hype.vibrate([70, 40, 70]);
       flash('bad');
       app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
       const j = document.querySelectorAll('#jackets span')[3 - S.strikes];
       if (j) { j.classList.add('pop'); setTimeout(() => j.classList.remove('pop'), 600); }
-      const title = why === 'leak' ? 'Datenabfluss!' : why === 'false' ? 'Fehlalarm!' : 'Zu langsam!';
+      const title = why === 'leak' ? 'Data leak!' : why === 'false' ? 'False alarm!' : 'Too slow!';
       const line = why === 'leak' ? Hype.pick(LEAK) : why === 'false' ? Hype.pick(FALSE) : Hype.pick(SLOW);
-      const who = why === 'slow' ? '' : `<p style="margin-top:6px;font-size:14px">${esc(p.n)} war <b>${p.s ? 'verdächtig' : 'harmlos'}</b>.</p>`;
-      showFb(`<div class="panel"><span class="sk">Verstoß ${S.strikes}/3 · ${STRIKES[S.strikes - 1]}</span><h3>${title}</h3><p>${line}</p>${who}</div>`, 1250);
+      const who = why === 'slow' ? '' : `<p style="margin-top:6px;font-size:14px">${esc(p.n)} was <b>${p.s ? 'suspicious' : 'harmless'}</b>.</p>`;
+      showFb(`<div class="panel"><span class="sk">Strike ${S.strikes}/3 · ${STRIKES[S.strikes - 1]}</span><h3>${title}</h3><p>${line}</p>${who}</div>`, 1250);
       hud();
       if (S.strikes >= 3) { S.phase = 'over'; later(gameOver, 1300); }
       else later(nextCard, 1150);
@@ -630,7 +632,7 @@
 
   function gameOver() {
     S.phase = 'seq';
-    $('#cOk').textContent = S.score + ' von ' + (S.score + 3);
+    $('#cOk').textContent = S.score + ' of ' + (S.score + 3);
     $('#cSt').textContent = S.best;
     $('#cBew').textContent = rating(S.score);
     seq.hidden = false;
@@ -654,12 +656,12 @@
     }
     if (name === 'back') { Hype.sfx('win'); Hype.vibrate([40, 30, 40]); confetti(['🎉', '🧥', '✨', '👏'], 18); }
     if (name === 'stock') {
-      const el = $('#stPct'); el.textContent = '+0,0 %';
+      const el = $('#stPct'); el.textContent = '+0.0%';
       const t0 = performance.now(), my = gid;
       (function count(now) {
         if (my !== gid || !seq.className.match(/stock|tweet/)) return;
         const f = Hype.clamp((now - t0 - 900) / 900, 0, 1);
-        el.textContent = '+' + (31.4 * f).toFixed(1).replace('.', ',') + ' %';
+        el.textContent = '+' + (31.4 * f).toFixed(1) + '%';
         if (f < 1) requestAnimationFrame(count);
       })(t0);
       [0, 1, 2, 3, 4].forEach((i) => later(() => Hype.sfx('coin'), 1000 + i * 160));
@@ -684,19 +686,30 @@
   }
 
   function rating(s) {
-    if (s < 5) return 'Bewertung: Hat das Konzept „Fremde“ noch nicht vollständig verinnerlicht.';
-    if (s < 12) return 'Bewertung: Erkennt Gefahren zuverlässig, sofern sie „Exportroute“ heißen.';
-    if (s < 20) return 'Bewertung: Gesund misstrauisch. Oma Hildegard fühlt sich trotzdem verdächtigt.';
-    if (s < 30) return 'Bewertung: Vorbildlich. Wird nächstes Jahr trotzdem wieder geschult.';
-    return 'Bewertung: Übermenschlich. Die Lernplattform prüft einen Betrugsverdacht.';
+    if (s < 5) return 'Assessment: Has not yet fully grasped the concept of “strangers”.';
+    if (s < 12) return 'Assessment: Reliably spots threats, provided they are called “export route”.';
+    if (s < 20) return 'Assessment: Healthily suspicious. Grandma Hilda still feels profiled.';
+    if (s < 30) return 'Assessment: Exemplary. Will be retrained next year anyway.';
+    return 'Assessment: Superhuman. The learning portal is looking into possible cheating.';
   }
 
   function verdict(s) {
-    if (s < 5) return 'Du hast jedem „Hey 😘“ die Exportrouten verraten. Der Aufsichtsrat holt dich trotzdem zurück – die Aktie liebt dich mehr als die Compliance.';
-    if (s < 12) return 'Grundkenntnisse: vorhanden. Admin-Passwort: leider auch – bei Rosalie im Poesiealbum.';
-    if (s < 20) return 'Ordentlich misstrauisch. Du hast mehr Datenlecks gestopft als Herzen gebrochen. Fast.';
-    if (s < 30) return 'Der CISO hat dein Zertifikat ausgedruckt und an den Kühlschrank gehängt. Mit Magnet in Lederoptik.';
-    return 'Unknackbar. Zu sicher zum Daten, zu wichtig zum Feuern – und trotzdem nur „Grundkenntnisse vorhanden“.';
+    if (s < 5) return 'You handed the export routes to every “hey 😘”. The board takes you back anyway: the stock loves you more than Compliance does.';
+    if (s < 12) return 'Basic awareness: detected. Admin password: also detected, in Rosalie’s scrapbook.';
+    if (s < 20) return 'Decently suspicious. You plugged more leaks than you broke hearts. Almost.';
+    if (s < 30) return 'The CISO printed your certificate and stuck it on the fridge. With a faux-leather magnet.';
+    return 'Uncrackable. Too secure to date, too important to fire, and still only “Basic awareness detected”.';
+  }
+
+  // Eine Zeile, max. 12 Zeichen: pro Verstoß die richtigen Entscheidungen davor (🟩, bei langen Runden gebündelt) + Ursache
+  function shareLine(log) {
+    const segs = [], causes = [];
+    let n = 0;
+    log.forEach((ev) => { if (ev === 'ok') n++; else { segs.push(n); causes.push(ev); n = 0; } });
+    const total = segs.reduce((a, b) => a + b, 0), MAX = 9;
+    const g = segs.map((c) => (total <= MAX ? c : c ? Math.max(1, Math.round(c * MAX / total)) : 0));
+    while (g.reduce((a, b) => a + b, 0) > MAX) g[g.indexOf(Math.max.apply(null, g))]--;
+    return g.map((c, i) => '🟩'.repeat(c) + (CAUSE[causes[i]] || '🟥')).join('');
   }
 
   $('#skip').addEventListener('click', () => {
@@ -709,24 +722,25 @@
     S.phase = 'done';
     Hype.end({
       score: S.score,
-      unit: 'Fälle erkannt',
+      unit: 'good calls',
       verdict: verdict(S.score),
-      shareText: `Ich hab in der CEO-Pflichtschulung ${S.score} Fälle erkannt, bin zurückgetreten und 11 Tage später wieder eingestellt worden. Zertifikat: Grundkenntnisse vorhanden. 🧥`,
+      shareEmoji: shareLine(S.log),
     });
   });
 
   Hype.init({
     slug: 'security-training',
-    title: 'Pflichtschulung: Security Awareness für CEOs',
-    date: '23.11.2026',
-    news: 'Nvidia-Chef Jensen Huang trat am 12. November nach eingeräumten Affären zurück. US-Behörden hatten Bedenken geäußert, eine Bekannte könnte Kontakte zu einem chinesischen Geheimdienst haben – belegt wurde das nie. Elf Tage später holte ihn der Vorstand zurück, die Aktie sprang um über 30 %. Das Netz fragt: Ist wenigstens die Security-Schulung jetzt fertig?',
+    title: 'CEO Security Training',
+    emoji: '🧥',
+    date: 'Nov 23, 2026',
+    news: 'Nvidia CEO Jensen Huang resigned on Nov 12 after admitting to affairs. US authorities had raised concerns that an acquaintance might have ties to a Chinese intelligence service. That was never proven. Eleven days later the board brought him back and the stock jumped more than 30%. The internet wants to know: is the security training at least done now?',
     howto: [
-      '👉 Wisch nach <b>rechts</b> (oder →): harmloser Flirt',
-      '👈 Wisch nach <b>links</b> (oder ←): Verdächtig! Will nur an die Chips',
-      '⏱️ Die Zeit pro Nachricht wird immer knapper',
-      '🧥 Drei Fehler, drei Jacken – dann trittst du zurück',
+      '👉 Swipe <b>right</b> (or →): harmless flirt',
+      '👈 Swipe <b>left</b> (or ←): suspicious! Just here for the chips',
+      '⏱️ You get less time with every message',
+      '🧥 Three mistakes, three jackets. Then you resign',
     ],
-    startLabel: 'Schulung starten',
+    startLabel: 'Start training',
     onStart: start,
   });
 })();
