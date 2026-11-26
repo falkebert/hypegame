@@ -357,8 +357,8 @@ function botSay(text) {
   const b = document.createElement('div');
   b.className = 'bub bot pop'; b.textContent = text;
   elQuips.appendChild(b);
-  const all = elQuips.querySelectorAll('.bub');
-  if (all.length > 2) all[0].remove();
+  const all = elQuips.querySelectorAll('.bub'), keep = elQuips.clientHeight < 130 ? 1 : 2;   // small phones: one bubble at a time
+  for (let i = 0; i < all.length - keep; i++) all[i].remove();
   later(() => { b.classList.add('out'); later(() => b.remove(), 420); }, 3600);
 }
 function floatOnTrack(text, at, color) {
@@ -467,7 +467,7 @@ function step(dt, now) {
     // finger on the glass at low speed: the count follows the finger (see pointermove);
     // a finger that rests lets the drum drop into the nearest whole number
     s.v = 0; s.target = null;
-    if (bf >= 1) { const d = Math.round(s.count) - s.count; s.count += Math.abs(d) < 0.004 ? d : d * (1 - Math.exp(-SETTLE_RATE * 0.6 * dt)); }
+    if (now - ptr.samples[ptr.samples.length - 1].t > 160) { const d = Math.round(s.count) - s.count; s.count += Math.abs(d) < 0.004 ? d : d * (1 - Math.exp(-SETTLE_RATE * 0.6 * dt)); }
   } else if (av >= SNAP_V) {
     moving = true; s.target = null;
     s.count += s.v * dt;
@@ -1004,6 +1004,7 @@ addEventListener('blur', () => { keys.up = keys.down = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { whirr(0); keys.up = keys.down = false; } });
 addEventListener('resize', layout);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout).catch(() => {});
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', layout);
 
 reset();
 layout();

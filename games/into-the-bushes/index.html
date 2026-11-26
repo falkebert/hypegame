@@ -28,6 +28,7 @@
 const ROUND_SECONDS = 60;        // length of the ceremony
 const GATE_FT = 300;             // distance of the garden gate; reaching it ends the round early
 const BONUS_FT_PER_SEC = 4;      // escaped: every second left on the clock is worth this many feet
+const FEATHER_BONUS_FT = 20;     // escaped: every strike you did not use is worth this many feet
 const PX_PER_FT = 9;             // scroll scale (visual only)
 const SPEED_MIN = 4;             // ft/s at the move threshold
 const SPEED_MAX = 13;            // ft/s at full speed
@@ -78,7 +79,8 @@ const FAKEOUT_STARE = 0.9;       // s the snap-back stare lasts
 const SUSPICION_FILL = 2.6;      // per second at energy 0.5 (×(0.5+energy)); full meter = one strike
 const SUSPICION_DRAIN = 0.07;    // per second while nobody looks
 const MAX_STRIKES = 3;
-const STRIKE_STUN = 1.4;         // s Feathers is exposed and cannot move after a strike
+const STRIKE_STUN = 2.4;         // s after a strike in which everybody stares at the hedge and Feathers cannot move
+const STRIKE_POP_SECONDS = 1.0;  // s of that during which he is visibly popped out of the hedge
 
 // --- extras ---
 const CORN_FIRST_FT = 24;        // first corn pile
@@ -370,9 +372,8 @@ function updWatcher(w, dt) {
 function strike() {
   st.strikes++; st.suspicion = 0; st.stun = STRIKE_STUN; st.pop = 1; st.shake = 1; st.gust = 0; st.gustAt = -1;
   if (st.ev) st.ev.hit = true;
-  for (const w of st.watchers) {
-    if (w.state === 'stare' || w.state === 'fake') { w.state = 'alert'; w.timer = STRIKE_STUN - 0.35; }
-    else if (w.state === 'wait' || w.state === 'tele') { w.state = 'back'; }
+  for (const w of st.watchers) {                      // a gobble turns every head
+    if (w.arrived && w.enter <= 0) { w.state = 'alert'; w.timer = STRIKE_STUN - 0.35; }
     w.willFake = false;
   }
   sfxGobble(); Hype.vibrate([60, 40, 120]);
@@ -388,7 +389,7 @@ function endRound(kind) {
   st.phase = 'end'; st.endKind = kind; st.endT = END_SECONDS;
   st.left = Math.max(0, ROUND_SECONDS - st.t);
   st.finalFt = Math.min(GATE_FT, Math.floor(st.dist));
-  st.bonus = kind === 'escaped' ? Math.round(st.left * BONUS_FT_PER_SEC) : 0;
+  st.bonus = kind === 'escaped' ? Math.round(st.left * BONUS_FT_PER_SEC) + (MAX_STRIKES - st.strikes) * FEATHER_BONUS_FT : 0;
   if (st.ev) { st.log.push(st.ev.hit ? 'hit' : 'ok'); st.ev = null; }
   st.gust = 0; setNoise(0, 0);
   if (kind === 'caught') { Hype.sfx('lose'); st.pops.length = 0; }
@@ -418,7 +419,8 @@ function finish() {
   let score = ft, verdict;
   if (kind === 'escaped') {
     score = GATE_FT + st.bonus;
-    verdict = `Free bird. Technically still pardoned. Out the gate with ${Math.round(st.left)}s to spare (+${st.bonus} ft).`;
+    const keep = MAX_STRIKES - st.strikes;
+    verdict = `Free bird. Technically still pardoned. Out the gate with ${Math.round(st.left)}s to spare and ${keep === MAX_STRIKES ? 'every tail feather' : keep + ' tail feather' + (keep === 1 ? '' : 's')} intact (+${st.bonus} ft).`;
   } else if (kind === 'caught') verdict = `Caught at ${ft} ft. Pardoned anyway. Enjoy Texas A&amp;M.`;
   else verdict = ft < 15
     ? `Ceremony over. You moved ${ft} ft. Pardoned anyway. An excellent bush.`
@@ -438,7 +440,7 @@ function update(dt, target) {
   st.pops = st.pops.filter((p) => p.life > 0);
   st.shake = Math.max(0, st.shake - dt * 3.2);
   st.flash = Math.max(0, st.flash - dt * 4);
-  st.pop = Math.max(0, st.pop - dt / STRIKE_STUN);
+  st.pop = Math.max(0, st.pop - dt / STRIKE_POP_SECONDS);
   if (st.bubble) { st.bubble.t -= dt; if (st.bubble.t <= 0) st.bubble = null; }
 
   if (st.phase === 'end') {
@@ -476,7 +478,7 @@ function update(dt, target) {
     const ramp = clamp((st.t - SAFE_SECONDS) / RAMP_SECONDS, 0, 1);
     st.nextEvAt = st.t + lerp(GAP_START, GAP_END, ramp) * rand(0.75, 1.25);
   }
-  const alertState = st.watchers.some((w) => w.state === 'tele' || w.state === 'stare' || w.state === 'fake');
+  const alertState = st.watchers.some((w) => w.state === 'tele' || w.state === 'stare' || w.state === 'fake' || w.state === 'alert');
   const watched = st.watchers.some((w) => w.state === 'stare' && w.grace <= 0);
 
   // gust: wind covers the rustling, then dies while they are still looking
@@ -690,7 +692,7 @@ function drawWatcher(w, time) {
   if (!w.arrived) return;
   const baseY = L.hedgeTop + 18;
   let jump = 0;
-  if (w.state === 'alert') jump = -Math.abs(Math.sin(time * 15)) * 9;
+  if (w.state === 'alert' && w.timer > STRIKE_STUN - 1.1) jump = -Math.abs(Math.sin(time * 15)) * 9;
   if (w.snap > 0) jump -= w.snap * 12;
   const bob = Math.sin(st.walk * 0.9 + w.ph) * 2.4 * Math.max(st.move, w.enter > 0 ? 1 : 0) + Math.sin(time * 2.1 + w.ph) * 1.1;
   const c = Math.cos(w.f * Math.PI), front = c < 0;
@@ -999,6 +1001,10 @@ function drawUI(time, scheme) {
       txt('FREEZE', fx, top - 81, 16, stare ? '#fff' : C.ink);
     }
   }
+  if (st.phase === 'play' && st.stun > 0 && st.pop <= 0) {
+    const w = 138; ctx.fillStyle = 'rgba(42,28,18,0.88)'; rr(fx - w / 2, top - 96, w, 28, 14); ctx.fill();
+    txt('ACT NATURAL', fx, top - 81, 16, C.cream);
+  }
   if (st.gust > 0 && st.phase === 'play') {
     const dying = st.gust < 0.4, blink = dying ? (Math.sin(time * 40) > 0 ? 1 : 0.35) : 1, w = 176;
     ctx.globalAlpha = blink; ctx.fillStyle = dying ? '#ffd43b' : '#3f8a45'; rr(fx - w / 2 + 20, top - 100, w, 30, 15); ctx.fill();
@@ -1105,7 +1111,7 @@ Hype.init({
     '🦃 You are Feathers. <b>Wiggle to waddle</b>: shake the phone, scribble, wiggle the mouse or mash Space.',
     '👀 Somebody turns around? <b>Freeze.</b> Three gobbles and you’re netted.',
     '🌽 Corn is free feet. 🍃 Wind covers your rustling, until it doesn’t.',
-    '🚪 Garden gate at 300 ft. The ceremony runs 60 seconds.',
+    '🚪 Garden gate at 300 ft. The ceremony runs 60 seconds. Unused gobbles pay extra.',
   ],
   onStart: () => start(false),
 });
