@@ -387,7 +387,7 @@ function reset() {
     rate: 0, vSlow: 0, wob: 0, wobV: 0, fake: [0, 0, 0, 0, 0, 0], lamp: [0, 0, 0, 0, 0, 0], fdt: 0.016,
     zones, strikes: 0, overshoots: 0, over: false, overSaid: false, overT: 0, peak: 0, peakMax: 0,
     stillT: 0, charge: 0, glow: 0, msIdx: 0, lastTick: 0, lastBeep: 0, lastFling: 0, flingDir: 0, streak: 0,
-    maxV: 0, penAt: -1e9, ls: Math.log(PX_PER_NUM), hintGone: false, braking: false, last: performance.now(), ui: {},
+    maxV: 0, playT: 0, penAt: -1e9, ls: Math.log(PX_PER_NUM), hintGone: false, braking: false, last: performance.now(), ui: {},
   };
   Array.from(elQuips.querySelectorAll('.bub')).forEach((b) => b.remove()); elReact.hidden = true; elTyping.hidden = true;
   Array.from(elTrack.querySelectorAll('.float')).forEach((f) => f.remove());
@@ -537,7 +537,8 @@ function post(dt, now) {
   if (s.phase !== 'play') { s.glow += ((s.phase === 'won' ? 1 : 0) - s.glow) * Math.min(1, dt * 8); return; }
 
   s.maxV = Math.max(s.maxV, Math.abs(s.v));
-  if (!s.hintGone && (s.maxV > 900 || s.count > 300)) { s.hintGone = true; elHint.classList.add('gone'); }
+  if (s.started) s.playT += dt;
+  if (!s.hintGone && (s.maxV > 900 || s.count > 300 || s.playT > 2.5)) { s.hintGone = true; elHint.classList.add('gone'); }
 
   // milestones (only the latest one if several fly by in one frame)
   let said = null;
@@ -568,7 +569,7 @@ function post(dt, now) {
   }
 
   // landing: exactly on TARGET, standing still
-  const on = Math.round(s.count) === TARGET && Math.abs(s.v) < SNAP_V && (s.target == null || s.target === TARGET);
+  const on = Math.round(s.count) === TARGET && Math.abs(s.v) < SNAP_V && Math.abs(s.rate) < 1.2 && (s.target == null || s.target === TARGET);
   if (on) {
     s.stillT += dt;
     const stage = Math.min(3, Math.floor(s.stillT / WIN_HOLD * 3) + 1);
@@ -778,7 +779,11 @@ function drawTape() {
     c.fillStyle = 'rgba(234,223,195,' + a.toFixed(3) + ')';
     c.fillRect(0, y - 0.5, isMajor ? 30 : isMid ? 18 : 10, 1);
     if (n === TARGET) { c.fillStyle = '#ffb224'; c.fillText('100,000 🏁', 38, y + 12); }
-    else if (isMajor || (isMid && midLabel)) { c.fillStyle = 'rgba(234,223,195,' + (isMajor ? 0.5 : 0.32) + ')'; c.fillText(fmt(n), 38, y); }
+    else {
+      // every line of the list gets its number as soon as there is room for it
+      const la = isMajor ? 0.55 : isMid && midLabel ? 0.34 : 0.3 * smooth(22, 32, stepN * sc);
+      if (la > 0.02) { c.fillStyle = 'rgba(234,223,195,' + la.toFixed(3) + ')'; c.fillText(fmt(n), 38, y); }
+    }
   }
   // you are here
   c.fillStyle = s.count > TARGET + 0.5 ? '#ff4a3d' : '#ffb224';

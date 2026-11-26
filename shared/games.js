@@ -9,10 +9,10 @@ window.HYPE_GAMES = [
     chips:['Multi-touch','Keyboard'] },
 
   { slug:'into-the-bushes', title:'Into the Bushes', topic:'Turkey Pardon', date:'Nov 24, 2026', sort:'2026-11-24',
-    tagline:'You are Feathers. Wiggle to waddle, freeze when they look. Skip your own pardon.',
-    genre:'Stealth', emoji:'🦃', colors:['#16321f','#2f6b3a','#ff8a3d'],
-    newsQuery:'Trump turkey pardon Feathers ran into the bushes Freedom',
-    chips:['Motion sensor','Touch','Mouse','Keyboard'] },
+    tagline:'Feathers skipped his own pardon. Wiggle to waddle, freeze when they look.',
+    genre:'Red light, green light', emoji:'🦃', colors:['#173b22','#3f8a45','#f39a2e'],
+    newsQuery:'Feathers turkey pardon ran into the bushes White House',
+    chips:['Motion','Touch','Mouse','Keyboard'] },
 
   { slug:'security-training', title:'CEO Security Training', topic:'Nvidia', date:'Nov 23, 2026', sort:'2026-11-23',
     tagline:'Mandatory training, dating-app edition: harmless flirt, or just here for the chips?',
