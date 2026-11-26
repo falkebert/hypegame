@@ -422,7 +422,8 @@ function update(dt) {
   S.flash = Math.max(0, S.flash - dt * 1.8);
   S.inv = Math.max(0, S.inv - dt);
   S.glitch = Math.max(0, S.glitch - dt);
-  S.hint = Math.max(0, S.hint - dt);
+  const beat = S.escort && S.escort.intro;   // the reminder waits for the opening photo
+  if (!beat) S.hint = Math.max(0, S.hint - dt);
   S.pops = S.pops.filter((p) => (p.t += dt) < p.dur);
   S.parts = S.parts.filter((p) => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; p.r2 = (p.r2 || 0) + (p.vr || 0) * dt; return p.t < p.life; });
   if (S.thought) { S.thought.t += dt; if (S.thought.t > S.thought.dur) S.thought = null; }
@@ -926,7 +927,7 @@ function draw() {
   drawPhotoBeat();
   drawPops();
   drawThought();
-  if (S.phase === 'play' && S.hint > 0) {
+  if (S.phase === 'play' && S.hint > 0 && !(S.escort && S.escort.intro)) {
     ctx.globalAlpha = clamp(S.hint, 0, 1);
     ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const t = inputMode === 'touch' ? '👆 Tap = jump · Hold = belly slide' : 'Space = jump · Hold ↓ = belly slide';
@@ -983,7 +984,7 @@ function start() {
   updateHud();
   startIntro();
   if (Hype.firstRun) startTutorial();                 // coaching only until one round has been finished
-  else if (rounds === 1) S.hint = 4.5;                // returning player: the old one-line control reminder, once
+  else if (rounds === 1) S.hint = 4;                  // returning player: the old one-line control reminder, once
   let last = performance.now();
   const loop = (now) => {
     if (my !== runId) return;
