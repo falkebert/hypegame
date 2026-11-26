@@ -1,24 +1,32 @@
-# Brief für Spiel-Prototypen (gilt für alle Spiele)
+# Brief for game prototypes (applies to every game)
 
-Lies zuerst `CLAUDE.md` (Projektidee) und `shared/hype.js` (API-Doku oben in der Datei) sowie `games/_template/index.html` (Minimalbeispiel).
+Read `CLAUDE.md` first (project idea, in German), then `shared/hype.js` (API docs at the top of the file) and `games/_template/index.html` (minimal example).
 
-## Technik
-- Ein Spiel = **eine Datei** `games/<slug>/index.html` mit inline CSS/JS. Kein Build, keine npm-Pakete, keine externen Bilder/Sounds. Grafik per Canvas, SVG, CSS oder Emoji; Sound über `Hype.sfx`/`Hype.tone`.
-- Einbinden: `<link rel="stylesheet" href="../../shared/hype.css">` und `<script src="../../shared/hype.js"></script>`.
-- `Hype.init({...})` für Start-Overlay (Titel, Datum, 1–2 Sätze News, 2–4 Howto-Zeilen), `Hype.end({...})` am Rundenende. „Nochmal“ ruft `onStart` erneut auf → `onStart` muss den Zustand komplett zurücksetzen (alte Loops/Timer stoppen, keine doppelten Listener).
-- **Dateien in `shared/` NICHT ändern**, auch nicht `shared/games.js` oder `index.html`. Fehlt dir etwas, bau es im Spiel selbst.
-- Muss auf **Handy (Touch, Hochformat ~375×700) und Desktop (Maus/Tastatur)** funktionieren. Pointer Events verwenden. Kein Scrollen/Zoomen während des Spiels. Bedienelemente ≥ 44 px. Text mindestens 14 px.
-- Wenn Gyro genutzt wird: `Hype.init({gyro:true})`, dann `Hype.tilt.x/y` lesen (Fallback Pfeiltasten/Maus ist eingebaut). Zusätzlich Touch-Fallback anbieten (z. B. linke/rechte Bildschirmhälfte halten).
-- Rundenlänge ca. 30 s – 3 min. Schwierigkeit steigt. Klare Rückmeldung (Sound, kurzes Wackeln/Blitzen, `Hype.vibrate`).
-- Syntax prüfen: Script-Inhalt in eine Datei im Scratchpad kopieren und `node --check` laufen lassen. Den Browser **nicht** benutzen (andere bauen parallel; ich teste danach selbst).
+## Tech
+- One game = **one file** `games/<slug>/index.html` with inline CSS/JS. No build, no npm packages, no external images or sounds. Graphics via canvas, SVG, CSS or emoji; sound via `Hype.sfx` / `Hype.tone`.
+- Include: `<link rel="stylesheet" href="../../shared/hype.css">` and `<script src="../../shared/hype.js"></script>`.
+- `Hype.init({...})` for the start overlay (title, emoji, date, 1–2 sentences of news, 2–4 how-to lines), `Hype.end({...})` when the round ends. "Play again" calls `onStart` again, so `onStart` must fully reset state (stop old loops/timers, no duplicate listeners).
+- **Do NOT change files in `shared/`**, nor `index.html`. If something is missing, build it inside the game.
+- Must work on **phone (touch, portrait ~375×700) and desktop (mouse/keyboard)**. Use Pointer Events. No scrolling/zooming during play. Controls ≥ 44 px. Text at least 14 px.
+- Gyro: `Hype.init({gyro:true})`, then read `Hype.tilt.x/y`. Always offer a touch fallback too (e.g. hold left/right half of the screen). Don't treat the resting mouse position as input: only react to mouse movement during the round.
+- Round length about 30 s – 3 min. Difficulty ramps. Clear feedback (sound, short shake/flash, `Hype.vibrate`).
+- Check syntax: copy the script into a file in your scratchpad and run `node --check`. Do **not** use the browser (others build in parallel; the lead tests afterwards).
 
-## Inhalt & Ton
-- Alle Texte auf **Deutsch**, locker, pointiert, Internet-Humor. Lieber wenige richtig gute Gags als viele mittelmäßige. Das Ende-Fazit (`verdict`) je nach Leistung unterschiedlich und witzig.
-- Satire über öffentliche Personen und berichtete Ereignisse. Reale Personen nur als einfache, gutmütige Karikatur (z. B. Silhouette + Erkennungsmerkmal wie Lederjacke, rote Krawatte), keine Fotos, keine sexualisierten Darstellungen, nichts Entwürdigendes. Keine unbelegten Behauptungen als Tatsache.
-- Genre-Mechaniken (Endless-Jumper, Match-3, Wimmelbild, Swipe …) sind ok, aber **keine Nachbauten konkreter existierender Spiele** (Namen, Figuren, Look, Level). Eigene Optik, eigener Twist.
-- Optik: eigenständig und poppig, nicht generisch. Dunkle Basis aus hype.css ist ok, jedes Spiel darf aber seine eigene Farbwelt haben. Kleine Animationen und „Juice“ (Partikel, Screenshake, Popups) machen viel aus.
+## Language
+- **All player-facing text is English**: natural, idiomatic, internet-native. Not translated-sounding. Punchy and dry; fewer, better jokes beat many mediocre ones. `<html lang="en">`.
+- Dates in the start overlay as e.g. `Nov 19, 2026`.
 
-## Rückgabe
-Am Ende berichte kurz pro Spiel: Slug, was gebaut wurde, Steuerung, bekannte Schwächen. Und gib einen Katalogeintrag als JS-Objekt zurück:
-`{ slug, title, topic, date, sort:'2026-11-23', headline, teaser, genre, emoji, bg:'linear-gradient(...)', chips:['Touch','Gyro',...] }`
-(`topic`: 1–2 Wörter wie „Nvidia“, `headline`: Tickerzeile in Großbuchstaben-Newsstil, `teaser`: 1 Satz, `sort`: ISO-Datum des Ereignisses.)
+## Sharing (every game)
+- `Hype.end` builds the share text and shows it. Shape is fixed: emoji + title, one optional emoji line, `Score: …`, `→ link`. **No pitch lines** ("can you beat me?", "try it too") anywhere, ever.
+- Pass `emoji` in `Hype.init` and a `shareEmoji` line in `Hype.end`: one Wordle-style line (max ~12 glyphs) generated from what actually happened in this round (per decision 🟩/🟥, lives left, items collected, milestones reached, cause of death …). It should make two different rounds look different.
+- Keep `unit` short (it appears as `Score: 12 jobs`).
+
+## Content & tone
+- Satire about public figures and reported events. Real people only as simple, good-natured caricatures (silhouette + one trademark like a leather jacket or red tie); no photos, nothing sexualized, nothing degrading. No unproven claims stated as fact.
+- Genre mechanics (endless jumper, match-3, hidden object, swipe …) are fine, but **no recreations of specific existing games** (names, characters, look, levels). Own look, own twist.
+- Look: distinctive and poppy, not generic. The dark base from hype.css is fine, but each game may have its own colour world. Small animations and juice (particles, screen shake, popups) matter a lot.
+
+## What to report back
+Per game: slug, what was built, controls, known weaknesses. Plus a catalog entry as a JS object:
+`{ slug, title, topic, date:'Nov 19, 2026', sort:'2026-11-19', tagline, genre, emoji, colors:['#hex','#hex','#hex'], newsQuery, chips:['Touch','Gyro',...] }`
+(`topic`: 1–2 words like "Nvidia"; `tagline`: one dry sentence, max ~90 characters; `colors`: 3 cover colours, dark → accent; `newsQuery`: a Google News search string that finds the real story; `sort`: ISO date of the event.)

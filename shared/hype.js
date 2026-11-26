@@ -1,23 +1,31 @@
-/* Hypegames – gemeinsame Basis für alle Spiele.
+/* Hypegames – shared base for every game. All player-facing text is English.
  *
- * Einbinden (aus games/<slug>/index.html):
+ * Include (from games/<slug>/index.html):
  *   <link rel="stylesheet" href="../../shared/hype.css">
  *   <script src="../../shared/hype.js"></script>
  *
  * API:
- *   Hype.init({ slug, title, date, news, howto:[..], startLabel, gyro:false, onStart })
- *     Zeigt Start-Overlay + Zurück-Pille. onStart() wird beim Tippen auf Start
- *     (User-Geste → Audio/Gyro freigeschaltet) und bei jedem "Nochmal" aufgerufen.
- *   Hype.end({ score, unit, verdict, lowerIsBetter:false, shareText })
- *     Zeigt End-Overlay mit Score, Bestwert, Fazit, Nochmal/Teilen/Übersicht.
+ *   Hype.init({ slug, title, emoji, date, news, howto:[..], startLabel, gyro:false, onStart })
+ *     Shows the start overlay + back pill. onStart() runs when the player taps Start
+ *     (a user gesture, so audio/gyro are unlocked) and again on every "Play again".
+ *     `emoji` is one emoji that stands for the game; it leads the share text.
+ *   Hype.end({ score, unit, verdict, lowerIsBetter:false, shareEmoji })
+ *     Shows the end overlay: score, best, verdict, share preview, Play again / Share / All games.
+ *     The share text is built here, always in this shape (no pitch line, ever):
+ *         <emoji> <title>
+ *         <shareEmoji>            ← optional: one Wordle-style line that tells how the round went
+ *         Score: <score> <unit>   ← "High score:" when it is the player's best
+ *         → <link to the game>
+ *     shareEmoji: a short emoji string (max ~12 glyphs, one line) built from what actually
+ *     happened in the round, e.g. '🟩🟩🟥🟩⬛' per decision, or '🧥🧥▫️' for lives left.
  *   Hype.sfx(name)   'blip' | 'good' | 'bad' | 'win' | 'lose' | 'jump' | 'coin' | 'boom'
- *   Hype.tone(freq, dur, type, vol)  eigener Ton
+ *   Hype.tone(freq, dur, type, vol)  custom tone
  *   Hype.vibrate(ms|pattern)
- *   Hype.tilt        {x, y} in -1..1 (Gyro auf Mobile, Pfeiltasten/Maus als Fallback),
- *                    nur aktiv wenn init({gyro:true}). Hype.hasGyro → true sobald echte Sensordaten kommen.
- *   Hype.fitCanvas(canvas, w, h)  Canvas mit fester logischer Größe w×h, skaliert
- *                    (letterbox) auf den Viewport, DPR-scharf. Gibt ctx zurück.
- *                    Hype.toCanvas(canvas, clientX, clientY) → {x, y} in logischen Koordinaten.
+ *   Hype.tilt        {x, y} in -1..1 (gyro on mobile, arrow keys/mouse as fallback),
+ *                    only active with init({gyro:true}). Hype.hasGyro → true once real sensor data arrives.
+ *   Hype.fitCanvas(canvas, w, h)  canvas with fixed logical size w×h, letterboxed to the
+ *                    viewport, DPR-sharp. Returns ctx.
+ *                    Hype.toCanvas(canvas, clientX, clientY) → {x, y} in logical coordinates.
  *   Hype.toast(text)
  *   Hype.rand(a,b), Hype.pick(arr), Hype.shuffle(arr), Hype.clamp(v,a,b)
  */
@@ -26,7 +34,7 @@
   let cfg = {};
   let audio = null;
 
-  // ---------- kleine Helfer ----------
+  // ---------- helpers ----------
   H.rand = (a, b) => a + Math.random() * (b - a);
   H.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   H.shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -132,8 +140,12 @@
   H.init = function (c) {
     cfg = c;
     document.title = c.title + ' · Hypegames';
+    document.documentElement.lang = 'en';
     document.body.classList.add('hype-game');
-    const back = el('a', { className: 'hype-back', href: '../../index.html' }, '← <b>HYPE</b>GAMES');
+    const home = '../../index.html#' + encodeURIComponent(c.slug || '');
+    cfg._home = home;
+    const back = el('a', { className: 'hype-back', href: home }, '← <b>HYPE</b>GAMES');
+    back.setAttribute('aria-label', 'Back to all games');
     document.body.appendChild(back);
 
     startOv = el('div', { className: 'hype-overlay' });
@@ -143,8 +155,8 @@
         <h1 class="hype-title">${esc(c.title)}</h1>
         <p class="hype-news">${c.news || ''}</p>
         <ul class="hype-howto">${(c.howto || []).map((h) => `<li>${h}</li>`).join('')}</ul>
-        <div class="hype-btns"><button class="hype-btn" data-act="start">${esc(c.startLabel || 'Los geht’s')}</button></div>
-        <p class="hype-disclaimer">Satire. Ein Spiel zum Tagesgeschehen, keine Tatsachenbehauptung.</p>
+        <div class="hype-btns"><button class="hype-btn" data-act="start">${esc(c.startLabel || 'Play')}</button></div>
+        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact.</p>
       </div>`;
     endOv = el('div', { className: 'hype-overlay', hidden: true });
     document.body.append(startOv, endOv);
@@ -159,33 +171,59 @@
     });
   };
 
-  H.end = function ({ score, unit = 'Punkte', verdict = '', lowerIsBetter = false, shareText } = {}) {
+  // ---------- Share ----------
+  // One fixed shape for every game. No pitch line.
+  H.shareText = function ({ score, unit, isBest, shareEmoji } = {}) {
+    const url = (cfg.url || (location.origin + location.pathname)).replace(/index\.html$/, '');
+    const head = [cfg.emoji, cfg.title].filter(Boolean).join(' ');
+    const lines = [head];
+    if (shareEmoji) lines.push(String(shareEmoji).split('\n')[0]);
+    lines.push((isBest ? 'High score: ' : 'Score: ') + score + (unit ? ' ' + unit : ''));
+    lines.push('→ ' + url);
+    return lines.join('\n');
+  };
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    try {
+      const ta = el('textarea', { value: text });
+      Object.assign(ta.style, { position: 'fixed', opacity: '0', top: '0', left: '0' });
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+
+  H.end = function ({ score, unit = 'points', verdict = '', lowerIsBetter = false, shareEmoji = '' } = {}) {
     const key = 'hype-best-' + cfg.slug;
     let best = null;
     try { best = JSON.parse(localStorage.getItem(key)); } catch (e) {}
     const isNew = typeof score === 'number' && (best === null || (lowerIsBetter ? score < best : score > best));
     if (isNew) { best = score; try { localStorage.setItem(key, JSON.stringify(score)); } catch (e) {} }
-    const share = shareText || `Ich hab ${score} ${unit} bei „${cfg.title}“ geholt. Schaffst du mehr?`;
+    const share = H.shareText({ score, unit, isBest: isNew || score === best, shareEmoji });
     endOv.innerHTML = `
       <div class="hype-card">
-        <span class="hype-tag">${isNew ? 'Neuer Rekord' : 'Ergebnis'}</span>
+        <span class="hype-tag">${isNew ? 'New high score' : 'Result'}</span>
         <div class="hype-score">${esc(score)}<small>${esc(unit)}</small></div>
-        <div class="hype-best">${best !== null ? 'Bestwert: ' + esc(best) + ' ' + esc(unit) : ''}</div>
+        <div class="hype-best">${best !== null ? 'Best: ' + esc(best) + ' ' + esc(unit) : ''}</div>
         <p class="hype-verdict">${verdict}</p>
+        <button class="hype-share" data-act="copy" aria-label="Copy result">
+          <span class="hype-share-text">${esc(share)}</span>
+          <span class="hype-share-hint">tap to copy</span>
+        </button>
         <div class="hype-btns">
-          <button class="hype-btn" data-act="again">Nochmal</button>
-          <button class="hype-btn ghost" data-act="share">Teilen</button>
-          <a class="hype-btn ghost" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center" href="../../index.html">Alle Spiele</a>
+          <button class="hype-btn" data-act="again">Play again</button>
+          <button class="hype-btn ghost" data-act="share">Share</button>
+          <a class="hype-btn ghost hype-btn-link" href="${cfg._home || '../../index.html'}">All games</a>
         </div>
       </div>`;
     endOv.hidden = false;
+    endOv.scrollTop = 0;
     endOv.querySelector('[data-act=again]').onclick = () => { endOv.hidden = true; H.sfx('blip'); cfg.onStart && cfg.onStart(); };
+    const doCopy = async () => { H.toast((await copyText(share)) ? 'Copied' : 'Could not copy'); };
+    endOv.querySelector('[data-act=copy]').onclick = doCopy;
     endOv.querySelector('[data-act=share]').onclick = async () => {
-      const data = { title: cfg.title, text: share, url: location.href };
-      try {
-        if (navigator.share) await navigator.share(data);
-        else { await navigator.clipboard.writeText(share + ' ' + location.href); H.toast('Link kopiert'); }
-      } catch (e) {}
+      const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      if (touch && navigator.share) { try { await navigator.share({ text: share }); } catch (e) {} }
+      else doCopy();
     };
   };
 

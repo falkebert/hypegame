@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Template</title>
 <link rel="stylesheet" href="../../shared/hype.css">
 <style>
-  /* spielspezifische Styles */
+  /* game-specific styles */
 </style>
 </head>
 <body>
@@ -14,14 +14,14 @@
 <div class="hype-hud"><span id="hudScore">0</span><span id="hudTime">30s</span></div>
 <script src="../../shared/hype.js"></script>
 <script>
-// Minimales Referenzspiel: Ziele antippen, 30 Sekunden.
-const W = 400, H = 700;               // logische Spielfläche (Hochformat)
+// Minimal reference game: tap the targets, 30 seconds.
+const W = 400, H = 700;               // logical playfield (portrait)
 const cv = document.getElementById('c');
 const ctx = Hype.fitCanvas(cv, W, H);
 let state = null;
 
 function start() {
-  state = { score: 0, t: 30, target: newTarget(), running: true, last: performance.now() };
+  state = { score: 0, misses: 0, t: 30, target: newTarget(), running: true, last: performance.now() };
   requestAnimationFrame(loop);
 }
 function newTarget() { return { x: Hype.rand(40, W - 40), y: Hype.rand(80, H - 40), r: 30 }; }
@@ -31,7 +31,7 @@ cv.addEventListener('pointerdown', (e) => {
   const p = Hype.toCanvas(cv, e.clientX, e.clientY);
   const t = state.target;
   if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + 10) { state.score++; Hype.sfx('coin'); state.target = newTarget(); }
-  else Hype.sfx('bad');
+  else { state.misses++; Hype.sfx('bad'); }
 });
 
 function loop(now) {
@@ -40,7 +40,12 @@ function loop(now) {
   state.t -= dt;
   if (state.t <= 0) {
     state.running = false;
-    Hype.end({ score: state.score, unit: 'Treffer', verdict: state.score > 20 ? 'Stark!' : 'Da geht noch was.' });
+    Hype.end({
+      score: state.score, unit: 'hits',
+      verdict: state.score > 20 ? 'Sharp.' : 'Room to grow.',
+      // one Wordle-style line built from what happened this round
+      shareEmoji: '🟡'.repeat(Math.min(10, Math.floor(state.score / 3))) + '⚫'.repeat(Math.min(2, state.misses)),
+    });
     return;
   }
   ctx.fillStyle = '#0e0e13'; ctx.fillRect(0, 0, W, H);
@@ -53,9 +58,10 @@ function loop(now) {
 Hype.init({
   slug: '_template',
   title: 'Template',
-  date: '26.11.2026',
-  news: 'Kurz: was ist passiert und warum lacht das Internet.',
-  howto: ['👆 Tippe die gelben Kreise an', '⏱️ 30 Sekunden'],
+  emoji: '🟡',
+  date: 'Nov 26, 2026',
+  news: 'One or two sentences: what happened and why the internet is laughing.',
+  howto: ['👆 Tap the yellow circles', '⏱️ 30 seconds'],
   onStart: start,
 });
 </script>

@@ -1,4 +1,4 @@
-/* Hypegames – gemeinsame Basis-Styles für alle Spiele */
+/* Hypegames – shared base styles for every game */
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap');
 
 :root {
@@ -8,8 +8,8 @@
   --line: #34344a;
   --text: #f4f2ee;
   --muted: #a3a1b3;
-  --hot: #ff2e4d;      /* Breaking-News-Rot */
-  --zap: #ffd43b;      /* Gelb */
+  --hot: #ff2e4d;      /* breaking-news red */
+  --zap: #ffd43b;      /* yellow */
   --ok: #3ddc84;
   --cool: #4dabf7;
   --radius: 14px;
@@ -32,7 +32,7 @@ body.hype-game {
 }
 button { font-family: inherit; }
 
-/* Zurück-Pille oben links */
+/* back pill, top left */
 .hype-back {
   position: fixed; top: 10px; left: 10px; z-index: 50;
   display: inline-flex; align-items: center; gap: 6px;
@@ -43,7 +43,7 @@ button { font-family: inherit; }
 }
 .hype-back b { color: var(--hot); }
 
-/* Overlays (Start / Ende) */
+/* overlays (start / end) */
 .hype-overlay {
   position: fixed; inset: 0; z-index: 40;
   display: flex; align-items: center; justify-content: center;
@@ -86,14 +86,24 @@ button { font-family: inherit; }
 .hype-score { font-size: clamp(44px, 14vw, 72px); font-weight: 800; line-height: 1; margin: 10px 0 2px; color: var(--zap); }
 .hype-score small { font-size: 18px; color: var(--muted); font-weight: 500; margin-left: 6px; }
 .hype-best { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-.hype-verdict { font-size: 18px; line-height: 1.35; margin: 0 0 18px; }
+.hype-verdict { font-size: 18px; line-height: 1.35; margin: 0 0 14px; }
+.hype-btn-link { text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+/* share preview: the exact text that gets shared */
+.hype-share {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: var(--bg); border: 1px dashed var(--line); border-radius: 12px;
+  padding: 12px 14px; margin: 0 0 14px; color: var(--text);
+}
+.hype-share:hover { border-color: var(--zap); }
+.hype-share-text { display: block; font-family: var(--mono); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hype-share-hint { display: block; margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
 .hype-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px;
   font-weight: 700; z-index: 60; font-size: 14px;
 }
 
-/* HUD-Helfer für Spiele */
+/* HUD helpers */
 .hype-hud {
   position: fixed; top: 10px; right: 10px; z-index: 30;
   display: flex; gap: 8px; font-family: var(--mono); font-weight: 700; font-size: 14px;
