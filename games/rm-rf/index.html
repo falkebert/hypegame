@@ -481,7 +481,7 @@
       Hype.sfx('bad'); Hype.vibrate(40); setMood('shock');
       popup('…are you sure? 😳', 'bad low');
       const c = S.req.el; c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope');
-      if (S.sure === 1) line('info', 'ℹ️ That deletes the database. And every backup.');
+      if (S.sure === 1) line('info', 'ℹ️ That deletes everything.');
       return;
     }
     const tut = S.tut;

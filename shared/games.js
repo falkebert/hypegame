@@ -3,9 +3,9 @@
 // colors = 3 cover colours, dark → mid → accent. newsQuery = Google News search behind the "wait, what?" button.
 window.HYPE_GAMES = [
   { slug:'rope-duty', title:'Rope Duty', topic:'Macy’s Parade', date:'Nov 25, 2026', sort:'2026-11-25',
-    tagline:'Hold down a giant balloon pigeon in a storm. One finger per rope.',
-    genre:'Finger Twister', emoji:'🎈', colors:['#1b1440','#3d2f7a','#ff8fb0'],
-    newsQuery:'Macy\'s Thanksgiving Day Parade postponed weather first time balloons deflated',
+    tagline:'A giant balloon pigeon wants to leave. Hold it down with every finger you have.',
+    genre:'Finger Twister', emoji:'🎈', colors:['#1c1140','#4a3a8c','#35e0d0'],
+    newsQuery:'Macy\'s Thanksgiving Day Parade postponed Saturday weather',
     chips:['Multi-touch','Keyboard'] },
 
   { slug:'into-the-bushes', title:'Into the Bushes', topic:'Turkey Pardon', date:'Nov 24, 2026', sort:'2026-11-24',

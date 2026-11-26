@@ -694,6 +694,8 @@ function stepPlay(dt) {
   const loose = free + st.wrongKeys.length * 0.5;
   let rate = loose > 0 ? Math.max(base, 0) + loose * ramp(TUNE.FREE_RATE) : base;
   if (st.t < TUNE.CALM_TIME) rate = Math.min(rate, 0);
+  // first round ever: until both ropes have been held once, the pigeon only drifts (teaches the danger without ending the round in 5 s)
+  if (Hype.firstRun && !st.heldAllOnce && st.t < 12) rate = Math.min(rate, 3);
   const floor = isFinal() ? 0 : ramp(TUNE.LIFT_FLOOR);
   let nl = st.lift + rate * dt;
   if (rate < 0) nl = Math.max(nl, Math.min(st.lift, floor));                 // sinking stops at the storm's baseline
@@ -1512,16 +1514,8 @@ Hype.init({
   title: 'Rope Duty',
   emoji: '🎈',
   date: 'Nov 25, 2026',
-  news: "For the first time in its 100-year history, the Macy's Thanksgiving Day Parade got postponed for weather, from Thursday to Saturday. The giant balloons were inflated on Wednesday, then deflated again. You were on rope duty.",
-  howto: coarse ? [
-    '🎈 Hold every rope handle at once. One finger per rope.',
-    '💨 Gust: the handles slide. Slide your fingers with them.',
-    '⚡ Lightning on a rope: let go of that one, then grab it again.',
-  ] : [
-    '⌨️ Hold the key shown on each rope (A S D F · J K L). The keyboard is the real control; the mouse can hold one rope.',
-    '💨 Gust: a rope switches to a new key. Re-finger.',
-    '⚡ Lightning on a rope: let go of that key, then press it again.',
-  ],
+  hook: "The Macy's Thanksgiving parade got postponed for weather. First time in 100 years.",
+  startLabel: 'Grab the ropes',
   onStart: () => newRound('play'),
 });
 })();

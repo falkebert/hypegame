@@ -309,7 +309,7 @@ function tutAdvance() {
   if (s.tut.step === 1) { tutBegin(2); return; }
   s.tut = null;
   const left = s.goal - s.collected;
-  if (left > 0) { pop(294, 100, `${left} more to go!`, '#e2557a', 18); s.goalBump = 1; }
+  if (left > 0) { pop(W / 2, BY + 34, `${left} more to go!`, '#e2557a', 22); s.goalBump = 1; }
 }
 // Hype.hint, but placed relative to the canvas so it never sits on Punch, the HUD or the tiles in play.
 let coachY = null;
@@ -411,6 +411,7 @@ async function trySwap(a, b) {
   if (ta.kind === PLUSH && tb.kind === PLUSH) { s.punch.shake = 0.5; return; }
   const T = tutWaiting();
   const offScript = T && !(inPair(a, T) && inPair(b, T)); // guided step: only the shown swap counts
+  if (T && !offScript) { s.tut.wait = false; coach(null); }  // done: hint and ghost finger go at once
   s.phase = 'busy';
   const swap = () => {
     place(ta, b.r, b.c); place(tb, a.r, a.c);
@@ -431,7 +432,6 @@ async function trySwap(a, b) {
     s.phase = 'idle';
     return;
   }
-  if (T) { s.tut.wait = false; coach(null); }
   s.moves--; s.movesBump = 1;
   await resolve(groups, [b, a]); if (run !== runId) return;
   await afterTurn();
@@ -543,6 +543,7 @@ async function levelLost() {
   const s = state, run = s.run;
   s.phase = 'over';
   punchSay('…', 3);
+  s.pops.length = 0;
   pop(W / 2, BY + ROWS * TS / 2, 'Out of moves', '#b0706a', 26);
   Hype.sfx('lose');
   await sleep(1100); if (run !== runId) return;
@@ -942,7 +943,7 @@ function drawGuide() {
     ctx.beginPath(); ctx.moveTo(q.x - 11, q.y + 20 + b); ctx.lineTo(q.x + 11, q.y + 20 + b); ctx.lineTo(q.x, q.y + 36 + b); ctx.closePath(); ctx.stroke(); ctx.fill();
   }
   // Geisterfinger macht den Zug vor
-  const hx = f.x + (d.x - f.x) * g.move, hy = f.y + (d.y - f.y) * g.move + 6;
+  const hx = f.x + (d.x - f.x) * g.move, hy = f.y + (d.y - f.y) * g.move + 15;
   if (g.press > 0 && g.a > 0) {
     ctx.globalAlpha = g.fade * g.a * 0.5; ctx.strokeStyle = '#ff5c8a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(hx, hy, 12 + g.press * 8, 0, Math.PI * 2); ctx.stroke();
@@ -956,7 +957,7 @@ function drawTile(tile, t, sel, hint) {
   if (T && !tile.tw && !drag) {
     const g = guidePose(), isFrom = same(tile, T.from), isTo = same(tile, T.to);
     if (g && (isFrom || isTo)) {
-      const k = g.move * (isFrom ? 0.42 : -0.16);
+      const k = g.move * (isFrom ? 0.6 : -0.2);
       x += (T.to.c - T.from.c) * TS * k; y += (T.to.r - T.from.r) * TS * k;
     }
   }
@@ -1015,7 +1016,7 @@ function render() {
     const b = s.banner, a = Math.min(1, b.t * 4, (b.life - b.t) * 3);
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
     ctx.font = `800 27px ${SANS}`;
-    const lines = wrap2(b.title, W - 84), y = BY + ROWS * TS / 2, h = 62 + lines.length * 32;
+    const lines = wrap2(b.title, W - 84), y = BY + TS * 5.5, h = 62 + lines.length * 32;
     ctx.translate(0, (1 - Math.min(1, b.t * 5)) * 14);
     ctx.fillStyle = 'rgba(255,250,244,.95)'; rr(ctx, 24, y - h / 2, W - 48, h, 24); ctx.fill();
     ctx.strokeStyle = '#ffc2d4'; ctx.lineWidth = 2; ctx.stroke();
