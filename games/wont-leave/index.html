@@ -19,6 +19,7 @@
 'use strict';
 // ============================================================
 //  He Just Won’t Leave – Wimmelbild: Finde den Mann, der nicht geht.
+//  Kein Text vor dem Spiel: Szene 1 des ersten Durchgangs ist das Tutorial (siehe buildGuided).
 // ============================================================
 const W = 400, H = 700;
 const cv = document.getElementById('c');
@@ -351,7 +352,6 @@ const SC = {};
 
 SC.sieg = {
   name: 'Trophy Ceremony', em: '⚽',
-  cap: 'Trophy handed over, Spain is celebrating. One man hasn’t quite grasped the leaving part.',
   tag: 'He handed over the trophy. 40 minutes ago.',
   build(n) {
     const deco = {
@@ -396,7 +396,6 @@ SC.sieg = {
 
 SC.hochzeit = {
   name: 'Wedding', em: '💒',
-  cap: 'The bride says I do. The groom says I do. He says nothing. He just keeps standing there.',
   tag: 'Nobody knows who invited him.',
   build(n) {
     const deco = {
@@ -434,7 +433,6 @@ SC.hochzeit = {
 
 SC.mond = {
   name: 'Moon Landing', em: '🌙',
-  cap: 'One small step for man. He isn’t taking it. He just keeps standing there.',
   tag: 'No helmet. No oxygen. No exit.',
   build(n) {
     const deco = {
@@ -476,7 +474,6 @@ SC.mond = {
 
 SC.abiball = {
   name: 'Prom Night', em: '🪩',
-  cap: 'The banner says “We’re outta here.” Apparently that doesn’t apply to everyone.',
   tag: 'He didn’t even go to this school.',
   build(n) {
     const deco = { spots: Array.from({ length: 9 }, () => ({ a: R(0, TAU), r: R(60, 180), v: R(0.3, 0.8), c: P(['#ff4fa3', '#4dabf7', '#ffd43b', '#3ddc84', '#b197fc']) })) };
@@ -519,7 +516,6 @@ SC.abiball = {
 
 SC.klasse = {
   name: 'Class Photo', em: '🏫',
-  cap: 'Class 4B, school year 26/27. 28 kids, two teachers and one grown-up nobody recognizes.',
   tag: '“Everybody smile.” One just stares.',
   build(n) {
     const slots = grid(14, 262, 386, 628, n);
@@ -549,7 +545,6 @@ SC.klasse = {
 
 SC.italiener = {
   name: 'Last Supper at Luigi’s', em: '🍝',
-  cap: '“One of you will not be leaving tonight.” He means himself. And the tiramisu.',
   tag: 'Check’s paid. He orders an espresso.',
   sitTarget: true,
   build(n) {
@@ -596,7 +591,6 @@ SC.italiener = {
 
 SC.zebra = {
   name: 'Crosswalk Album Cover', em: '🚦',
-  cap: 'The legendary album cover “Abide Road”. Everyone crosses the street. One man stops halfway and stays.',
   tag: 'Green means go. He disagrees.',
   build(n) {
     const bands = [352, 472, 592], islands = [268, 412, 532];
@@ -644,7 +638,6 @@ SC.zebra = {
 
 SC.kaffee = {
   name: 'Coffee at Grandma’s', em: '☕',
-  cap: 'Sunday, 3 pm. Aunt Linda would like to know who brought the gentleman with the trophy.',
   tag: 'He’s on his third slice of cake.',
   build(n) {
     const deco = { fl: [] };
@@ -683,7 +676,6 @@ SC.kaffee = {
 
 SC.markt = {
   name: 'Christmas Market', em: '🎄',
-  cap: 'Mulled wine, pretzels, fairy lights. And a man who has been looking for the exit since July.',
   tag: 'He’s not drinking. He’s just standing.',
   build(n) {
     const deco = {
@@ -728,7 +720,6 @@ SC.markt = {
 
 SC.bierzelt = {
   name: 'Oktoberfest Tent', em: '🍺',
-  cap: 'The keg is tapped. Everybody sways, everybody sings. One man stands there like luggage nobody claimed.',
   tag: 'He doesn’t sway. He stays.',
   sitTarget: true,
   build(n) {
@@ -853,13 +844,64 @@ function verdictFor(n) {
   return 'Legendary. World history is clear again. For now. Maybe don’t turn around.';
 }
 
+// ---------- Geführte erste Szene (nur beim allerersten Durchgang) ----------
+// Die Siegerehrung IST die Nachricht: Bühne, jubelnde Spieler mit Pokal, er riesig und reglos in der Mitte.
+// Kein Timer, keine Doppelgänger: der erste Tipp erklärt das ganze Spiel.
+function buildGuided() {
+  const deco = SC.sieg.build(1).deco;
+  const people = [];
+  const player = (x, o) => person(Object.assign({ x, y: 482, s: 1.2, top: { type: 'jersey', color: '#d7263d', c2: '#ffcd3c' }, pants: '#1c2a5a',
+    pose: 'up', anim: 'jump', sp: R(2, 3.2), glasses: false, hat: null, item: null, scarf: null,
+    hair: { style: P(['short', 'short', 'side', 'curly', 'afro', 'bun']), color: P(['#2a1d14', '#4a2f1d', '#6e4527', '#1b1b1b', '#3b2a20']) } }, o || {}));
+  [70, 104, 138, 262, 296, 330].forEach((x, i) => people.push(player(x, i === 1 || i === 2 ? { sp: 2.6, ph: 0 } : null)));
+  const press = (x, y) => person({ x, y, top: { type: 'shirt', color: P(['#555c6b', '#3d4f7a', '#2b2f3a', '#6b7280']) }, item: 'camera', pose: 'hold',
+    hat: Math.random() < 0.35 ? { type: 'cap', color: P(['#3fa7f5', '#5ccf7a', '#a974e8', '#ffffff']) } : null, anim: 'bob', press: true, scarf: null });
+  for (let i = 0; i < 7; i++) people.push(press(44 + i * 52 + R(-6, 6), 580 + R(-3, 3)));
+  for (let i = 0; i < 6; i++) people.push(press(70 + i * 52 + R(-6, 6), 625 + R(-2, 2)));
+  const target = makeTarget({ x: 200, y: 484, s: 2, item: null, pose: 'down', flip: false });
+  people.push(target);
+  const props = [
+    { prop: true, y: 468, draw() {
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ell(200, 515, 178, 8);
+      ctx.fillStyle = '#f4f6fb'; rr(32, 468, 336, 24, 5); ctx.fill();
+      ctx.fillStyle = '#c3cadb'; ctx.fillRect(32, 488, 336, 25);
+      ctx.fillStyle = '#ffcd3c'; ctx.fillRect(32, 488, 336, 4);
+      ctx.fillStyle = '#14254d'; ctx.font = `800 15px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText('★ CHAMPIONS', 98, 508); ctx.fillText('CHAMPIONS ★', 302, 508);
+    } },
+    { prop: true, y: 483, draw(t) {
+      const dy = -Math.abs(Math.sin(t * 2.6 * 1.3)) * 8 * 1.2;
+      drawTrophy(121, 425 + dy, 2.3);
+    } },
+  ];
+  return { people, props, deco, target };
+}
+
 // ---------- Zustand ----------
 let S = null;
 let T = 0, last = performance.now();
-const preview = makeTarget({ x: 200, y: 0, s: 2.1, item: 'trophy', pose: 'hold', flip: false });
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const GRACE = 0.9;      // s: Szenentitel fliegt durch, die Uhr läuft erst danach
+const TITLE_T = 1.15;   // s: Dauer des Titel-Durchflugs
+const chipP = makeTarget({ x: 0, y: 0, s: 1.5, item: null, pose: 'down', anim: 'still', flip: false });
+
+// Coach-Mark an einer festen Stelle der Spielfläche (Canvas-Koordinate cy), damit er nichts verdeckt.
+let coachY = null;
+function placeCoach() {
+  const el = document.querySelector('.hype-hint'); if (!el || coachY === null) return;
+  const r = cv.getBoundingClientRect();
+  el.style.whiteSpace = 'nowrap';
+  el.style.top = Math.round(r.top + coachY * r.height / H) + 'px';
+}
+function coach(html, cy, ms) {
+  Hype.hint(html, { ms, pos: 'top' });
+  coachY = html ? cy : null; placeCoach();
+}
+addEventListener('resize', placeCoach);
 
 function newState(demo) {
-  return { demo, phase: demo ? 'idle' : 'card', level: 0, score: 0, wrong: 0, order: sceneOrder(), fx: [], bubbles: [], shake: 0, flash: 0, cardT: 0, timeLeft: 0, timeMax: 0, tick: 3, hint: false, totalTime: 0, trail: [], killer: '⏰' };
+  return { demo, tut: Hype.firstRun, guided: false, missTaught: false, phase: demo ? 'idle' : 'play', level: 0, score: 0, wrong: 0, order: sceneOrder(),
+    fx: [], bubbles: [], shake: 0, flash: 0, intro: 0, nudge: 0, bar: null, timeLeft: 0, timeMax: 0, tick: 3, hint: false, totalTime: 0, trail: [], killer: '⏰' };
 }
 function sceneOrder(prevLast) {
   if (!prevLast) return ['sieg'].concat(Hype.shuffle(KEYS.filter((k) => k !== 'sieg')));
@@ -869,15 +911,24 @@ function loadScene() {
   const L = S.level, idx = L % KEYS.length;
   if (idx === 0 && L > 0) S.order = sceneOrder(S.order[S.order.length - 1]);
   const key = S.order[idx], def = SC[key];
-  const n = Math.min(112, 26 + L * 8);
-  const built = def.build(n);
-  applyDecoys(built.people, L);
-  S.target = placeTarget(built, def);
+  // Erster Durchgang: Szene 1 ist die geführte Siegerehrung, danach läuft die normale Kurve um eine Szene versetzt.
+  S.guided = S.tut && L === 0;
+  const D = S.tut ? Math.max(0, L - 1) : L;
+  let built;
+  if (S.guided) { built = buildGuided(); S.target = built.target; }
+  else {
+    built = def.build(Math.min(112, 26 + D * 8));
+    applyDecoys(built.people, D);
+    S.target = placeTarget(built, def);
+  }
   S.def = def; S.deco = built.deco || {}; S.people = built.people; S.props = built.props || [];
   S.list = S.people.concat(S.props).sort((a, b) => a.y - b.y);
-  S.timeMax = Math.max(8, 21 - L * 1.3); S.timeLeft = S.timeMax;
-  S.cardT = 0; S.tick = 3; S.bubbles = []; S.hint = false; S.esc = null; S.killer = '⏰';
-  if (!S.demo) { S.phase = 'card'; updateHud(); }
+  S.timeMax = Math.max(8, 21 - D * 1.3); S.timeLeft = S.timeMax;
+  S.intro = 0; S.tick = 3; S.bubbles = []; S.hint = false; S.esc = null; S.killer = '⏰'; S.bar = null; S.nudge = 0;
+  if (!S.demo) {
+    S.phase = 'play'; updateHud();
+    if (S.guided) coach(COARSE ? '👆 tap him' : '🖱️ click him', 302, 0);
+  }
 }
 function start() {
   S = newState(false);
@@ -886,6 +937,7 @@ function start() {
 }
 function updateHud() {
   hudScene.textContent = '✓ ' + S.score;
+  hudTime.hidden = S.guided && !S.demo;
   if (S.phase === 'play') { hudTime.textContent = Math.max(0, S.timeLeft).toFixed(1) + ' s'; hudTime.classList.toggle('low', S.timeLeft < 3.5); }
   else { hudTime.textContent = Math.max(0, S.timeMax).toFixed(0) + ' s'; hudTime.classList.remove('low'); }
 }
@@ -896,47 +948,55 @@ cv.addEventListener('pointerdown', (e) => {
   if (!S || S.demo) return;
   e.preventDefault();
   const pt = Hype.toCanvas(cv, e.clientX, e.clientY);
-  if (S.phase === 'card') { if (S.cardT > 0.35) beginPlay(); return; }
   if (S.phase !== 'play') return;
   if (pt.y < 56 || pt.y > 640) return;
   const tb = pBox(S.target, 7);
   if (inBox(tb, pt.x, pt.y)) { found(); return; }
   wrongTap(pt);
 });
-addEventListener('keydown', (e) => {
-  if (S && !S.demo && S.phase === 'card' && (e.key === ' ' || e.key === 'Enter') && S.cardT > 0.35) beginPlay();
-});
-function beginPlay() { S.phase = 'play'; S.cardT = 0; Hype.sfx('blip'); updateHud(); }
 
 function wrongTap(pt) {
   S.wrong++;
-  S.timeLeft -= 2.5;
-  if (S.timeLeft <= 0) S.killer = '❌';   // die Strafe hat die Runde beendet, nicht die Uhr
-  S.shake = 0.28; S.flash = 0.25;
-  Hype.sfx('bad'); Hype.vibrate([25, 30, 25]);
+  Hype.sfx('bad');
   S.fx.push({ k: 'x', x: pt.x, y: pt.y, t: 0, life: 0.6 });
-  S.fx.push({ k: 'txt', x: pt.x, y: pt.y - 16, t: 0, life: 0.9, text: '−2.5 s', c: '#ff2e4d' });
   let hit = null;
   for (let i = S.list.length - 1; i >= 0; i--) { const q = S.list[i]; if (q.prop || q === S.target) continue; if (inBox(pBox(q, 2), pt.x, pt.y)) { hit = q; break; } }
   if (hit) {
     const pool = hit.decoy ? QUIPS[hit.decoy] : QUIPS.any;
     S.bubbles = [{ who: hit, text: P(pool), t: 0, life: 1.3 }];
   }
+  // Geführte Szene: daneben tippen kostet nichts, der Ring um ihn meldet sich nur deutlicher.
+  if (S.guided) { S.shake = 0.1; S.nudge = 1; Hype.vibrate(20); return; }
+  S.shake = 0.28; S.flash = 0.25;
+  Hype.vibrate([25, 30, 25]);
+  // Erster Durchgang: der erste Fehltipp ist frei. Er zeigt nur, was beim nächsten Mal weg wäre.
+  if (S.tut && !S.missTaught) {
+    S.missTaught = true;
+    S.bar = { ghost: true, t: 0, life: 1.8 };
+    coach('❌ misses cost time', 62, 1800);
+    return;
+  }
+  const u0 = S.timeLeft / S.timeMax;
+  S.timeLeft -= 2.5;
+  if (S.timeLeft <= 0) S.killer = '❌';   // die Strafe hat die Runde beendet, nicht die Uhr
+  S.bar = { ghost: false, a: Math.max(0, S.timeLeft / S.timeMax), b: u0, t: 0, life: 0.6 };
+  S.fx.push({ k: 'txt', x: pt.x, y: pt.y - 16, t: 0, life: 0.9, text: '−2.5 s', c: '#ff2e4d' });
 }
 function found() {
+  if (S.guided) coach(null);
   S.phase = 'found'; S.foundT = 0; S.score++;
   S.trail.push(S.def.em);
   S.totalTime += S.timeMax - S.timeLeft;
-  const tg = S.target, side = tg.x < 200 ? -1 : 1;
-  S.esc = { side, ox: side < 0 ? -26 : W + 26, startX: tg.x, offLine: P(OFF_LINES), hisLine: P(HIS_LINES) };
-  S.official = person({ x: S.esc.ox, y: tg.y + 1, s: 1, skin: P(SKIN), hair: { style: 'short', color: '#2a1d14' }, top: { type: 'suit', color: '#5a6170' }, pants: '#5a6170',
+  const tg = S.target, sc = tg.s, side = tg.x < 200 ? -1 : 1;
+  S.esc = { side, ox: side < 0 ? -26 * sc : W + 26 * sc, startX: tg.x, offLine: P(OFF_LINES), hisLine: P(HIS_LINES) };
+  S.official = person({ x: S.esc.ox, y: tg.y + 1, s: sc, skin: P(SKIN), hair: { style: 'short', color: '#2a1d14' }, top: { type: 'suit', color: '#5a6170' }, pants: '#5a6170',
     tie: { color: '#3b6fd8', len: -21 }, item: 'clipboard', pose: 'holdR', anim: 'walk', glasses: true, flip: side > 0, hat: null, scarf: null, veil: false });
-  S.bubbles = [];
+  S.bubbles = []; S.bar = null;
   for (let i = 0; i < 40; i++) {
     const a = R(0, TAU), v = R(80, 260);
-    S.fx.push({ k: 'p', x: tg.x, y: tg.y - 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: 0, life: R(0.6, 1.1), c: P(['#ffd43b', '#ff2e4d', '#fff', '#3ddc84', '#4dabf7']) });
+    S.fx.push({ k: 'p', x: tg.x, y: tg.y - 30 * sc, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: 0, life: R(0.6, 1.1), c: P(['#ffd43b', '#ff2e4d', '#fff', '#3ddc84', '#4dabf7']) });
   }
-  S.fx.push({ k: 'txt', x: tg.x, y: tg.y - 70, t: 0, life: 1.1, text: 'FOUND HIM!', c: '#ffd43b', big: true });
+  S.fx.push({ k: 'txt', x: tg.x, y: tg.y - 14 - 56 * sc, t: 0, life: 1.1, text: 'FOUND HIM!', c: '#ffd43b', big: true });
   Hype.sfx('coin'); setTimeout(() => Hype.sfx('good'), 130); Hype.vibrate(40);
   updateHud();
 }
@@ -963,26 +1023,30 @@ function update(dt) {
   if (S.people) for (const p of S.people) {
     if (p.vx) { p.x += p.vx * dt; if (p.x > W + 20) p.x = -20; if (p.x < -20) p.x = W + 20; }
   }
-  S.shake = Math.max(0, S.shake - dt); S.flash = Math.max(0, S.flash - dt);
+  S.shake = Math.max(0, S.shake - dt); S.flash = Math.max(0, S.flash - dt); S.nudge = Math.max(0, S.nudge - dt * 1.4);
   for (const f of S.fx) { f.t += dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 420 * dt; } }
   S.fx = S.fx.filter((f) => f.t < f.life);
   for (const b of S.bubbles) b.t += dt;
   S.bubbles = S.bubbles.filter((b) => b.t < b.life);
+  if (S.bar) { S.bar.t += dt; if (S.bar.t >= S.bar.life) S.bar = null; }
 
-  if (S.phase === 'card') {
-    S.cardT += dt;
-    if (S.cardT > (S.level === 0 ? 2.6 : 1.9)) beginPlay();
-  } else if (S.phase === 'play') {
-    S.timeLeft -= dt;
-    if (!S.hint && S.timeLeft < 3.5) { S.hint = true; S.bubbles = [{ who: S.target, text: P(WAVE_LINES), t: 0, life: 1.1 }]; }
-    if (S.timeLeft < S.tick && S.timeLeft > 0) { Hype.tone(S.tick === 1 ? 1180 : 880, 0.05, 'square', 0.05); S.tick--; }
-    if (S.timeLeft <= 0) timeUp();
-    updateHud();
+  if (S.phase === 'play') {
+    S.intro += dt;
+    // Geführte Szene: keine Uhr. Sonst startet sie, sobald der Titel durch ist (tippen geht schon vorher).
+    if (!S.guided && S.intro > GRACE) {
+      S.timeLeft -= dt;
+      // Erste Suchszene im ersten Durchgang: er winkt früher, statt erst kurz vor Schluss.
+      const early = S.tut && S.level === 1 && S.timeLeft < S.timeMax - 9;
+      if (!S.hint && (S.timeLeft < 3.5 || early)) { S.hint = true; S.bubbles = [{ who: S.target, text: P(WAVE_LINES), t: 0, life: 1.1 }]; }
+      if (S.timeLeft < S.tick && S.timeLeft > 0) { Hype.tone(S.tick === 1 ? 1180 : 880, 0.05, 'square', 0.05); S.tick--; }
+      if (S.timeLeft <= 0) timeUp();
+      updateHud();
+    }
   } else if (S.phase === 'found') {
     S.foundT += dt;
-    const f = S.foundT, e = S.esc, tg = S.target, of = S.official;
-    if (f > 0.5 && f <= 1.2) { const u = (f - 0.5) / 0.7; of.x = e.ox + (tg.x - e.side * 16 - e.ox) * u; }
-    else if (f > 1.2 && f <= 1.75) { of.x = tg.x - e.side * 16; if (!e.said) { e.said = 1; S.bubbles = [{ who: of, text: e.offLine, t: 0, life: 0.9 }]; Hype.tone(520, 0.08, 'triangle', 0.06); } }
+    const f = S.foundT, e = S.esc, tg = S.target, of = S.official, gap = 16 * tg.s;
+    if (f > 0.5 && f <= 1.2) { const u = (f - 0.5) / 0.7; of.x = e.ox + (tg.x - e.side * gap - e.ox) * u; }
+    else if (f > 1.2 && f <= 1.75) { of.x = tg.x - e.side * gap; if (!e.said) { e.said = 1; S.bubbles = [{ who: of, text: e.offLine, t: 0, life: 0.9 }]; Hype.tone(520, 0.08, 'triangle', 0.06); } }
     else if (f > 1.75) {
       if (!e.said2) { e.said2 = 1; S.bubbles = [{ who: tg, text: e.hisLine, t: 0, life: 1.4 }]; tg.sit = false; Hype.tone(300, 0.15, 'sawtooth', 0.04, 220); }
       const v = e.side * 250 * dt; of.x += v; tg.x += v;
@@ -1019,6 +1083,47 @@ function spotlight(x, y, r, a) {
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(x, y, r, 0, TAU, true); ctx.fill();
   ctx.strokeStyle = `rgba(255,212,59,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
 }
+// Geisterfinger: Fingerspitze im Ursprung, Hand hängt nach rechts unten.
+function drawFinger(x, y, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5); ctx.scale(sc, sc);
+  ctx.lineJoin = 'round'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14141f'; ctx.lineWidth = 2.4;
+  rr(-10, 19, 25, 23, 8); ctx.fill(); ctx.stroke();
+  rr(-5, 0, 10, 28, 5); ctx.fill(); ctx.stroke();
+  ctx.fillRect(-3.8, 20.4, 7.6, 9);
+  ctx.restore();
+}
+// Geführte Szene: Scheinwerfer, pulsierender Ring und Tipp-Geste auf ihm.
+function renderGuide(t) {
+  const tg = S.target, cx = tg.x, cy = tg.y - 27 * tg.s, r0 = 34 * tg.s;
+  const k = (t * 0.85) % 1, beat = 0.5 + 0.5 * Math.sin(t * 5.3), n = S.nudge;
+  ctx.fillStyle = 'rgba(4,5,14,.3)';
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, r0 + 6, 0, TAU, true); ctx.fill();
+  ctx.strokeStyle = n > 0 ? '#fff' : '#ffd43b'; ctx.lineWidth = 4 + n * 4;
+  ctx.beginPath(); ctx.arc(cx, cy, r0 + 3 + beat * 4 + n * 8, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 1 - k; ctx.lineWidth = 3; ctx.strokeStyle = '#ffd43b';
+  ctx.beginPath(); ctx.arc(cx, cy, r0 + 6 + k * 34, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 1;
+  // Finger tippt im selben Takt auf seine Brust
+  const fx = cx + 14, fy = cy + 30;
+  const near = k < 0.35 ? k / 0.35 : k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+  const d = (1 - near * near * (3 - 2 * near)) * 30;
+  if (k >= 0.35 && k < 0.7) {
+    const u = (k - 0.35) / 0.35;
+    ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, 6 + u * 18, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  drawFinger(fx + d * 0.5, fy + d, k >= 0.35 && k < 0.55 ? 1.12 : 1.25);
+}
+function renderTitle() {
+  const u = S.intro / TITLE_T;
+  const a = Math.sin(Math.PI * u), q = 2 * u - 1;
+  const x = W / 2 - q * q * q * W * 1.1;        // schnell rein, kurz lesbar, schnell raus
+  ctx.fillStyle = `rgba(8,9,20,${0.8 * Math.min(1, a * 2.2)})`; ctx.fillRect(0, 104, W, 74);
+  ctx.fillStyle = `rgba(255,46,77,${Math.min(1, a * 2.2)})`; ctx.fillRect(0, 104, W, 3); ctx.fillRect(0, 175, W, 3);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd43b'; ctx.font = `700 15px ${MONO}`; ctx.fillText('SCENE ' + (S.level + 1), x, 128);
+  fitFont(S.def.name, 800, 32, 372); ctx.fillStyle = '#fff'; ctx.fillText(S.def.name, x, 162);
+}
 
 function renderScene(t) {
   const d = S.def, tg = S.target;
@@ -1028,15 +1133,26 @@ function renderScene(t) {
     if (q.prop) { q.draw(t); continue; }
     if (special && q === tg) continue;
     drawPerson(q, t, q === tg && S.hint ? { pose: 'wave' } : null);
+    if (q.press && Math.sin(t * q.sp * 1.9 + q.ph * 7) > 0.965) {   // Blitzlicht der Pressefotografen
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; circ(q.x, q.y - 26, 10);
+      ctx.fillStyle = '#fff'; circ(q.x, q.y - 26, 3.5);
+      ctx.fillRect(q.x - 11, q.y - 26.8, 22, 1.6); ctx.fillRect(q.x - 0.8, q.y - 37, 1.6, 22);
+    }
   }
   if (d.fg) d.fg(t, S.deco);
+  if (S.phase === 'play' && S.guided) renderGuide(t);
+  // Erste Suchszene im ersten Durchgang: wird es knapp, zeigt ein Ring auf ihn.
+  if (S.phase === 'play' && S.tut && S.level === 1 && S.timeLeft < 6) {
+    ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 8);
+    ctx.beginPath(); ctx.arc(tg.x, tg.y - 27 * tg.s, 34 + Math.sin(t * 8) * 3, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  }
   if (S.phase === 'found') {
-    const f = S.foundT, a = Math.min(0.72, f * 2.4);
-    const r = Math.max(46, 150 - f * 260);
-    spotlight(tg.x, tg.y - 26, r, a);
+    const f = S.foundT, a = Math.min(0.72, f * 2.4), sc = tg.s;
+    const r = Math.max(46, 150 - f * 260) * sc;
+    spotlight(tg.x, tg.y - 26 * sc, r, a);
     drawPerson(tg, t, f > 1.75 ? { anim: 'walk', pose: tg.item ? 'hold' : 'down', sit: false } : { pose: 'up' });
     drawPerson(S.official, t, f > 0.5 && f <= 1.2 || f > 1.75 ? { anim: 'walk' } : { anim: 'bob' });
-    if (f < 0.55) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(tg.x, tg.y - 26, 20 + f * 60, 0, TAU); ctx.globalAlpha = 1 - f / 0.55; ctx.stroke(); ctx.globalAlpha = 1; }
+    if (f < 0.55) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(tg.x, tg.y - 26 * sc, (20 + f * 60) * sc, 0, TAU); ctx.globalAlpha = 1 - f / 0.55; ctx.stroke(); ctx.globalAlpha = 1; }
   } else if (S.phase === 'over') {
     const a = Math.min(0.75, S.overT * 2);
     spotlight(tg.x, tg.y - 26, Math.max(44, 180 - S.overT * 300), a);
@@ -1044,53 +1160,58 @@ function renderScene(t) {
   }
 }
 
-function renderHudBars() {
-  ctx.fillStyle = 'rgba(6,7,16,.0)';
-  if (S && !S.demo && (S.phase === 'play' || S.phase === 'found' || S.phase === 'over')) {
-    const u = Hype.clamp(S.timeLeft / S.timeMax, 0, 1);
-    ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(12, 44, W - 24, 10, 5); ctx.fill();
-    ctx.fillStyle = u < 0.3 ? (Math.floor(T * 8) % 2 ? '#ff2e4d' : '#ff7a8c') : '#ffd43b';
-    if (u > 0) { rr(12, 44, (W - 24) * u, 10, 5); ctx.fill(); }
+// Steckbrief als Bild statt als Text: sein Porträt, dauerhaft unten links.
+function drawChip(t) {
+  const cx = 37, cy = 670, r = 25;
+  const live = S && !S.demo && S.guided && S.phase === 'play';
+  ctx.fillStyle = '#0a0b16'; circ(cx, cy, r + 5);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
+  ctx.fillStyle = '#f3e2b5'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  chipP.x = cx - 1.5; chipP.y = cy + 39 * chipP.s;
+  drawPerson(chipP, 0);
+  ctx.restore();
+  ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r + 1, 0, TAU); ctx.stroke();
+  if (live) {   // pulsiert im selben Takt wie der Ring um ihn: das Bild unten ist der Mann oben
+    const k = (t * 0.85) % 1;
+    ctx.globalAlpha = 1 - k; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, r + 2 + k * 12, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
   }
-  // Untere Leiste
-  ctx.fillStyle = 'rgba(8,9,18,.92)'; ctx.fillRect(0, 640, W, 60);
-  ctx.fillStyle = '#ff2e4d'; ctx.fillRect(0, 640, W, 3);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffd43b'; ctx.font = `700 15px ${MONO}`;
-  const lvl = S && !S.demo ? 'SCENE ' + (S.level + 1) + ' · ' : '';
-  ctx.fillText((lvl + S.def.name).toUpperCase().slice(0, 40), 12, 664);
-  ctx.fillStyle = '#d8d6e6'; ctx.font = `500 15px ${FONT}`;
-  ctx.fillText(S.def.tag, 12, 687);
+}
+function fitLine(text, font, size, min, maxW) {
+  let s = size; ctx.font = font.replace('#', s);
+  while (s > min && ctx.measureText(text).width > maxW) { s -= 0.5; ctx.font = font.replace('#', s); }
 }
 
-function renderCard(t) {
-  const d = S.def, a = Math.min(1, S.cardT * 6);
-  ctx.fillStyle = `rgba(8,9,20,${0.93 * a})`; ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = a; ctx.textAlign = 'center';
-  ctx.fillStyle = '#ff2e4d'; rr(150, 92, 100, 26, 6); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = `700 15px ${MONO}`; ctx.fillText('SCENE ' + (S.level + 1), 200, 110);
-  fitFont(d.name, 800, 36, 370); ctx.fillStyle = '#fff'; ctx.fillText(d.name, 200, 160);
-  ctx.font = `500 17px ${FONT}`; ctx.fillStyle = '#c9c7da';
-  wrap(d.cap, 340).forEach((l, i) => ctx.fillText(l, 200, 196 + i * 23));
-  // Steckbrief
-  ctx.save(); ctx.translate(200, 450); ctx.rotate(-0.03);
-  ctx.fillStyle = '#f3e2b5'; rr(-84, -122, 168, 218, 6); ctx.fill();
-  ctx.strokeStyle = '#c9a76a'; ctx.lineWidth = 2; ctx.strokeRect(-76, -114, 152, 202);
-  ctx.fillStyle = '#5a3a1a'; ctx.font = `800 22px ${FONT}`; ctx.fillText('WANTED', 0, -88);
-  ctx.restore();
-  preview.x = 200; preview.y = 512; drawPerson(preview, t);
-  ctx.save(); ctx.translate(200, 450); ctx.rotate(-0.03);
-  ctx.fillStyle = '#5a3a1a'; ctx.font = `700 15px ${FONT}`; ctx.fillText('Just won’t leave.', 0, 86);
-  ctx.restore();
-  ctx.font = `500 15px ${FONT}`; ctx.fillStyle = '#c9c7da';
-  ctx.fillText('Yellow swoop · dark suit', 200, 574);
-  ctx.fillText('Knee-length red tie · often with a trophy', 200, 596);
-  const tLim = S.level === 0 ? 2.6 : 1.9;
-  ctx.fillStyle = '#ffd43b'; ctx.font = `700 15px ${MONO}`;
-  ctx.fillText(S.level === 0 ? 'Tap to start' : 'He’s back.', 200, 622);
-  ctx.fillStyle = 'rgba(255,255,255,.15)'; rr(120, 632, 160, 5, 2.5); ctx.fill();
-  ctx.fillStyle = '#ffd43b'; rr(120, 632, 160 * Math.min(1, S.cardT / tLim), 5, 2.5); ctx.fill();
-  ctx.globalAlpha = 1;
+function renderHudBars() {
+  const timed = S && !S.demo && !S.guided && (S.phase === 'play' || S.phase === 'found' || S.phase === 'over');
+  if (timed) {
+    const u = Hype.clamp(S.timeLeft / S.timeMax, 0, 1), bw = W - 24;
+    // Erste Szene mit Uhr im ersten Durchgang: der Balken meldet sich kurz an.
+    const hello = S.tut && S.level === 1 && S.phase === 'play' && S.intro < 2.4 ? 0.5 + 0.5 * Math.sin(S.intro * 13) : 0;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(12, 44, bw, 10, 5); ctx.fill();
+    ctx.fillStyle = u < 0.3 ? (Math.floor(T * 8) % 2 ? '#ff2e4d' : '#ff7a8c') : '#ffd43b';
+    if (u > 0) { rr(12, 44, bw * u, 10, 5); ctx.fill(); }
+    if (hello > 0) { ctx.strokeStyle = `rgba(255,255,255,${hello})`; ctx.lineWidth = 3; rr(9, 41, bw + 6, 16, 8); ctx.stroke(); }
+    if (S.bar) {
+      const b = S.bar;
+      if (b.ghost) {      // freier erster Fehltipp: so viel wäre weg gewesen
+        const w = Math.min(u, 2.5 / S.timeMax) * bw;
+        ctx.fillStyle = `rgba(255,46,77,${Math.floor(b.t * 7) % 2 ? 0.35 : 1})`; ctx.fillRect(12 + bw * u - w, 44, w, 10);
+      } else {            // Strafe: das verlorene Stück glüht kurz rot nach
+        ctx.fillStyle = `rgba(255,46,77,${1 - b.t / b.life})`; ctx.fillRect(12 + bw * b.a, 44, bw * (b.b - b.a), 10);
+      }
+    }
+  }
+  // Untere Leiste: Porträt, Szenenname, eine Zeile
+  ctx.fillStyle = 'rgba(8,9,18,.92)'; ctx.fillRect(0, 640, W, 60);
+  ctx.fillStyle = '#ff2e4d'; ctx.fillRect(0, 640, W, 3);
+  drawChip(T);
+  ctx.textAlign = 'left';
+  const lvl = S && !S.demo ? 'SCENE ' + (S.level + 1) + ' · ' : '';
+  ctx.fillStyle = '#ffd43b'; fitLine((lvl + S.def.name).toUpperCase(), `700 #px ${MONO}`, 15, 14, 316);
+  ctx.fillText((lvl + S.def.name).toUpperCase(), 74, 664);
+  ctx.fillStyle = '#d8d6e6'; fitLine(S.def.tag, `500 #px ${FONT}`, 15, 14, 316);
+  ctx.fillText(S.def.tag, 74, 687);
 }
 
 function renderFx() {
@@ -1122,8 +1243,12 @@ function render() {
   renderFx();
   ctx.restore();
   if (S.flash > 0) { ctx.fillStyle = `rgba(255,46,77,${S.flash * 0.9})`; ctx.fillRect(0, 0, W, H); }
+  if (S.phase === 'play' && !S.guided) {
+    // Szenenwechsel: kurze Blende, der Titel fliegt durch. Nichts davon hält das Spiel an.
+    if (S.intro < 0.25) { ctx.fillStyle = `rgba(8,9,20,${0.7 * (1 - S.intro / 0.25)})`; ctx.fillRect(0, 0, W, 640); }
+    if (S.intro < TITLE_T) renderTitle();
+  }
   renderHudBars();
-  if (S.phase === 'card') renderCard(T);
 }
 
 function frame(now) {
@@ -1133,25 +1258,19 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Demo-Szene hinter dem Start-Overlay
-S = newState(true); loadScene();
-requestAnimationFrame(frame);
-
 Hype.init({
   slug: 'wont-leave',
   title: 'He Just Won’t Leave',
   emoji: '🏆',
   date: 'Jul 19, 2026',
-  news: 'World Cup final: Spain beats Argentina 1–0. Trump hands over the trophy, then simply stays on stage in the middle of the celebrations. According to reports, the FIFA president had to escort him off. The internet has been pasting him into every picture since.',
-  howto: [
-    '🔎 Spot him in the crowd: <b>yellow swoop, dark suit, knee-length tie</b>, often holding a trophy',
-    '👆 Tap him and he gets escorted out. Then he turns up in the next scene.',
-    '⚠️ Watch out for lookalikes. Wrong tap = −2.5 seconds',
-    '⏱️ Every scene: more people, less time',
-  ],
-  startLabel: 'Put on the hi-vis vest',
+  hook: 'Trump handed over the World Cup trophy, then simply stayed on stage.',
+  startLabel: 'Go find him',
   onStart: start,
 });
+
+// Demo-Szene hinter dem Start-Overlay (nach Hype.init, damit Hype.firstRun stimmt)
+S = newState(true); loadScene();
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>

@@ -9,6 +9,21 @@
   body { background: #c9d4ee; }
   #c { touch-action: none; }
   .hype-hud > * { background: rgba(40,52,88,.72); border-color: rgba(255,255,255,.25); color: #fff; }
+  .hype-hud > .bump { animation: hudBump .4s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes hudBump { 35% { transform: scale(1.28); background: var(--bump, #2f6fd6); } }
+  #hudLives { --bump: #d6455d; }
+  .hype-hint-top { top: 30%; }   /* coach marks sit in the empty sky, just above the action */
+  @media (max-width: 380px) { .hype-hud { gap: 5px; font-size: 13px; } .hype-hud > * { padding: 6px 8px; } }   /* keep clear of the back pill */
+  .hype-hint kbd {
+    display: inline-block; font: inherit; font-size: .82em; padding: 1px 10px 2px; margin: 0 3px; border-radius: 8px;
+    background: #f7f9fc; color: #1c2338; box-shadow: 0 4px 0 #8794b6; animation: keyTap 1s infinite;
+  }
+  @keyframes keyTap { 0%, 55%, 100% { transform: none; box-shadow: 0 4px 0 #8794b6; } 70%, 85% { transform: translateY(4px); box-shadow: 0 0 0 #8794b6; } }
+  .hype-hint .fing { display: inline-block; animation: fingTap 1s infinite; }
+  .hype-hint .fing.hold { animation-name: fingHold; animation-duration: 1.6s; }
+  @keyframes fingTap { 0%, 55%, 100% { transform: none; } 70%, 85% { transform: translateY(5px) scale(.88); } }
+  @keyframes fingHold { 0%, 100% { transform: none; } 25%, 85% { transform: translateY(5px) scale(.88); } }
+  @media (prefers-reduced-motion: reduce) { .hype-hint kbd, .hype-hint .fing, .hype-hud > .bump { animation: none; } }
 </style>
 </head>
 <body>
@@ -31,6 +46,18 @@ const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
 const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
 const fmt = (n) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 const INK = '#38476b';
+// Coach marks for the very first round (wording follows the last input device).
+let inputMode = isTouch ? 'touch' : 'keys', rounds = 0;
+const HINTS = {
+  jump: { touch: '<span class="fing">👆</span> tap to jump', keys: '<kbd>Space</kbd> to jump' },
+  slide: { touch: '<span class="fing hold">👇</span> hold to slide', keys: 'hold <kbd>↓</kbd> to slide' },
+};
+function coach(id) {
+  if (!S.tut || S.tut.hint === id) return;
+  S.tut.hint = id;
+  Hype.hint(id ? HINTS[id][inputMode] : null, { ms: 0, pos: 'top' });
+}
+const bump = (el) => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
 
 // ---------- Gedanken des Pinguins ----------
 const THOUGHTS = [
@@ -80,8 +107,9 @@ function makeState() {
     escort: null, glitch: 0, thought: null, nextThought: 6, thoughtsCount: 0,
     thoughts: shuffle(THOUGHTS), thoughtIdx: 0,
     parts: [], pops: [], shake: 0, flash: 0, mus: 0.8, musI: 3, drone: 2,
-    waddle: 0, milestone: 100, endT: 0, ended: false, cause: '', hint: 5.5,
+    waddle: 0, milestone: 100, endT: 0, ended: false, cause: '', hint: 0,
     flakes: makeFlakes(), hud: '', log: [],
+    tut: null, tOff: 0, ctr: 0, slideT: 0,
   };
 }
 
@@ -89,6 +117,7 @@ function makeState() {
 // Touch/Maus: kurz tippen = springen, gedrückt halten = Bauchrutschen.
 // Tastatur: Leertaste/↑/W = springen, ↓/S halten = Bauchrutschen.
 const playing = () => S && S.phase === 'play';
+addEventListener('pointerdown', (e) => { inputMode = e.pointerType === 'mouse' ? 'keys' : 'touch'; }, true);
 addEventListener('pointerdown', (e) => {
   if (!playing()) return;
   if (e.target && e.target.closest && e.target.closest('a,button')) return;
@@ -138,7 +167,7 @@ function confetti(x, y, n) {
 }
 const km = () => Math.floor(S.walked * KM_PER_PX + S.bonusKm);
 const rest = () => Math.max(0, START_KM - km());
-const escortOn = () => S.escort && S.escort.state !== 'leave';
+const escortOn = () => S.escort && S.escort.state !== 'leave' && !S.escort.intro;
 function think(text, force) {
   if (S.thought && !force) return;
   S.thought = { text, t: 0, dur: 3.9 };
@@ -150,9 +179,10 @@ function think(text, force) {
 function spawnNext(L) {
   const wx = S.nextAt;
   const pool = [['seal', 3], ['crev', 3.3]];
-  if (S.t > 12) pool.push(['davos', 1.5]);
-  if (S.t > 20) pool.push(['drone', 1.6]);
-  if (S.t > 26) pool.push(['glitch', 0.6]);
+  const tt = S.t - S.tOff;   // first round: the clock for new obstacle types starts after the tutorial
+  if (tt > 12 || S.tut) pool.push(['davos', 1.5]);
+  if (tt > 20) pool.push(['drone', 1.6]);
+  if (tt > 26) pool.push(['glitch', 0.6]);
   let tot = pool.reduce((a, p) => a + p[1], 0), r = Math.random() * tot, type = 'seal';
   for (const p of pool) { if ((r -= p[1]) <= 0) { type = p[0]; break; } }
   let w = 58;
@@ -190,6 +220,7 @@ const droneY = (o) => 36 + Math.sin(S.t * 3 + o.seed) * 4;
 function doJump() {
   S.vy = JUMP_V * (S.glitch > 0 ? rand(0.8, 1.3) : 1);
   S.onGround = false; S.coyote = 0; S.jumpBuf = 0; S.sliding = false;
+  if (S.tut && S.tut.step === 'jump' && S.tut.shown) coach(null);
   Hype.tone(380, 0.12, 'sine', 0.07, 680);
   puff(PX, GROUND - S.py, 5);
 }
@@ -200,7 +231,16 @@ function startFall() {
   think(pick(T_HIT.crev), true);
 }
 function afterFall() {
-  S.lives--; S.cause = 'crev'; S.log.push('crev');
+  if (S.tut && S.tut.step === 'jump') {
+    // Guided first crevasse: falling in is free. The crevasse comes round again.
+    S.tut.o.x = S.x + PX + 300;
+    S.falling = null; S.py = 300; S.vy = 0; S.onGround = false; S.inv = 1.2; S.mul = 0.6;
+    Hype.sfx('bad'); Hype.vibrate(60);
+    coach('jump');
+    think('I\'m back. So is the crevasse.', true);
+    return;
+  }
+  S.lives--; S.cause = 'crev'; S.log.push('crev'); bump($lives);
   Hype.sfx('bad'); Hype.vibrate(120);
   if (S.lives <= 0) { die('crev'); return; }
   S.objs = S.objs.filter((o) => o.x > S.x + PX + 300 || o.x + o.w < S.x - 40);
@@ -211,7 +251,7 @@ function afterFall() {
 }
 function hit(kind, o) {
   if (S.inv > 0) return;
-  S.lives--; S.inv = 1.5; S.cause = kind; S.shake = 9; S.log.push(kind);
+  S.lives--; S.inv = 1.5; S.cause = kind; S.shake = 9; S.log.push(kind); bump($lives);
   Hype.sfx('bad'); Hype.vibrate(90);
   pop('−1 🐟', PX + 30, GROUND - 90, '#d6455d', 22);
   if (o) o.bonk = S.t;
@@ -227,6 +267,7 @@ function die(kind) {
 }
 function collectFlag(o) {
   S.flags++; S.flagsTotal++; S.bonusKm += FLAG_KM; S.log.push('flag');
+  S.ctr = 1; bump($flags);
   Hype.sfx('coin');
   pop('−' + FLAG_KM + ' km (by executive order)', Math.max(o.x - S.x, 150), GROUND - 70, '#2f6fd6', 17);
   confetti(o.x - S.x, GROUND - 30, 10);
@@ -268,10 +309,11 @@ function collisions() {
     o.done = true;
     if (o.type === 'flag') collectFlag(o);
     else if (o.type === 'fish') {
-      S.lives = Math.min(3, S.lives + 1); Hype.sfx('good'); S.log.push('fish');
+      S.lives = Math.min(3, S.lives + 1); Hype.sfx('good'); S.log.push('fish'); bump($lives);
       pop('+1 🐟', sx, GROUND - 110, '#2f6fd6', 22); think('A fish. For a moment, everything makes sense.', true);
     } else if (o.type === 'glitch') startGlitch();
     else if (escortOn()) { o.bonk = S.t; pop('Diplomatic immunity!', W / 2, 250, '#d6455d', 17); Hype.sfx('blip'); }
+    else if (S.tut && S.tut.step === 'slide' && o === S.tut.o) tutBonk(o);
     else hit(o.type, o);
   }
 }
@@ -279,8 +321,68 @@ function updateEscort(dt) {
   const e = S.escort; if (!e) return;
   e.t += dt;
   if (e.state === 'enter') { e.bx += (PX - 50 - e.bx) * clamp(dt * 5, 0, 1); if (e.t > 0.7) e.state = 'hold'; }
-  else if (e.state === 'hold') { e.bx = PX - 50; if (e.t > 6.5) { e.state = 'leave'; Hype.tone(500, 0.2, 'triangle', 0.05, 300); } }
-  else { e.bx -= 320 * dt; if (e.bx < -100) { S.escort = null; think('He\'s gone. The mountains are still here.', true); } }
+  else if (e.state === 'hold') { e.bx = PX - 50; if (e.t > (e.intro ? 1.3 : 6.5)) { e.state = 'leave'; if (!e.intro) Hype.tone(500, 0.2, 'triangle', 0.05, 300); } }
+  else {
+    e.bx -= 320 * dt;
+    if (e.bx < -100) {
+      S.escort = null;
+      think(!e.intro ? 'He\'s gone. The mountains are still here.' : rounds === 1 ? 'There are no penguins in Greenland. There\'s about to be one.' : 'Okay. Mountains. Fine.', true);
+    }
+  }
+}
+
+// ---------- First round: the tutorial is the first 15 seconds ----------
+// One thing at a time: a lone crevasse (jump), a flag and a seal (practice), then the
+// first sign you can only get under (slide). The two guided steps cost nothing and repeat
+// until they work. Regular spawning starts when the slide has been done.
+function startIntro() {
+  // Opening beat, every round: the picture the whole thing is about. Playable through.
+  S.escort = { t: 0, state: 'hold', bx: PX - 50, say: '', intro: true };
+  S.flash = 0.7;
+  Hype.tone(2400, 0.03, 'square', 0.04);
+  pop('📸 POSTED BY THE WHITE HOUSE', W / 2, 262, '#d6455d', 18, 2.3);
+}
+function startTutorial() {
+  const crev = { type: 'crev', x: 945, w: 56, seed: 1 };   // 56: too wide to belly-slide across
+  S.objs.push(crev);
+  S.tut = { step: 'jump', o: crev, shown: false, hint: null };
+}
+function tutDavos(x) {
+  const o = { type: 'davos', x, w: 104, seed: 1 };
+  S.objs.push(o); S.tut.o = o; S.tut.shown = false;
+}
+function tutBonk(o) {
+  // Guided first sign: walking or jumping into it is free. Another one is right behind it.
+  o.bonk = S.t; S.inv = 1.2; S.shake = 7;
+  Hype.sfx('bad'); Hype.vibrate(60);
+  if (S.onGround) { S.vy = 220; S.onGround = false; }
+  think(pick(T_HIT.davos), true);
+  tutDavos(Math.max(o.x + o.w + 240, S.x + W + 20));
+}
+function tutorial(dt) {
+  const T = S.tut; if (!T || T.step === 'done') return;
+  const px = S.x + PX, o = T.o, sx = o.x - S.x;
+  if (T.step === 'jump') {
+    if (!T.shown && sx < W - 10) { T.shown = true; coach('jump'); }
+    if (!S.falling && S.onGround && px > o.x + o.w + 6) {
+      coach(null);
+      const fx = S.x + W + 30;
+      S.objs.push({ type: 'flag', x: fx, w: 18, planted: false, hand: 0, up: 0, seed: 1 });
+      T.o = { type: 'seal', x: fx + 250, w: 58, seed: 2 };
+      S.objs.push(T.o); T.step = 'seal';
+    }
+  } else if (T.step === 'seal') {
+    if (px > o.x + o.w + 30) { T.step = 'slide'; tutDavos(S.x + W + 40); }
+  } else if (T.step === 'slide') {
+    if (!T.shown && sx < W - 10) { T.shown = true; coach('slide'); }
+    if (S.slideT > 0.3 && T.shown) coach(null);
+    if (!o.done && px - 22 > o.x + o.w) {
+      coach(null); T.step = 'done';
+      Hype.sfx('good');
+      S.tOff = Math.max(0, S.t - 6);
+      S.nextAt = S.x + W + 80;
+    }
+  }
 }
 function updateFlags(dt) {
   for (const o of S.objs) {
@@ -313,7 +415,9 @@ function updateHud() {
 }
 function update(dt) {
   S.t += dt;
-  const L = clamp(S.t / 100, 0, 1);
+  const guided = S.tut && S.tut.step !== 'done';
+  const L = guided ? 0 : clamp((S.t - S.tOff) / 100, 0, 1);
+  S.ctr = Math.max(0, S.ctr - dt * 1.8);
   S.shake = Math.max(0, S.shake - dt * 30);
   S.flash = Math.max(0, S.flash - dt * 1.8);
   S.inv = Math.max(0, S.inv - dt);
@@ -334,13 +438,13 @@ function update(dt) {
     S.coyote = Math.max(0, S.coyote - dt);
     const want = S.pressing || S.keySlide;
     const base = 150 + 125 * L;
-    const target = S.falling ? 0 : escortOn() ? 1.35 : S.sliding ? 1.55 : 1;
+    const target = S.falling ? 0 : escortOn() ? 1.35 : S.sliding ? (guided ? 1.25 : 1.55) : 1;
     const rate = S.falling ? 8 : target > S.mul ? 2.5 : 0.9;
     S.mul += (target - S.mul) * clamp(dt * rate, 0, 1);
     S.v = base * S.mul;
     S.x += S.v * dt; S.walked += S.v * dt;
     S.waddle += dt * S.v / 20;
-    while (S.nextAt < S.x + W + 140) spawnNext(L);
+    while (!guided && S.nextAt < S.x + W + 140) spawnNext(L);
     S.objs = S.objs.filter((o) => o.x + o.w > S.x - 140);
 
     if (!S.falling) {
@@ -360,6 +464,7 @@ function update(dt) {
       if (sl && S.pressing && S.pressT > 0.18 && !S.slideSfx) { S.slideSfx = true; Hype.tone(320, 0.25, 'triangle', 0.05, 180); }
       if (sl && S.keySlide && !S.sliding) Hype.tone(320, 0.25, 'triangle', 0.05, 180);
       S.sliding = sl;
+      S.slideT = sl ? S.slideT + dt : 0;
       if (S.sliding && Math.random() < dt * 30) puff(PX - 20, GROUND - 2, 1, 40);
       if (!S.falling) collisions();
     } else {
@@ -369,6 +474,7 @@ function update(dt) {
     }
     updateEscort(dt);
     updateFlags(dt);
+    tutorial(dt);
     if (S.phase === 'play') {
       S.nextThought -= dt;
       if (S.nextThought <= 0 && !S.thought) think(S.thoughts[S.thoughtIdx++ % S.thoughts.length]);
@@ -464,8 +570,12 @@ function drawCounter() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
   ctx.fillText('ONLY', W / 2, 572);
-  ctx.fillStyle = 'rgba(42,58,100,.92)'; ctx.font = '700 40px ' + MONO;
-  ctx.fillText(fmt(rest()) + ' km', W / 2, 610);
+  // the number jumps when a flag knocks 10 km off
+  const k = easeOut(S.ctr);
+  ctx.save(); ctx.translate(W / 2, 610); ctx.scale(1 + 0.16 * k, 1 + 0.16 * k);
+  ctx.fillStyle = k > 0.05 ? '#2f6fd6' : 'rgba(42,58,100,.92)'; ctx.font = '700 40px ' + MONO;
+  ctx.fillText(fmt(rest()) + ' km', 0, 0);
+  ctx.restore();
   ctx.fillStyle = 'rgba(56,71,107,.75)'; ctx.font = '700 14px ' + MONO;
   ctx.fillText('TO GREENLAND', W / 2, 648);
   ctx.font = 'italic 600 14px ' + FONT; ctx.fillStyle = 'rgba(56,71,107,.55)';
@@ -642,7 +752,7 @@ function drawEscort() {
   ell(hx - 11, hy, 4, 5.5, 0.3, '#ffd23f');
   ell(hx + 5, hy - 1, 1.8, 1.8, 0, '#1a1a22');
   ctx.strokeStyle = 'rgba(80,30,30,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(hx + 4, hy + 6); ctx.quadraticCurveTo(hx + 7, hy + 8, hx + 10, hy + 5); ctx.stroke();
-  if (e.state === 'hold' && e.t > 0.8 && e.t < 3.4) {
+  if (!e.intro && e.state === 'hold' && e.t > 0.8 && e.t < 3.4) {
     ctx.font = '800 14px ' + FONT; const tw = ctx.measureText(e.say).width + 18;
     const bxs = clamp(hx - 20, 8, W - tw - 8), bys = hy - 62;
     ctx.fillStyle = 'rgba(255,255,255,.95)'; rr(bxs, bys, tw, 28, 10); ctx.fill();
@@ -659,6 +769,63 @@ function drawEscortArm(info) {
   ctx.strokeStyle = '#22346b'; ctx.lineWidth = 9; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(info.sh.x, info.sh.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
   ell(hand.x, hand.y, 5, 5, 0, '#f5b483');
+}
+// Wordless coaching, first round only: a ghost penguin shows the move where it has to happen.
+function drawCues() {
+  const T = S.tut; if (!T || S.phase !== 'play' || S.falling) return;
+  const o = T.o, sx = o.x - S.x;
+  if (sx > W + 20) return;
+  if (T.step === 'jump') {
+    const span = 108, apex = 104, x0 = sx + o.w / 2 - span / 2;
+    if (x0 + span < PX - 10) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(47,111,214,.75)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.setLineDash([2, 10]); ctx.lineDashOffset = -S.t * 36;
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) { const u = i / 24, x = x0 + span * u, y = GROUND - 8 - 4 * apex * u * (1 - u); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // take-off mark: pulses, and lights up when the penguin stands on it
+    const near = Math.abs(x0 - PX) < 26, p = (S.t * 1.6) % 1;
+    ctx.globalAlpha = (1 - p) * 0.9; ctx.lineWidth = 3; ctx.strokeStyle = near ? '#ff5d73' : '#2f6fd6';
+    ctx.beginPath(); ctx.ellipse(x0, GROUND, 8 + p * 16, 3 + p * 5, 0, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1; ell(x0, GROUND, 6, 2.5, 0, near ? '#ff5d73' : '#2f6fd6');
+    const u = (S.t * 0.85) % 1.3;
+    if (u < 1) { ctx.globalAlpha = 0.38; drawPenguin(x0 + span * u, GROUND - 4 * apex * u * (1 - u), { tint: '#2f4f9a', flap: -1.2, lift1: 2, lift2: 2 }); }
+    ctx.restore();
+  } else if (T.step === 'slide' && !o.done) {
+    if (sx + o.w < PX - 30) return;
+    ctx.save();
+    const u = (S.t * 0.7) % 1.25;
+    if (u < 1) {
+      const gx = sx - 46 + (o.w + 80) * u;
+      ctx.globalAlpha = 0.42 * clamp(Math.min(u, 1 - u) * 8, 0, 1);
+      drawPenguin(gx, GROUND, { slide: true, tint: '#2f4f9a' });
+      ctx.strokeStyle = '#2f4f9a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(gx - 34 - i * 12, GROUND - 6 - i * 5); ctx.lineTo(gx - 46 - i * 12, GROUND - 6 - i * 5); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+// Opening beat: viewfinder corners + watermark around the pair, gone after ~1.5 s.
+function drawPhotoBeat() {
+  const e = S.escort; if (!e || !e.intro) return;
+  const a = e.state === 'hold' ? clamp(e.t / 0.12, 0, 1) : clamp(1 - (e.t - 1.3) / 0.35, 0, 1);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const x0 = 26, y0 = 366, x1 = 176, y1 = 536, n = 18;
+  for (const [col, lw] of [['rgba(56,71,107,.55)', 6], ['#ffffff', 3]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + n); ctx.lineTo(x0, y0); ctx.lineTo(x0 + n, y0);
+    ctx.moveTo(x1 - n, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + n);
+    ctx.moveTo(x1, y1 - n); ctx.lineTo(x1, y1); ctx.lineTo(x1 - n, y1);
+    ctx.moveTo(x0 + n, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - n);
+    ctx.stroke();
+  }
+  ctx.translate(212, 318); ctx.rotate(-0.2);
+  ctx.fillStyle = 'rgba(192,63,208,.5)'; ctx.font = '800 24px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('AI-GENERATED ✦', 0, 0);
+  ctx.restore();
 }
 function drawThought() {
   const th = S.thought; if (!th) return;
@@ -732,6 +899,7 @@ function draw() {
   drawGround();
   drawCounter();
   drawObjects();
+  drawCues();
   const esc = drawEscort();
   // Pinguin
   const py = GROUND - S.py;
@@ -755,12 +923,13 @@ function draw() {
   drawFlakes(true);
   ctx.restore();
   glitchFx();
+  drawPhotoBeat();
   drawPops();
   drawThought();
   if (S.phase === 'play' && S.hint > 0) {
     ctx.globalAlpha = clamp(S.hint, 0, 1);
     ctx.font = '800 16px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const t = isTouch ? '👆 Tap = jump · Hold = belly slide' : 'Space = jump · Hold ↓ = belly slide';
+    const t = inputMode === 'touch' ? '👆 Tap = jump · Hold = belly slide' : 'Space = jump · Hold ↓ = belly slide';
     const tw = ctx.measureText(t).width + 26;
     ctx.fillStyle = 'rgba(56,71,107,.88)'; rr(W / 2 - tw / 2, 150, tw, 36, 18); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(t, W / 2, 169);
@@ -806,11 +975,15 @@ function start() {
   runId++;
   const my = runId;
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  rounds++;
+  Hype.hint(null);
   S = makeState();
   S.phase = 'play';
   S.hud = '';
   updateHud();
-  setTimeout(() => { if (my === runId && S.phase === 'play') think('Okay. Mountains. Fine.', true); }, 900);
+  startIntro();
+  if (Hype.firstRun) startTutorial();                 // coaching only until one round has been finished
+  else if (rounds === 1) S.hint = 4.5;                // returning player: the old one-line control reminder, once
   let last = performance.now();
   const loop = (now) => {
     if (my !== runId) return;
@@ -830,13 +1003,7 @@ Hype.init({
   title: 'Greenland, I Guess',
   emoji: '🐧',
   date: 'Jan 23, 2026',
-  news: 'In the middle of its Greenland push, the White House posts an AI image: Trump hand in hand with the “nihilist penguin”, US flag pointed at the Greenland flag. The internet replies as one: there are no penguins in Greenland.',
-  howto: [
-    '👆 Tap / Space = jump over crevasses & seals',
-    '🛷 Hold / ↓ = belly slide: faster, and it gets you under Davos & drones',
-    '🚩 Flag = −10 km. Five flags = an official photo, escort included',
-    '🐟 Three fish of will to live. Goal: as many kilometers as you can',
-  ],
+  hook: 'The White House posted an AI image of Trump walking a penguin to Greenland, where none live.',
   startLabel: 'Start waddling',
   onStart: start,
 });

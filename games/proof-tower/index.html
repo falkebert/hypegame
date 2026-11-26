@@ -26,6 +26,7 @@ const hudPage = document.getElementById('hudPage');
 const rnd = Hype.rand, pick = Hype.pick, clamp = Hype.clamp;
 
 const TOTAL = 250000, PX2PAGE = 0.6;
+const TRAIN_Y = 455; // screen height of the practice Reviewer 2 (between the page you stand on and the top of your jump)
 const G = 1500, JUMP = -730, LEMMA_JUMP = -1080, BOOST_V = -1150, MAXV = 340;
 const CHALK = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
 const SERIF = "Georgia,'Times New Roman',serif";
@@ -108,12 +109,16 @@ const bgItems = Array.from({ length: 22 }, (_, i) => ({
 
 // ---------- Eingabe ----------
 const input = { keys: {}, touches: new Map(), mouseX: null };
+// which control cue the first-round coach draws: 'touch' | 'keys' (a tilting phone once real gyro data arrives)
+let inputKind = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 'touch' : 'keys';
+let touchedOnce = false;
 function isUi(e) { return e.target && e.target.closest && e.target.closest('a,button,.hype-overlay'); }
 addEventListener('pointerdown', (e) => {
   if (isUi(e)) return;
   const p = Hype.toCanvas(cv, e.clientX, e.clientY);
   if (e.pointerType === 'mouse') { input.mouseX = p.x; return; }
   input.touches.set(e.pointerId, p.x < W / 2 ? -1 : 1);
+  inputKind = 'touch'; touchedOnce = true;
   if (state && !state.over) e.preventDefault();
 }, { passive: false });
 addEventListener('pointermove', (e) => {
@@ -128,7 +133,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 const KEYMAP = { arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r' };
 addEventListener('keydown', (e) => {
   const k = KEYMAP[(e.key || "").toLowerCase()];
-  if (k) { input.keys[k] = true; input.mouseX = null; e.preventDefault(); }
+  if (k) { input.keys[k] = true; input.mouseX = null; inputKind = 'keys'; e.preventDefault(); }
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[(e.key || "").toLowerCase()]; if (k) input.keys[k] = false; });
 addEventListener('blur', () => { input.keys = {}; input.touches.clear(); });
@@ -157,8 +162,8 @@ function makeScrib(w, foot) {
   }
   return out;
 }
-function makePlat(type, x, y) {
-  const w = type === 'foot' ? 36 : type === 'title' ? W - 40 : rnd(58, 74);
+function makePlat(type, x, y, fixedW) {
+  const w = fixedW || (type === 'foot' ? 36 : type === 'title' ? W - 40 : rnd(58, 74));
   const d = diffAt(y);
   return {
     type, x, y, w, rot: type === 'title' ? 0 : rnd(-0.05, 0.05), scrib: makeScrib(w, type === 'foot'),
@@ -169,8 +174,52 @@ function makePlat(type, x, y) {
 function diffAt(y) { return clamp(-y / 32000, 0, 1); }
 function clampX(x, w) { return clamp(x, w / 2 + 8, W - w / 2 - 8); }
 
+// ---------- First round only: the tutorial is the level ----------
+// A fixed opening course instead of rules on the splash. Each thing shows up alone, where the
+// obvious move is the right one: one step left, one step right, a Lemma you cannot avoid,
+// a coffee you land on, later a draft with a solid page underneath, a harmless Reviewer 2, one short hype tweet.
+function makeTut() {
+  return {
+    ctrl: true, stand: 0, L: null, R: null,
+    rows: [
+      { dy: 115, x: 110, w: 90, tag: 'L' },          // needs one move left
+      { dy: 115, x: 285, w: 90, tag: 'R' },          // then one move right
+      { dy: 105, x: 190, w: 80 },
+      { dy: 105, x: 120, w: 80 },
+      { dy: 105, x: 215, w: 84, type: 'lemma' },     // the only way up: it launches you
+      { dy: 115, x: 300, w: 84 },
+      { dy: 105, x: 120, w: 84 },
+      { dy: 105, x: 250, w: 84 },
+      { dy: 112, x: 170, w: 60, tag: 'mug' },        // the only way up: coffee on it
+    ],
+    phase: 'course', mug: null, safeUntil: Infinity, netT: 0, jokeSaid: false, draftSaid: false,
+    revAt: Infinity, rev: 0, revLeft: 2, revFoe: null, revWait: 0, bumpCd: 0,
+    tweetAt: Infinity, tweetOn: false, tweetTaught: false,
+  };
+}
+
 function spawnRow() {
-  const s = state;
+  const s = state, tut = s.tut;
+  if (tut && tut.phase === 'coffee') {
+    // coffee used up (or skipped): stage the first draft, right above a wide solid page
+    const m = tut.mug, p = s.p;
+    if (p.boost <= 0 && (m.item.taken || p.y < m.y - 260)) {
+      const side = pick([-1, 1]);
+      tut.rows.push({ dy: 95, x: 200, w: 120 }, { dy: 90, x: 200, w: 76, type: 'crumple' }, { dy: 55, x: 200 + side * 128, w: 80 });
+      tut.phase = 'free';
+      tut.safeUntil = -s.nextY + 185 + 150; tut.revAt = -s.nextY + 185 + 320;
+    }
+  }
+  if (tut && tut.rows.length) {
+    const r = tut.rows.shift();
+    s.nextY -= r.dy;
+    const pl = makePlat(r.type || 'norm', r.x, s.nextY, r.w);
+    if (r.tag === 'L') tut.L = pl; else if (r.tag === 'R') tut.R = pl;
+    else if (r.tag === 'mug') { pl.item = { off: 0, taken: false, r: 34 }; tut.mug = pl; tut.phase = 'coffee'; }
+    s.lastType = pl.type; s.plats.push(pl);
+    return;
+  }
+  const plain = !!tut && tut.phase !== 'free'; // nothing new while a first is still being staged
   const d = diffAt(s.nextY);
   s.nextY -= rnd(46 + 44 * d, 80 + 66 * d); // max ~146 < Sprunghöhe ~177
   const y = s.nextY;
@@ -182,9 +231,11 @@ function spawnRow() {
   else if (r < pL + pC + pF) type = 'foot';
   else if (r < pL + pC + pF + pM) type = 'move';
   if (type === 'crumple' && s.lastType === 'crumple') type = 'norm';
+  if (plain) type = 'norm';
   s.lastType = type;
   const pl = makePlat(type, 0, y);
   pl.x = clampX(rnd(0, W), pl.w);
+  if (plain) { s.plats.push(pl); return; }
   if (type === 'norm' && -y > 900 && Math.random() < 0.035) pl.item = { off: rnd(-pl.w / 2 + 12, pl.w / 2 - 12), taken: false };
   s.plats.push(pl);
   if (Math.random() < 0.1 + 0.22 * d) { // Zusatzseite daneben (oft ein Entwurf)
@@ -206,7 +257,9 @@ function start() {
     revT: 3, tweetT: 6, inverted: 0, shake: 0, flash: 0,
     mile: 0, banner: null, death: 'fall', killer: '', stomps: 0, coffees: 0, hudPages: -1, log: [],
     ai: { say: null, sayT: 0, age: 0, next: 9, x: W / 2, y: 86 },
+    tut: Hype.firstRun ? makeTut() : null,
   };
+  touchedOnce = false;
   state.plats.push(makePlat('title', W / 2, 0));
   while (state.nextY > state.camY - 300) spawnRow();
   showBanner('Page 1', 'Only 249,999 to go.');
@@ -233,7 +286,7 @@ function burst(x, y, n, kind, color) {
 }
 
 // ---------- Gegner ----------
-function spawnRev() {
+function spawnRev(train) {
   const s = state, d = diffAt(-s.bestH);
   const text = pick(REVIEWS);
   ctx.font = `italic 700 16px ${SERIF}`;
@@ -241,10 +294,14 @@ function spawnRev() {
   ctx.font = `800 14px ${SANS}`;
   const w = Math.max(tw, ctx.measureText('Reviewer 2').width) + 24, h = 50;
   const side = pick([-1, 1]);
-  s.foes.push({
+  const f = {
     kind: 'rev', text, w, h, x: side < 0 ? -w / 2 - 10 : W + w / 2 + 10, y: s.camY + rnd(110, H * 0.5),
     vx: -side * rnd(55, 95) * (1 + 0.6 * d), t: rnd(0, 6), rot: rnd(-0.08, 0.08), dead: false, vy: 0, vr: 0,
-  });
+  };
+  // first round: a slow practice reviewer that hovers at stomping height and cannot end the run
+  if (train) { f.train = true; f.y = s.camY + TRAIN_Y; f.vx = -side * 60; f.x = side < 0 ? -w / 2 + 6 : W + w / 2 - 6; }
+  s.foes.push(f);
+  return f;
 }
 function spawnTweet() {
   const s = state, d = diffAt(-s.bestH);
@@ -277,16 +334,66 @@ function land(pl) {
     burst(pl.x, pl.y + 6, 7, 'scrap', '#ece0bf');
   }
   burst(p.x, p.y, 6, 'dust', '#ffffff');
+  const tut = s.tut;
+  if (tut) {
+    if (tut.ctrl) { // left/right coaching: done once the second guide page is reached
+      if (pl === tut.L) tut.stand = 1;
+      else if (pl.type === 'title') tut.stand = 0;
+      else if (tut.R && pl.y <= tut.R.y) tut.ctrl = false;
+    }
+    if (pl.type === 'crumple' && !tut.draftSaid) { tut.draftSaid = true; pop(pl.x, pl.y - 34, 'Draft: holds once', '#ffd43b'); }
+  }
 }
 function stomp(f) {
   const s = state, p = s.p;
-  f.dead = true; f.vy = -120; f.vr = rnd(-5, 5);
+  f.dead = true; f.stomped = true; f.vy = -120; f.vr = rnd(-5, 5);
   p.vy = -840; p.squash = 1;
   s.bonus += 150; s.stomps++; s.log.push('🥾');
   pop(f.x, f.y - 30, 'Rebuttal! +150 pages', '#ff6b6b');
   burst(f.x, f.y, 14, 'ink', '#d62839');
   Hype.sfx('coin'); Hype.vibrate(25);
   if (Math.random() < 0.5) aiSay(pick(AI_STOMP), 2.2);
+}
+// practice reviewer, touched from the side or below: shows the danger, costs nothing
+function bump(f) {
+  const s = state, p = s.p, tut = s.tut;
+  if (tut.bumpCd > 0) return;
+  tut.bumpCd = 0.9; tut.netT = Math.max(tut.netT, 3);
+  p.vy = 260; p.vx = (p.x < f.x ? -1 : 1) * 170;
+  s.shake = 7; s.flash = 0.18;
+  pop(p.x, p.y - 60, 'REJECTED.', '#ff2e4d', 24);
+  burst(p.x, p.y - 20, 8, 'ink', '#d62839');
+  Hype.sfx('bad'); Hype.vibrate(50);
+}
+// first round: while something is being taught, a fall is caught instead of ending the run
+function catchFall() {
+  const s = state, p = s.p;
+  p.y = s.camY + H + 30; p.prevY = p.y; p.vy = BOOST_V; p.vx = 0;
+  s.inverted = 0; s.tut.netT = 0;
+  for (let i = 0; i < 10; i++) s.parts.push({ x: p.x + rnd(-10, 10), y: s.camY + H - rnd(0, 40), vx: rnd(-40, 40), vy: rnd(40, 140), life: 0.7, t: 0, size: rnd(4, 8), color: '#ffffff', kind: 'steam', rot: 0, vr: 0 });
+  pop(p.x, s.camY + H - 90, 'Caught.', '#7cffb2', 22);
+  Hype.tone(200, 0.35, 'sine', 0.08, 900); Hype.vibrate(30);
+  aiSay('Caught you. Trust me.', 2.4);
+}
+function tutUpdate(dt) {
+  const s = state, tut = s.tut, p = s.p;
+  tut.bumpCd = Math.max(0, tut.bumpCd - dt);
+  tut.netT = Math.max(0, tut.netT - dt);
+  // Reviewer 2: up to two practice rounds, until one has been stomped
+  if (tut.rev === 0 && s.bestH > tut.revAt && p.boost <= 0) tut.rev = 1;
+  if (tut.rev === 1) {
+    const f = tut.revFoe;
+    if (!f) {
+      tut.revWait -= dt;
+      if (tut.revWait <= 0 && p.boost <= 0 && !s.over) { tut.revFoe = spawnRev(true); Hype.hint('🥾 stomp from above', { ms: 0 }); }
+    } else if (f.dead || !s.foes.includes(f)) {
+      tut.revFoe = null; Hype.hint(null);
+      if (f.stomped || --tut.revLeft <= 0) { tut.rev = 2; s.revT = rnd(6, 8); tut.tweetAt = s.t + 4; }
+      else tut.revWait = 2.5;
+    } else f.y += (s.camY + TRAIN_Y - f.y) * Math.min(1, dt * 5);
+  }
+  // hype tweets: the first one comes alone
+  if (tut.rev === 2 && !tut.tweetOn && s.t > tut.tweetAt) { tut.tweetOn = true; s.tweetT = 0; s.revT = Math.max(s.revT, 6); }
 }
 function hit(f) {
   const s = state, p = s.p;
@@ -302,7 +409,9 @@ function tweetHit(f) {
   f.dead = true; f.gone = true;
   burst(f.x, f.y, 14, 'emoji');
   if (p.boost > 0) { pop(f.x, f.y, 'Hype ignored ☕', '#ffd43b'); Hype.sfx('blip'); return; }
-  s.inverted = 3.5; s.shake = 6; s.log.push('🌀');
+  const first = s.tut && !s.tut.tweetTaught; // first ever: shorter, and a fall is caught
+  if (first) { s.tut.tweetTaught = true; s.tut.netT = 4.5; }
+  s.inverted = first ? 2.2 : 3.5; s.shake = 6; s.log.push('🌀');
   showBanner('HYPE RUSH!', 'Left is now right.');
   Hype.tone(900, 0.5, 'sine', 0.07, 220); setTimeout(() => Hype.tone(700, 0.4, 'sine', 0.05, 1200), 120);
   Hype.vibrate([30, 30, 30]);
@@ -364,7 +473,7 @@ function update(dt) {
       const it = pl.item;
       if (!it || it.taken) continue;
       const ix = pl.x + it.off, iy = pl.y - 10;
-      if (Math.abs(p.x - ix) < 20 && p.y > iy - 12 && p.y - 42 < iy + 10) {
+      if (Math.abs(p.x - ix) < (it.r || 20) && p.y > iy - 12 && p.y - 42 < iy + 10) {
         it.taken = true; p.boost = 1.15; s.coffees++; s.log.push('☕');
         pop(ix, iy - 20, 'CAFFEINE!', '#ffd43b', 22);
         Hype.tone(180, 0.6, 'sawtooth', 0.05, 900); Hype.sfx('coin'); Hype.vibrate(40);
@@ -374,10 +483,11 @@ function update(dt) {
   }
 
   // Gegner
-  const d = diffAt(-s.bestH);
+  const d = diffAt(-s.bestH), tut = s.tut;
+  if (tut) tutUpdate(dt);
   if (!s.over) {
-    if (s.bestH > 900) { s.revT -= dt; if (s.revT <= 0) { spawnRev(); s.revT = rnd(5.5, 8.5) * (1 - 0.55 * d); } }
-    if (s.bestH > 2600) { s.tweetT -= dt; if (s.tweetT <= 0) { spawnTweet(); s.tweetT = rnd(9, 14) * (1 - 0.4 * d); } }
+    if (tut ? tut.rev === 2 : s.bestH > 900) { s.revT -= dt; if (s.revT <= 0) { spawnRev(); s.revT = rnd(5.5, 8.5) * (1 - 0.55 * d); } }
+    if (tut ? tut.tweetOn : s.bestH > 2600) { s.tweetT -= dt; if (s.tweetT <= 0) { spawnTweet(); s.tweetT = rnd(9, 14) * (1 - 0.4 * d); } }
   }
   for (const f of s.foes) {
     f.t += dt;
@@ -391,6 +501,7 @@ function update(dt) {
       if (f.kind === 'rev') {
         if (p.boost > 0) { f.dead = true; f.vy = -200; f.vr = rnd(-6, 6); f.vx *= 3; pop(f.x, fy, 'Out-caffeinated!', '#ffd43b'); Hype.sfx('coin'); }
         else if (p.vy > 0 && p.prevY <= t + 12) stomp(f);
+        else if (f.train) bump(f);
         else hit(f);
       } else tweetHit(f);
     }
@@ -418,7 +529,14 @@ function update(dt) {
   const a = s.ai;
   a.age += dt;
   if (a.say) { a.sayT -= dt; if (a.sayT <= 0) a.say = null; }
-  else { a.next -= dt; if (a.next <= 0) { aiSay(pick(AI_IDLE)); a.next = rnd(7, 12); } }
+  else {
+    a.next -= dt;
+    if (a.next <= 0) {
+      if (tut && !tut.jokeSaid) { tut.jokeSaid = true; aiSay('The author says “250,000” was a joke.', 3.4); }
+      else aiSay(pick(AI_IDLE));
+      a.next = rnd(7, 12);
+    }
+  }
 
   // Effekte
   s.inverted = Math.max(0, s.inverted - dt);
@@ -435,13 +553,16 @@ function update(dt) {
   s.pops = s.pops.filter((q) => q.t < q.life);
 
   // Absturz
-  if (!s.over && p.y - 50 > s.camY + H) finish();
+  if (!s.over && p.y - 50 > s.camY + H) {
+    if (tut && !p.knocked && (s.bestH < tut.safeUntil || tut.netT > 0)) catchFall(); else finish();
+  }
 }
 
 function finish() {
   const s = state;
   if (s.over) return;
   s.over = true;
+  Hype.hint(null);
   if (s.won) { Hype.sfx('win'); Hype.vibrate([50, 50, 50, 50, 200]); }
   else { Hype.sfx('lose'); Hype.vibrate(180); if (s.death === 'fall') aiSay('I would have caught you. Probably.', 3); }
   const run = s.run;
@@ -541,7 +662,7 @@ function drawPlat(pl, camY, t) {
   if (pl.type === 'title') {
     ctx.fillStyle = '#2a2722'; ctx.textAlign = 'center';
     ctx.font = `700 15px ${SERIF}`; ctx.fillText('A Proof of the Riemann Hypothesis', 0, 22);
-    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('Volume 1 of 830 · unread', 0, 42);
+    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('machine-checked ✓ · read by 0 humans', 0, 42);
     ctx.fillStyle = 'rgba(42,39,34,.5)'; ctx.font = `14px ${MONO}`; ctx.fillText('— written with an AI —', 0, 58);
     ctx.restore(); return;
   }
@@ -604,6 +725,16 @@ function drawRev(f, sy) {
   ctx.fillStyle = '#222'; ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(3, -2); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.restore();
+  if (f.train && !f.dead) { // practice round: a boot keeps dropping onto the top edge
+    const k = (state.t * 1.5) % 1, drop = k < 0.6 ? (k / 0.6) ** 2 : 1;
+    const bx = clamp(f.x, 26, W - 26), top = sy - h / 2;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,212,59,${0.5 + 0.4 * Math.sin(state.t * 6)})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(f.x - w / 2 + 6, top - 4); ctx.lineTo(f.x + w / 2 - 6, top - 4); ctx.stroke();
+    ctx.font = `26px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('🥾', bx, top - 6 - (1 - drop) * 34);
+    ctx.restore();
+  }
 }
 function drawTweet(f, sy, t) {
   ctx.save(); ctx.translate(f.x, sy); ctx.rotate(f.rot + Math.sin(t * 3 + f.t) * 0.02);
@@ -719,6 +850,62 @@ function drawBubble(text, ax, ay, alpha, age) {
   ctx.restore();
 }
 
+// First round: left/right cue. Glowing page + chalk arrow in the world, and on the matching
+// screen half the input itself: a finger holding down, a key cap pressing, or a tilting phone.
+function drawCoach(t) {
+  const s = state, tut = s.tut, p = s.p;
+  if (!tut || !tut.ctrl || s.over) return;
+  const tg = tut.stand === 0 ? tut.L : tut.R;
+  if (!tg) return;
+  const ty = tg.y - s.camY, dx = tg.x - p.x, dir = Math.abs(dx) > 26 ? Math.sign(dx) : 0;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // the page to reach
+  ctx.strokeStyle = `rgba(255,212,59,${0.55 + 0.45 * pulse})`; ctx.lineWidth = 3;
+  const g = 5 + pulse * 4;
+  rr(tg.x - tg.w / 2 - g, ty - g, tg.w + g * 2, 15 + g * 2, 8); ctx.stroke();
+  if (dir) {
+    // chalk arrow pointing at it from the player's side
+    const nud = Math.sin(t * 7) * 5, ax1 = tg.x - dir * (tg.w / 2 + 18 - nud), ax0 = ax1 - dir * 46, ay = ty - 26;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(ax0, ay - 8); ctx.quadraticCurveTo((ax0 + ax1) / 2, ay - 16, ax1, ay);
+    ctx.moveTo(ax1 - dir * 13, ay - 12); ctx.lineTo(ax1, ay); ctx.lineTo(ax1 - dir * 15, ay + 5); ctx.stroke();
+    // the screen half to use
+    const hx = dir < 0 ? 8 : W / 2, cx = dir < 0 ? 54 : W - 54, cy = H - 46;
+    const gr = ctx.createLinearGradient(0, H, 0, H * 0.35);
+    gr.addColorStop(0, `rgba(255,212,59,${0.16 + 0.08 * pulse})`); gr.addColorStop(1, 'rgba(255,212,59,0)');
+    ctx.fillStyle = gr; ctx.fillRect(hx, H * 0.35, W / 2 - 8, H * 0.65);
+    const kind = Hype.hasGyro && !touchedOnce ? 'gyro' : inputKind;
+    if (kind === 'touch') {
+      // ghost finger: presses, holds (ring fills), lifts
+      const k = (t % 1.5) / 1.5, down = k < 0.78, hold = clamp(k / 0.78, 0, 1);
+      ctx.fillStyle = `rgba(255,255,255,${down ? 0.16 : 0.05})`; dot(cx, cy - 6, 25);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy - 6, 25, 0, 7); ctx.stroke();
+      if (down) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy - 6, 25, -Math.PI / 2, -Math.PI / 2 + hold * Math.PI * 2); ctx.stroke(); }
+      ctx.font = `38px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('👆', cx + 3, cy + (down ? 12 : 22));
+    } else if (kind === 'gyro') {
+      // phone tipping toward that side
+      const a = dir * (0.12 + 0.5 * (0.5 - 0.5 * Math.cos(t * 4.2)));
+      ctx.translate(cx, cy + 22); ctx.rotate(a);
+      ctx.fillStyle = '#0d1f17'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      rr(-15, -52, 30, 52, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,212,59,.85)'; rr(-10, -45, 20, 34, 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; dot(0, -6, 2.2);
+    } else {
+      // key cap pressing itself
+      const down = (t % 0.9) < 0.5, oy = down ? 4 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(cx - 23, cy - 24 + 6, 46, 42, 9); ctx.fill();
+      ctx.fillStyle = down ? '#ffd43b' : '#f6f0df'; rr(cx - 23, cy - 24 + oy, 46, 42, 9); ctx.fill();
+      ctx.strokeStyle = '#2a2722'; ctx.lineWidth = 4;
+      const ax = cx - dir * 11, bx = cx + dir * 11, my = cy - 3 + oy;
+      ctx.beginPath(); ctx.moveTo(ax, my); ctx.lineTo(bx, my); ctx.moveTo(bx - dir * 9, my - 8); ctx.lineTo(bx, my); ctx.lineTo(bx - dir * 9, my + 8); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function render() {
   const s = state, p = s.p, t = s.t;
   ctx.save();
@@ -760,6 +947,7 @@ function render() {
 
   // Bildschirm-Ebene
   drawAI(t);
+  drawCoach(t);
   if (s.inverted > 0) {
     ctx.fillStyle = `rgba(255,60,200,${0.07 + 0.05 * Math.sin(t * 8)})`; ctx.fillRect(0, 0, W, H);
     ctx.font = `22px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -810,13 +998,7 @@ Hype.init({
   emoji: '📜',
   date: 'Nov 20–23, 2026',
   gyro: true,
-  news: 'A mathematician, working with an AI, presents a machine-checked proof of the Riemann hypothesis. The formal-proof crowd is optimistic. The catch: no human has managed to read it yet (the viral “250,000 pages” figure was a joke, says the author).',
-  howto: [
-    '📱 Tilt your phone, or hold the left/right half of the screen',
-    '⌨️ Desktop: arrow keys or mouse',
-    '📄 Pages hold you up. A <b>Lemma</b> is a spring, ☕ is turbo, <b>drafts</b> hold exactly once',
-    '🖍️ Stomp Reviewer 2 from above, never run into them sideways. Hype tweets flip your controls.',
-  ],
+  hook: 'A mathematician and an AI present a machine-checked Riemann proof no human has read yet.',
   startLabel: 'Open page 1',
   onStart: start,
 });

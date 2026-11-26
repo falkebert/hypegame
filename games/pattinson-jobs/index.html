@@ -69,6 +69,27 @@
   @keyframes hisIn { from { transform: rotateY(90deg); } }
   .card.gone { animation: fadeOut .35s ease forwards; }
   @keyframes fadeOut { to { opacity: 0; transform: scale(.8); } }
+  .card.bond { background: #15101f; color: #f4f2ee; box-shadow: 0 3px 0 #000, 0 0 0 2px #c9a24a; }
+  .card.bond .tt { color: #e8c877; }
+  .card.bond.his::after { top: 34%; }
+  .card.bond.his .em { opacity: .25; }
+  .card.bond.no { animation: no .3s ease; }
+
+  /* First-round coaching: ring + ghost finger on the card that matters */
+  .coach { position: absolute; inset: 1px; z-index: 6; pointer-events: none; border-radius: 9px; box-shadow: 0 0 0 3px #ffd43b, 0 0 18px rgba(255,212,59,.7); }
+  .coach i { position: absolute; inset: 0; border-radius: 9px; border: 3px solid #ffd43b; animation: ring .8s ease-out infinite; }
+  @keyframes ring { from { transform: scale(1); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+  .coach span { position: absolute; left: 2%; bottom: -16px; font-size: 36px; line-height: 1; filter: drop-shadow(0 3px 3px rgba(0,0,0,.7)); transform-origin: 50% 0; animation: fingerTap .8s ease-in-out infinite; }
+  @keyframes fingerTap { 0%, 100% { transform: translate(0, 10px) scale(1); } 45% { transform: translate(4px, -4px) scale(.84); } 60% { transform: translate(4px, -4px) scale(.84); } }
+  .coach.white { box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.8); }
+  .coach.white i { border-color: #fff; }
+  .card.teach .pips { font-size: 22px; top: 3px; right: 4px; animation: pipP .4s ease-in-out infinite alternate; }
+  @keyframes pipP { to { transform: scale(1.18); } }
+  .pat .halo { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 3px solid #ffd43b; opacity: 0; animation: halo .7s ease-out 3; }
+  @keyframes halo { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+  /* coach words sit on the ticker bar, so they never cover a window */
+  .hype-hint-bottom { bottom: calc(2px + env(safe-area-inset-bottom)); padding: 8px 14px; white-space: nowrap; }
+  @media (min-height: 941px) { .hype-hint-bottom { bottom: calc(50vh - 468px); } }
 
   /* Pattinson-Figuren */
   #actors { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
@@ -212,6 +233,7 @@
   const MINE = { t: 'YOUR JOB', e: '🪪', h: 'you now', n: 3 };
   const PAP = { t: 'Paparazzi', e: '📸', n: 1 };
   const DECOY = { t: 'Secret agent', e: '🕶️', n: 1 };
+  const BOND = { t: 'James Bond', e: '🍸', n: 1 }; // opening beat of every round: the one job he really got
   const SUFFIX = ['fans divided', '69M views', 'critics praise the stare', 'agency declines to comment', 'his hair also got the part', 'internet: “Of course.”', 'salary undisclosed', 'audition took 4 seconds'];
   const DECOR = ['🪴', '🖥️', '🗄️', '☕', '📎', '🖨️', '', '', ''];
 
@@ -302,7 +324,7 @@
     el.innerHTML = `<div class="em"></div><div class="tt"></div><div class="pips"></div><div class="bar"></div>`;
     el.querySelector('.em').textContent = job.e;
     el.querySelector('.tt').textContent = job.t;
-    const c = { i, kind, job, n: job.n, done: 0, sign: 0, claim: null, dead: false, life: kind === 'pap' ? 5 : kind === 'decoy' ? 3.6 : null, el, bar: el.querySelector('.bar'), pips: el.querySelector('.pips'), signing: false };
+    const c = { i, kind, job, n: job.n, done: 0, sign: 0, claim: null, dead: false, grace: 0, life: kind === 'pap' ? 5 : kind === 'decoy' ? 3.6 : null, el, bar: el.querySelector('.bar'), pips: el.querySelector('.pips'), signing: false };
     wins[i].appendChild(el);
     S.cards[i] = c; updPips(c);
     return c;
@@ -318,9 +340,114 @@
     if (!S.pool.length) S.pool = shuffle(JOBS);
     // später öfter große Jobs (mehrere Taps)
     let idx = S.pool.length - 1;
-    if (S.t > 35 && Math.random() < Math.min(0.55, S.t / 200)) { const j = S.pool.findIndex((x) => x.n > 1); if (j >= 0) idx = j; }
+    if (S.tut && !S.tut.big) { // erste Runde: Mehrfach-Taps erst, wenn sie eingeführt wurden
+      idx = S.pool.findIndex((x) => x.n === 1);
+      if (idx < 0) { S.pool = shuffle(JOBS); idx = S.pool.findIndex((x) => x.n === 1); }
+    } else if (S.d > 35 && Math.random() < Math.min(0.55, S.d / 200)) { const j = S.pool.findIndex((x) => x.n > 1); if (j >= 0) idx = j; }
     const job = S.pool.splice(idx, 1)[0];
     if (!placeCard('job', job)) S.pool.unshift(job);
+  }
+  function postMine() {
+    const c = placeCard('mine', MINE);
+    if (!c) return null;
+    stage.classList.add('alarm');
+    showNews('YOUR JOB just got posted!', 'alert', 2000);
+    [0, 260, 520].forEach((d) => setTimeout(() => { Hype.tone(880, 0.12, 'square', 0.06); setTimeout(() => Hype.tone(660, 0.12, 'square', 0.06), 130); }, d));
+    Hype.vibrate([60, 40, 60]);
+    return c;
+  }
+
+  // ---------- Erste Runde: Tutorial im Spiel ----------
+  // Reihenfolge: tap (ein Angebot, er läuft sichtbar hin, kostet nichts) → basic (normale Jobs)
+  // → multi (●○) → clone (#2) → pap (📸) → mine (YOUR JOB) → danach normales Spiel.
+  let coarse = matchMedia('(pointer: coarse)').matches;
+  const tapWord = () => (coarse ? 'tap' : 'click');
+  const tapIcon = () => (coarse ? '👆' : '🖱️');
+  function coachOn(c, cls) {
+    coachOff();
+    const el = document.createElement('div');
+    el.className = 'coach' + (cls ? ' ' + cls : '');
+    const r = Math.floor(c.i / COLS) + 1, k = c.i % COLS + 1;
+    el.style.gridArea = `${r} / ${k} / ${r + 1} / ${k + 1}`; // absolut im Grid: Zelle = Bezugsrahmen
+    el.innerHTML = '<i></i><span>👆</span>';
+    grid.appendChild(el);
+    c.el.classList.add('teach');
+    S.coach = { el, c };
+  }
+  function coachOff() {
+    if (!S || !S.coach) return;
+    S.coach.el.remove(); S.coach.c.el.classList.remove('teach'); S.coach = null;
+  }
+  function tutNext(step, wait) { const T = S.tut; T.step = step; T.w = wait; T.card = null; T.tries = 0; }
+  function tutDone() {
+    S.tut = null;
+    S.nextMine = S.t + rand(19, 27); S.nextPap = S.t + rand(9, 14); S.nextDecoy = S.t + rand(4, 8);
+  }
+  function farWindow(maxRow) { // freies Fenster, möglichst weit weg von ihm
+    const p = S.pats[0]; let best = null, bd = -1;
+    for (const i of freeWindows()) {
+      const [x, y] = cellXY(i); if (y > maxRow) continue;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d > bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function tutor(dt) {
+    const T = S.tut; if (!T) return;
+    T.w -= dt;
+    if (T.card || T.w > 0) return;
+    switch (T.step) {
+      case 'tap': { // genau ein Angebot, weit weg von ihm; er schlendert hin
+        if (!S.pool.length) S.pool = shuffle(JOBS);
+        const j = S.pool.findIndex((x) => x.n === 1), w = farWindow(4);
+        if (j < 0 || w == null) return;
+        const c = placeCard('job', S.pool.splice(j, 1)[0], w);
+        c.free = true; T.card = c; coachOn(c);
+        Hype.hint(`${tapIcon()} ${tapWord()} the job`, { ms: 0 });
+        break;
+      }
+      case 'basic': tutNext('multi', 0.5); break; // Zeitlimit erreicht (sonst über tutWon)
+      case 'multi': {
+        const fw = freeWindows(); if (!fw.length) return;
+        const c = placeCard('job', pick(JOBS.filter((x) => x.n === 2)), pick(fw));
+        c.grace = 1.6; T.card = c; coachOn(c);
+        Hype.hint(`${tapIcon()}${tapIcon()} ${tapWord()} twice`, { ms: 0 });
+        break;
+      }
+      case 'clone': T.pats = 2; tutNext('pap', 5); break;
+      case 'pap': {
+        const c = placeCard('pap', PAP); if (!c) return;
+        c.life = 9; T.card = c; coachOn(c, 'white');
+        Hype.hint(`📸 ${tapWord()} to freeze him`, { ms: 0 });
+        break;
+      }
+      case 'mine': {
+        const c = postMine(); if (!c) return;
+        c.grace = 1.2; c.soft = true; T.card = c; coachOn(c, 'white');
+        Hype.hint(`🪪 ${tapWord()} it 3×, fast`, { ms: 0 });
+        break;
+      }
+    }
+  }
+  function tutWon(c) {
+    const T = S.tut; if (!T) return;
+    if (T.step === 'basic') { if (S.kept >= 4) tutNext('multi', 0.5); return; }
+    if (c !== T.card) return;
+    Hype.hint(null); coachOff();
+    if (T.step === 'tap') { S.nextSpawn = S.t + 0.5; tutNext('basic', 12); }
+    else if (T.step === 'multi') { T.big = true; tutNext('clone', 3); }
+    else if (T.step === 'pap') tutNext('mine', 6);
+    else if (T.step === 'mine') tutDone();
+  }
+  function tutLost(c) { // er war schneller bzw. die Karte ist abgelaufen: noch einmal zeigen, dann weiter
+    const T = S.tut; if (!T || c !== T.card) return;
+    coachOff();
+    if (T.step === 'tap') { T.card = null; T.w = 1.3; return; } // Hinweis bleibt stehen, neues Angebot kommt
+    Hype.hint(null);
+    T.card = null; T.tries++;
+    if (T.tries < 2) { T.w = T.step === 'pap' ? 3 : 1.5; return; }
+    if (T.step === 'multi') { T.big = true; tutNext('clone', 3); }
+    else if (T.step === 'pap') tutNext('mine', 4);
   }
 
   // Spieler tippt ein Fenster
@@ -328,12 +455,13 @@
     if (!S || !S.running) return;
     const w = e.target.closest('.win'); if (!w) return;
     e.preventDefault();
+    coarse = e.pointerType === 'touch' || e.pointerType === 'pen';
     const c = S.cards[+w.dataset.i];
     if (!c || c.dead) return;
-    if (c.kind === 'decoy') {
+    if (c.kind === 'decoy' || c.kind === 'bond') {
       c.el.classList.remove('no'); void c.el.offsetWidth; c.el.classList.add('no');
       Hype.sfx('bad'); Hype.vibrate(30);
-      showNews('Secret agent? Already filled. Guess who.', 'info', 1500);
+      if (c.kind === 'decoy') showNews('Secret agent? Already filled. Guess who.', 'info', 1500);
       return;
     }
     c.done++;
@@ -341,7 +469,7 @@
     if (c.done < c.n) { updPips(c); Hype.tone(520 + c.done * 160, 0.05, 'square', 0.05); return; }
     // geschafft
     updPips(c);
-    if (c.kind === 'pap') { paparazzi(c); return; }
+    if (c.kind === 'pap') { paparazzi(c); tutWon(c); return; }
     c.el.classList.add('won');
     clearCard(c, 500, 0.5);
     S.kept++; if (c.kind !== 'mine') S.keptList.push(plain(c.job.t));
@@ -350,9 +478,10 @@
     bumpEl(hudKept); hud();
     if (c.kind === 'mine') {
       stage.classList.remove('alarm');
-      showNews('Phew. Your job is still yours. For now.', 'info', 1600);
+      showNews('Phew. Still your job. For now.', 'info', 1600);
       Hype.sfx('win');
     }
+    tutWon(c);
   });
 
   function paparazzi(c) {
@@ -361,7 +490,7 @@
     S.frozen = 3;
     flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
     [0, 280, 560, 900].forEach((d) => setTimeout(() => { Hype.tone(2400, 0.03, 'square', 0.05); Hype.tone(900, 0.06, 'triangle', 0.04); }, d));
-    showNews('Paparazzi! Every Pattinson has to stop and brood for the cameras.', 'info', 2200);
+    showNews('Paparazzi! He stops to brood.', 'info', 2000);
   }
 
   // ---------- Pattinsons ----------
@@ -369,13 +498,13 @@
     const n = S.pats.length + 1;
     const el = document.createElement('div');
     el.className = 'pat spawn';
-    el.innerHTML = `<div class="bub"></div><div class="body">${PAT_SVG}</div>` + (n > 1 ? `<span class="tag">#${n}</span>` : '');
+    el.innerHTML = `<div class="bub"></div><div class="body">${PAT_SVG}</div>` + (n > 1 ? `<span class="tag">#${n}</span><i class="halo"></i>` : '');
     actors.appendChild(el);
     const p = { n, x: rand(0.4, COLS - 0.4), y: n === 1 ? -0.1 : rand(0.3, ROWS - 0.3), state: 'idle', t: 0, target: null, el, bub: el.querySelector('.bub'), flip: false, spd: rand(0.9, 1.1), wx: null, wy: null, cls: '' };
     setTimeout(() => el.classList.remove('spawn'), 520);
     S.pats.push(p);
     if (n > 1) {
-      showNews(`There are now ${n} Pattinsons. His agency calls it a “franchise”.`, 'info', 1800);
+      showNews(`There are now ${n} Pattinsons.`, 'info', 1800);
       Hype.sfx('jump');
     }
     return p;
@@ -390,10 +519,10 @@
   function release(p) { if (p.target && p.target.claim === p) p.target.claim = null; p.target = null; }
   function pickTarget(p) {
     let best = null, bd = 1e9;
-    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine');
+    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine' && c.grace <= 0);
     if (mine) return mine;
     for (const c of S.cards) {
-      if (!c || c.dead || c.kind !== 'job') continue;
+      if (!c || c.dead || c.kind !== 'job' || c.grace > 0) continue;
       if (c.claim && c.claim !== p) continue;
       const [cx, cy] = cellXY(c.i), d = Math.hypot(cx - p.x, cy - p.y);
       if (d < bd) { bd = d; best = c; }
@@ -404,7 +533,7 @@
 
   function updatePat(p, dt, speed, signTime) {
     if (S.frozen > 0) { bubble(p, '📸 *broods*'); p.cls = 'frozen'; return; }
-    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine');
+    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine' && c.grace <= 0);
     switch (p.state) {
       case 'idle': {
         const c = pickTarget(p);
@@ -420,7 +549,7 @@
         if (!c || c.dead) { release(p); setState(p, 'sulk', 0.5); bubble(p, '…'); break; }
         if (mine && c !== mine) { release(p); p.target = mine; }
         const [tx, ty] = spot(p.target);
-        const boost = p.target.kind === 'mine' ? 1.25 : 1;
+        const boost = p.target.kind === 'mine' && !p.target.soft ? 1.25 : 1;
         if (moveTo(p, tx, ty, speed * p.spd * boost * dt)) { setState(p, 'sign'); bubble(p, '✍️'); }
         p.cls = 'moving';
         break;
@@ -430,8 +559,8 @@
         if (!c || c.dead) { release(p); setState(p, 'sulk', 0.7); bubble(p, pick(['…', '*sighs*', 'Hm.'])); break; }
         if (mine && c !== mine) { release(p); p.target = mine; setState(p, 'move'); break; }
         c.signing = true; bubble(p, '✍️');
-        if (!c._adv) { c._adv = true; c.sign += dt / signTime * (c.kind === 'mine' ? 0.75 : 1); }
-        if (c.sign >= 1) { steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, pick(['😔', '*broods*', 'Obviously.'])); }
+        if (!c._adv) { c._adv = true; c.sign += c.kind === 'bond' ? dt / 1.2 : dt / signTime * (c.kind === 'mine' ? (c.soft ? 0.5 : 0.75) : 1); }
+        if (c.sign >= 1) { const bond = c.kind === 'bond'; steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, bond ? 'Obviously.' : pick(['😔', '*broods*', 'Obviously.'])); }
         p.cls = 'sign';
         break;
       }
@@ -448,17 +577,32 @@
   }
 
   function steal(c) {
+    if (c.kind === 'bond') { // Auftakt jeder Runde: der Job, den er wirklich hat. Zählt nicht.
+      clearCard(c, 2300, 2.4);
+      c.el.classList.add('his');
+      setTimeout(() => c.el.classList.add('gone'), 1950);
+      showNews('Pattinson is the next James Bond.', '', 1700);
+      Hype.tone(392, 0.09, 'triangle', 0.07); setTimeout(() => Hype.tone(587, 0.16, 'triangle', 0.07), 90);
+      return;
+    }
     clearCard(c, 1100, 1.25);
     c.el.classList.add('his');
     setTimeout(() => c.el.classList.add('gone'), 800);
-    S.lost++; S.lostList.push(c.job);
     const head = 'Pattinson is ' + c.job.h + '.';
+    if (c.free) { // geführter erster Schritt: zeigt, was passiert, kostet aber nichts
+      showNews(head);
+      Hype.sfx('bad'); Hype.vibrate(40); shake();
+      tutLost(c);
+      return;
+    }
+    S.lost++; S.lostList.push(c.job);
     showNews(head);
     addTicker(head.replace(/\.$/, '') + ' – ' + pick(SUFFIX));
     plus(c.i, '−1', true);
     Hype.sfx('bad'); Hype.vibrate(70); shake(); bumpEl(hudLost); hud();
     if (c.kind === 'mine') { gameOver('mine'); return; }
-    if (S.lost >= MAX_LOST) gameOver('max');
+    if (S.lost >= MAX_LOST) { gameOver('max'); return; }
+    tutLost(c);
   }
 
   // ---------- Schleife ----------
@@ -466,20 +610,18 @@
     if (!S || !S.running) return;
     const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
     S.t += dt;
-    const t = S.t, p = clamp(t / 80, 0, 1), over = Math.max(0, (t - 80) / 40); // over: Nachspielzeit-Eskalation
+    // S.d = Schwierigkeits-Uhr. Normal identisch mit S.t; in der ersten Runde steht sie,
+    // bis das erste Angebot getippt wurde, und läuft während des Tutorials langsamer.
+    const guided = !!S.tut && S.tut.step === 'tap';
+    S.d += dt * (S.tut ? (guided ? 0 : 0.6) : 1);
+    const t = S.t, d = S.d, p = clamp(d / 80, 0, 1), over = Math.max(0, (d - 80) / 40); // over: Nachspielzeit-Eskalation
 
-    while (S.pats.length < clonesFor(t)) addPat();
+    tutor(dt);
+    if (!S.running) return;
+    while (S.pats.length < (S.tut ? S.tut.pats : clonesFor(d))) addPat();
 
     if (t >= S.nextSpawn) { spawnJob(); S.nextSpawn = t + lerp(1.4, 0.55, p) / (1 + over * 0.6) * rand(0.8, 1.2); }
-    if (t >= S.nextMine) {
-      if (placeCard('mine', MINE)) {
-        stage.classList.add('alarm');
-        showNews('YOUR JOB just got posted! Tap it 3×, fast!', 'alert', 2000);
-        [0, 260, 520].forEach((d) => setTimeout(() => { Hype.tone(880, 0.12, 'square', 0.06); setTimeout(() => Hype.tone(660, 0.12, 'square', 0.06), 130); }, d));
-        Hype.vibrate([60, 40, 60]);
-      }
-      S.nextMine = t + rand(19, 27);
-    }
+    if (t >= S.nextMine) { postMine(); S.nextMine = t + rand(19, 27); }
     if (t >= S.nextPap) { placeCard('pap', PAP); S.nextPap = t + rand(14, 20); }
     if (t >= S.nextDecoy) { placeCard('decoy', DECOY); S.nextDecoy = t + rand(15, 23); }
 
@@ -488,11 +630,12 @@
       const c = S.cards[i];
       if (!c) continue;
       c._adv = false;
-      if (c.life != null) { c.life -= dt; if (c.life <= 0) { c.el.classList.add('gone'); clearCard(c, 350, 0.4); } }
+      if (c.grace > 0) c.grace -= dt;
+      if (c.life != null) { c.life -= dt; if (c.life <= 0) { c.el.classList.add('gone'); clearCard(c, 350, 0.4); tutLost(c); } }
     }
     if (S.frozen > 0) { S.frozen -= dt; if (S.frozen <= 0) S.pats.forEach((q) => bubble(q, '')); }
 
-    const speed = lerp(1.3, 3.4, p) * (1 + over * 0.15), signTime = lerp(1.35, 0.6, p) / (1 + over * 0.25);
+    const speed = guided ? 0.85 : lerp(1.3, 3.4, p) * (1 + over * 0.15), signTime = guided ? 2.2 : lerp(1.35, 0.6, p) / (1 + over * 0.25);
     for (const q of S.pats) { updatePat(q, dt, speed, signTime); if (!S.running) return; }
 
     render();
@@ -530,6 +673,7 @@
     cancelAnimationFrame(rafId);
     render();
     stage.classList.remove('alarm');
+    Hype.hint(null); coachOff();
     S.pats.forEach((q) => { q.el.className = 'pat frozen'; bubble(q, pick(['😔', '*broods*', '…'])); });
     finTxt.textContent = reason === 'mine' ? 'Pattinson is you now.' : `${MAX_LOST} jobs gone. He’s booked through 2031.`;
     stage.classList.add('over');
@@ -557,21 +701,28 @@
     cancelAnimationFrame(rafId);
     clearTimeout(newsTimer); news.className = '';
     if (S) { S.cards.forEach((c) => c && c.el.remove()); S.pats.forEach((q) => q.el.remove()); }
-    grid.querySelectorAll('.card').forEach((el) => el.remove());
+    grid.querySelectorAll('.card, .coach').forEach((el) => el.remove());
     actors.innerHTML = '';
     stage.classList.remove('over', 'alarm', 'shake');
     flashEl.classList.remove('go');
+    Hype.hint(null);
     measure();
+    const coachRun = Hype.firstRun; // nur die allererste Runde wird geführt
     S = {
-      t: 0, last: performance.now(), running: true,
+      t: 0, d: 0, last: performance.now(), running: true,
       kept: 0, lost: 0, keptList: [], lostList: [],
       pats: [], cards: new Array(N).fill(null), busy: new Array(N).fill(0),
       nextSpawn: 0.5, nextMine: 22, nextPap: 11, nextDecoy: 18, frozen: 0,
-      pool: shuffle(JOBS), tick: TICK_START.slice(),
+      pool: shuffle(JOBS), tick: TICK_START.slice(), coach: null,
+      tut: coachRun ? { step: 'tap', w: 0.75, card: null, tries: 0, pats: 1, big: false } : null,
     };
+    if (coachRun) S.nextSpawn = S.nextMine = S.nextPap = S.nextDecoy = Infinity;
     setTicker(S.tick);
     hud();
-    showNews('He takes every job. Grab them first!', 'info', 2000);
+    // Auftakt (jede Runde, < 1 s, läuft nebenher): er unterschreibt gerade „James Bond“.
+    const bond = placeCard('bond', BOND, 1), p0 = addPat();
+    [p0.x, p0.y] = spot(bond); p0.x += 0.15; // etwas weiter rechts, damit der Kartentitel lesbar bleibt
+    bond.sign = 0.5; bond.claim = p0; p0.target = bond; p0.state = 'sign'; bubble(p0, '✍️');
     rafId = requestAnimationFrame(loop);
   }
 
@@ -581,13 +732,7 @@
     title: 'He Takes Every Job',
     emoji: '🤵',
     date: 'Nov 16, 2026',
-    news: 'Amazon MGM announced Robert Pattinson as the next James Bond, and the post hit 69M views in under two days. The internet: “AI isn’t taking my job. Robert Pattinson is.”',
-    howto: [
-      '👆 Tap job offers before the Brit with the hair signs them.',
-      '●●○ Big jobs take several taps. Red outline = he’s already on his way.',
-      '🪪 If <b>YOUR JOB</b> shows up, tap it 3× right away. If he gets it, it’s over.',
-      '📸 The paparazzi card makes every Pattinson stop and brood. Also, he clones himself.',
-    ],
+    hook: 'Robert Pattinson is the next James Bond, and the internet jokes he’ll take your job too.',
     startLabel: 'Apply now',
     onStart: start,
   });

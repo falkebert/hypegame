@@ -77,11 +77,11 @@ const POSTERS = ['SUMMIT\n2026', 'WIN-WIN-\nWIN', 'STAND\nRIGHT', 'E-STOP:\nPLEA
 const TRUSS_TEXT = 'FRIENDSHIP ESCALATOR  ✦  PLEASE STAND RIGHT  ✦  NO SABOTAGE  ✦  ';
 
 const EV = {
-  sabotage: { title: 'SABOTAGE!', sub: 'The escalator stops. Just like at the UN.', color: '#ff2e4d', dur: 2.7, cause: 'the sabotage stop', glyph: '🛑' },
+  sabotage: { title: 'SABOTAGE!', sub: 'Just like at the UN.', color: '#ff2e4d', dur: 2.7, cause: 'the sabotage stop', glyph: '🛑' },
   turbo: { title: 'TURBO DIPLOMACY', sub: 'Somebody pressed “faster.”', color: '#ffd43b', dur: 3.4, cause: 'turbo diplomacy', glyph: '⚡' },
-  wobble: { title: 'WOBBLY STEP', sub: 'This step was never ratified.', color: '#4dabf7', dur: 4.2, cause: 'an unratified wobbly step', glyph: '🌀' },
-  guest: { title: 'STATE GUEST!', sub: 'Someone is reaching for a sleeve …', color: '#c77dff', dur: 5.2, cause: 'a very clingy state guest', glyph: '🤝' },
-  press: { title: 'CAMERA CREW!', sub: 'Smile. And do not wobble.', color: '#ffffff', dur: 3.0, cause: 'a wall of camera flashes', glyph: '📸' },
+  wobble: { title: 'WOBBLY STEP', sub: 'Never ratified.', color: '#4dabf7', dur: 4.2, cause: 'an unratified wobbly step', glyph: '🌀' },
+  guest: { title: 'STATE GUEST!', sub: 'Incoming sleeve grab', color: '#c77dff', dur: 5.2, cause: 'a very clingy state guest', glyph: '🤝' },
+  press: { title: 'CAMERA CREW!', sub: 'Smile. Don’t wobble.', color: '#ffffff', dur: 3.0, cause: 'a wall of camera flashes', glyph: '📸' },
 };
 
 // ---------- Skyline (einmal vorrendern) ----------
@@ -105,7 +105,7 @@ skyCv.width = SKYW * 2; skyCv.height = SKYH * 2;
 })();
 
 // ---------- Zustand ----------
-const OPENER = 'Shenzhen summit: delegation boards escalator. All sides “cautiously optimistic.”';
+const OPENER = 'Shenzhen summit boards the escalator';
 let S = null, runId = 0;
 function makeState() {
   return {
@@ -120,6 +120,7 @@ function makeState() {
     mus: 0.4, musI: 0, hint: 4.5, ended: false, closeCalls: 0, danger: false, lastImpact: 0,
     hudN: -1, hudS: -1,
     log: [],                                              // Ereignis-Glyphen für die Share-Zeile
+    tut: null, t0: 0, grace: 0, saved: false, ring: 0, raw: 0,   // Tutorial (nur erste Runde)
   };
 }
 
@@ -129,8 +130,8 @@ const ptrs = new Map();
 const isL = (k) => k === 'ArrowLeft' || k === 'a' || k === 'A';
 const isR = (k) => k === 'ArrowRight' || k === 'd' || k === 'D';
 addEventListener('keydown', (e) => {
-  if (isL(e.key)) keyL = true;
-  if (isR(e.key)) keyR = true;
+  if (isL(e.key)) { keyL = true; lastPtr = 'key'; }
+  if (isR(e.key)) { keyR = true; lastPtr = 'key'; }
   if (S && S.phase === 'play' && (e.key === ' ' || e.key.indexOf('Arrow') === 0)) e.preventDefault();
 });
 addEventListener('keyup', (e) => { if (isL(e.key)) keyL = false; if (isR(e.key)) keyR = false; });
@@ -166,10 +167,16 @@ function readInput() {
   if (lastPtr === 'mouse') return mouseLean;
   return 0;
 }
-function hintText() {
-  if (Hype.hasGyro) return '📱 Tilt to counter the lean!';
-  if (isTouch) return '◀ hold left  ·  hold right ▶';
-  return '← → / A D  or mouse left/right';
+function cueMode() {
+  if (Hype.hasGyro) return 'tilt';
+  if (lastPtr === 'touch' || lastPtr === 'pen' || (lastPtr === 'none' && isTouch)) return 'touch';
+  return 'keys';
+}
+function hintText() {                                    // Erinnerung für Wiederkehrer
+  const m = cueMode();
+  if (m === 'tilt') return '📱 tilt against the lean';
+  if (m === 'touch') return '◀ hold left  ·  hold right ▶';
+  return '←  →  or mouse';
 }
 
 // ---------- Helfer ----------
@@ -508,11 +515,15 @@ function drawParts() {
   ctx.globalAlpha = 1;
 }
 function drawTouchZones() {
-  if (!ptrs.size || S.phase !== 'play') return;
+  if (S.phase !== 'play') return;
+  const T = S.tut && S.tut.ph === 'lean' && S.tut.armed ? S.tut : null;
   let l = false, r = false;
   ptrs.forEach((x) => { if (x < innerWidth / 2) l = true; else r = true; });
-  if (l) { const g = ctx.createLinearGradient(0, 0, 70, 0); g.addColorStop(0, 'rgba(255,212,59,.35)'); g.addColorStop(1, 'rgba(255,212,59,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 70, H); }
-  if (r) { const g = ctx.createLinearGradient(W, 0, W - 70, 0); g.addColorStop(0, 'rgba(255,212,59,.35)'); g.addColorStop(1, 'rgba(255,212,59,0)'); ctx.fillStyle = g; ctx.fillRect(W - 70, 0, 70, H); }
+  if (T && !ptrs.size) { l = S.raw < -0.3; r = S.raw > 0.3; }   // Tutorial: auch Tasten/Neigung sichtbar machen
+  if (!l && !r) return;
+  const col = (side) => (T && side === T.side ? '255,46,77' : '255,212,59');   // falsche Seite: rot
+  if (l) { const g = ctx.createLinearGradient(0, 0, 70, 0); g.addColorStop(0, `rgba(${col(-1)},.4)`); g.addColorStop(1, `rgba(${col(-1)},0)`); ctx.fillStyle = g; ctx.fillRect(0, 0, 70, H); }
+  if (r) { const g = ctx.createLinearGradient(W, 0, W - 70, 0); g.addColorStop(0, `rgba(${col(1)},.4)`); g.addColorStop(1, `rgba(${col(1)},0)`); ctx.fillStyle = g; ctx.fillRect(W - 70, 0, 70, H); }
 }
 
 function draw() {
@@ -539,6 +550,11 @@ function draw() {
     dot(pair[0].p.rh, 5, XI.skin);                       // Ärmelgriff obenauf
     ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(pair[0].p.rh.x, pair[0].p.rh.y, 5, 0, 7); ctx.stroke();
     if (gp) dot(gp.p.rh, 4.6, GU.skin);
+    if (S.ring > 0) {                                    // Auftakt: der Griff am Ärmel, kurz markiert
+      const h = pair[0].p.rh, k = 1.6 - S.ring;
+      ctx.strokeStyle = `rgba(255,212,59,${clamp(S.ring * 2.5, 0, 1)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(h.x, h.y, 11 + 7 * Math.abs(Math.sin(k * 6)), 0, 7); ctx.stroke();
+    }
   }
   drawCrew();
   drawParts();
@@ -546,6 +562,7 @@ function draw() {
   drawMeter();
   drawBanner();
   drawPops();
+  drawCue();
   if (S.phase === 'play' && S.hint > 0 && !S.banner) {
     ctx.globalAlpha = clamp(S.hint, 0, 1);
     ctx.font = '800 17px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -557,6 +574,116 @@ function draw() {
   drawTicker();
   drawTouchZones();
   if (S.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${S.flash * 0.85})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- Tutorial (nur in der ersten Runde, Hype.firstRun) ----------
+// Ein Verb: gegen die Neigung halten. Erst kippt das Duo langsam nach links (Cue rechts),
+// dann nach rechts (Cue links). Erst danach laufen echte Physik und Ereignisse.
+let coachAt = null;
+function coach(html, lx, ly, ms) {
+  Hype.hint(html, { ms: ms || 0, pos: 'top' });
+  coachAt = html ? { lx, ly } : null;
+  placeCoach();
+}
+function placeCoach() {                                  // Hinweis an Canvas-Koordinaten hängen
+  const el = document.querySelector('.hype-hint');
+  if (!el || !coachAt) return;
+  el.style.whiteSpace = 'nowrap';
+  const r = cv.getBoundingClientRect(), k = r.width / W, half = el.offsetWidth / 2;
+  el.style.top = Math.round(r.top + coachAt.ly * k) + 'px';
+  el.style.left = Math.round(clamp(r.left + coachAt.lx * k, 8 + half, innerWidth - 8 - half)) + 'px';
+}
+const CUE_Y = 368, cueX = (cs) => (cs > 0 ? 326 : 74);
+function cueWords(cs, mode) {
+  if (mode === 'touch') return 'hold here';
+  const verb = mode === 'tilt' ? 'tilt' : 'hold';
+  return cs > 0 ? verb + ' →' : '← ' + verb;
+}
+function updateTut(dt, raw) {
+  const T = S.tut, sd = T.side;
+  T.t += dt;
+  let target = 0, k = 30, c = 11;
+  if (T.ph === 'wait') {                                 // kurz aufrecht, Eingabe loslassen lassen
+    if (T.t > (T.step ? 0.55 : 0.2) && (T.step === 0 || Math.abs(raw) < 0.3 || T.t > 1.5)) { T.ph = 'lean'; T.t = 0; T.armed = false; T.cueT = 0; T.wrongT = 0; T.buzz = false; T.shown = ''; }
+  } else if (T.ph === 'lean') {
+    target = sd * 0.6; k = 9; c = 6;                     // langsam kippen, kann nicht stürzen
+    if (!T.armed) { if (S.th * sd > 0.3) T.armed = true; }
+    else {
+      T.cueT += dt;
+      const v = raw * -sd, key = T.step + cueMode();     // v > 0: richtig gegengehalten
+      if (T.shown !== key) { T.shown = key; coach(cueWords(-sd, cueMode()), cueX(-sd), CUE_Y + 76); }
+      if (v > 0.3) { target = -sd * 0.12; k = 16; c = 8; T.wrongT = 0; T.buzz = false; }
+      else if (v < -0.3) {                               // falsche Seite: wird sichtbar schlimmer, kostet nichts
+        target = sd * 0.82; k = 16; c = 8; T.wrongT += dt;
+        if (T.wrongT > 0.3 && !T.buzz) { T.buzz = true; Hype.sfx('bad'); Hype.vibrate(40); S.shake = 5; }
+      } else { T.wrongT = 0; T.buzz = false; }
+      if (v > 0.3 && S.th * sd < 0.1) {                  // geschafft
+        Hype.hint(null); coachAt = null;
+        Hype.sfx('good'); Hype.vibrate(20);
+        pop('✓', P0.x, P0.y - 200, '#3ddc84', 40, 0.9);
+        T.step++; T.t = 0;
+        if (T.step < 2) { T.side = -sd; T.ph = 'wait'; } else T.ph = 'out';
+      }
+    }
+  } else if (T.ph === 'out') {
+    if ((T.t > 0.4 && Math.abs(raw) < 0.3) || T.t > 1.5) { endTut(); return; }
+  }
+  S.om += (k * (target - S.th) - c * S.om) * dt; S.th += S.om * dt;
+}
+function endTut() {
+  S.tut = null; S.t0 = S.t; S.grace = S.t + 5; S.nextEv = 5; S.om = 0; S.danger = false;
+  confetti(P0.x, P0.y - 170, 14);
+  coach('⚖️ keep them upright', W / 2, 204, 1800);
+}
+// Wohin gerade gegengehalten werden soll (0 = kein Cue)
+function cueSide() {
+  const T = S.tut;
+  if (T) return T.ph === 'lean' && T.armed ? -T.side : 0;
+  if (S.phase === 'play' && S.t < S.grace && Math.abs(S.th) > 0.55) { const sg = S.th > 0 ? 1 : -1; return S.raw * sg > -0.3 ? -sg : 0; }
+  return 0;
+}
+function drawCue() {
+  const cs = cueSide(); if (!cs) return;
+  const T = S.tut, mode = cueMode();
+  const wrong = !!(T && T.wrongT > 0);
+  const cyc = ((T ? T.cueT : S.t) % 1.7) / 1.7;
+  const press = cyc < 0.16 ? easeOut(cyc / 0.16) : cyc < 0.8 ? 1 : cyc < 0.92 ? 1 - (cyc - 0.8) / 0.12 : 0;
+  // die richtige Bildschirmhälfte leuchtet
+  const a = 0.12 + 0.2 * press;
+  const g = ctx.createLinearGradient(cs > 0 ? W : 0, 0, cs > 0 ? W - 150 : 150, 0);
+  g.addColorStop(0, `rgba(255,212,59,${a})`); g.addColorStop(1, 'rgba(255,212,59,0)');
+  ctx.fillStyle = g; ctx.fillRect(cs > 0 ? W - 150 : 0, 0, 150, 616);
+  ctx.save(); ctx.translate(cueX(cs) + (wrong ? Math.sin(S.t * 50) * 4 : 0), CUE_Y);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (mode === 'touch') {                                // Geisterfinger, der drückt und hält
+    ctx.fillStyle = `rgba(255,212,59,${0.28 * press})`; ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,212,59,${0.35 + 0.65 * press})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 27 + (1 - press) * 10, 0, 7); ctx.stroke();
+    if (press >= 1) { const rp = (cyc - 0.16) / 0.64; ctx.strokeStyle = `rgba(255,212,59,${0.6 * (1 - rp)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 27 + rp * 30, 0, 7); ctx.stroke(); }
+    const off = (1 - press) * 16;
+    ctx.translate(off * 0.4, off);
+    const hand = (col, w) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 15 + w; ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(3, 44); ctx.stroke();        // Zeigefinger
+      ctx.lineWidth = 12 + w; ctx.beginPath(); ctx.moveTo(-7, 52); ctx.lineTo(-17, 40); ctx.stroke();    // Daumen
+      ctx.lineWidth = 32 + w; ctx.beginPath(); ctx.moveTo(9, 54); ctx.lineTo(10, 58); ctx.stroke();      // Faust
+    };
+    hand('rgba(14,9,36,.92)', 6); hand('#fff', 0);
+  } else if (mode === 'tilt') {                          // Handy, das sich zur richtigen Seite neigt
+    ctx.rotate(cs * 0.55 * press);
+    ctx.fillStyle = '#0c0820'; rr(-23, -40, 46, 80, 10); ctx.fill();
+    ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4; rr(-23, -40, 46, 80, 10); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,212,59,.28)'; rr(-16, -31, 32, 56, 3); ctx.fill();
+    dot({ x: 0, y: 32 }, 3, '#ffd43b');
+  } else {                                               // Pfeiltaste, die sich selbst drückt
+    const d = press * 6;
+    ctx.fillStyle = 'rgba(14,9,36,.92)'; rr(-34, -30, 68, 68, 14); ctx.fill();
+    ctx.fillStyle = '#b8901a'; rr(-28, -24 + 8, 56, 50, 10); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; rr(-28, -24 + d, 56, 50, 10); ctx.fill();
+    ctx.fillStyle = '#15130a'; ctx.font = '800 30px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(cs > 0 ? '→' : '←', 0, 2 + d);
+  }
+  ctx.restore();
 }
 
 // ---------- Ereignisse ----------
@@ -735,11 +862,12 @@ function updateHud() {
 }
 function update(dt) {
   S.t += dt;
-  const L = clamp(S.t / 75, 0, 1.6);
+  const L = clamp((S.t - S.t0) / 75, 0, 1.6);              // erste Runde: Uhr läuft erst nach dem Tutorial
   S.shake = Math.max(0, S.shake - dt * 30);
   S.flash = Math.max(0, S.flash - dt * 2.2);
   S.blind = Math.max(0, S.blind - dt);
   S.hint = Math.max(0, S.hint - dt);
+  S.ring = Math.max(0, S.ring - dt);
   if (S.banner) { S.banner.t += dt; if (S.banner.t > S.banner.dur) S.banner = null; }
   if (S.ticker) S.ticker.t += dt;
   S.pops = S.pops.filter((p) => (p.t += dt) < p.dur);
@@ -748,23 +876,36 @@ function update(dt) {
   S.crew += clamp(crewT - S.crew, -dt * 3, dt * 3);
 
   if (S.phase === 'play') {
-    if (!S.ev) { S.nextEv -= dt; if (S.nextEv <= 0) startEvent(); } else updateEvent(dt, L);
+    const tut = !!S.tut;
+    if (!tut) { if (!S.ev) { S.nextEv -= dt; if (S.nextEv <= 0) startEvent(); } else updateEvent(dt, L); }
     updateGuest(dt);
     const base = 1.3 + 0.85 * Math.min(L, 1.3);
     S.spd += (base * S.mult - S.spd) * clamp(dt * (S.mult === 0 ? 10 : 2.5), 0, 1);
     S.dist += S.spd * dt;
+    if (tut) S.dist = Math.min(S.dist, 8);                 // Tutorial ist kein Punkte-Parkplatz
     S.sc += S.spd * STEPD * dt;
     if (S.spd > 2.6 && Math.random() < dt * 45) S.parts.push({ kind: 'line', x: rand(-40, W), y: rand(60, 600), vx: -DX * 700, vy: -DY * 700, life: 0.4, t: 0 });
     // Balance-Physik (inverses Pendel)
-    S.inp += (readInput() - S.inp) * clamp(dt * 10, 0, 1);
-    const G = 2.3 + 1.2 * L, n = S.noise, t = S.t;
-    const drift = (0.3 + 0.35 * L) * (Math.sin(t * 1.3 + n) + 0.6 * Math.sin(t * 2.9 + n * 1.7) + 0.35 * Math.sin(t * 6.1 + n * 0.3));
-    const acc = G * Math.sin(S.th) - 1.15 * S.om + 6.6 * S.inp + drift + evTorque(L);
-    S.om += acc * dt; S.th += S.om * dt;
-    const a = Math.abs(S.th);
-    if (a > 0.78) S.danger = true;
-    if (S.danger && a < 0.25) { S.danger = false; S.closeCalls++; pop(pick(CLOSE), W / 2, 322, '#3ddc84', 18, 1.3); Hype.sfx('good'); }
-    if (a > LIMIT) { fall(); return; }
+    S.raw = readInput();
+    S.inp += (S.raw - S.inp) * clamp(dt * 10, 0, 1);
+    if (tut) updateTut(dt, S.raw);
+    else {
+      const G = 2.3 + 1.2 * L, n = S.noise, t = S.t;
+      const soft = t < S.grace ? 0.4 + 0.6 * clamp(1 - (S.grace - t) / 5, 0, 1) : 1;   // sanfter Einstieg nach dem Tutorial
+      const drift = soft * (0.3 + 0.35 * L) * (Math.sin(t * 1.3 + n) + 0.6 * Math.sin(t * 2.9 + n * 1.7) + 0.35 * Math.sin(t * 6.1 + n * 0.3));
+      const acc = G * Math.sin(S.th) - 1.15 * S.om + 6.6 * S.inp + drift + evTorque(L);
+      S.om += acc * dt; S.th += S.om * dt;
+      const a = Math.abs(S.th);
+      if (a > LIMIT && t < S.grace) {                      // die ersten Sekunden nach dem Tutorial: auffangen statt stürzen
+        const sg = S.th > 0 ? 1 : -1;
+        S.th = sg * (LIMIT - 0.1); S.om = -sg * 1.5; S.shake = 8; Hype.sfx('bad'); Hype.vibrate(40);
+        if (!S.saved) { S.saved = true; pop('First one’s free.', W / 2, 322, '#3ddc84', 18, 1.4); }
+      } else {
+        if (a > 0.78) S.danger = true;
+        if (S.danger && a < 0.25) { S.danger = false; S.closeCalls++; pop(pick(CLOSE), W / 2, 322, '#3ddc84', 18, 1.3); Hype.sfx('good'); }
+        if (a > LIMIT) { fall(); return; }
+      }
+    }
     const st = Math.floor(S.dist / 25) + 1;
     if (st > S.stage) { S.stage = st; stageUp(); }
     music(dt);
@@ -797,6 +938,11 @@ function start() {
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
   S = makeState();
   S.phase = 'play';
+  Hype.hint(null); coachAt = null;
+  if (Hype.firstRun) {                                   // erste Runde: geführter Einstieg statt Texthinweis
+    S.tut = { step: 0, side: -1, ph: 'wait', t: 0, armed: false, cueT: 0, wrongT: 0, buzz: false, shown: '' };
+    S.th = 0; S.hint = 0; S.ring = 1.6;
+  }
   setTicker(OPENER);
   updateHud();
   let last = performance.now();
@@ -811,20 +957,14 @@ function start() {
 
 S = makeState();
 draw();
-addEventListener('resize', () => { if (S && S.phase !== 'play' && S.phase !== 'fall') requestAnimationFrame(draw); });
+addEventListener('resize', () => { placeCoach(); if (S && S.phase !== 'play' && S.phase !== 'fall') requestAnimationFrame(draw); });
 
 Hype.init({
   slug: 'escalator',
   title: 'Escalator Diplomacy',
   emoji: '🛗',
   date: 'Nov 19, 2026',
-  news: 'At the three-way summit in Shenzhen, Trump steers Xi onto the escalator and Xi holds on to his sleeve. The White House proudly posts the clip; the internet dubs it “Trump vs. Escalators, Part 2” (Part 1: the 2025 UN stop).',
-  howto: [
-    '⚖️ Keep the summit duo upright: needle stays in the green',
-    '📱 Tilt your phone · ⌨️ ← → · 🖱️ mouse · 👆 hold the left/right half',
-    '⚠️ Sabotage stops, turbo, wobbly steps, state guests, camera flashes',
-    '🏔️ Every 25 steps is a new summit stage',
-  ],
+  hook: 'Trump steered Xi onto an escalator in Shenzhen, and Xi held on to his sleeve.',
   startLabel: 'Step on',
   gyro: true,
   onStart: start,

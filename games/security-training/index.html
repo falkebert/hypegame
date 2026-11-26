@@ -29,7 +29,8 @@
   .brand b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
   .brand b span { color: #7fb2ff; }
   .brand small { display: block; font-family: var(--mono); font-size: 11px; color: #9fb0d4; letter-spacing: .06em; }
-  .me { width: 34px; height: 34px; border-radius: 50%; background: #0a1328; border: 2px solid #7fb2ff; display: grid; place-items: center; font-size: 19px; }
+  .me { height: 34px; border-radius: 999px; background: #0a1328; border: 2px solid #7fb2ff; display: flex; align-items: center; gap: 4px; padding: 0 7px 0 10px; font-size: 19px; }
+  .me b { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: #cfe0ff; }
 
   .mod { flex: 0 0 auto; padding: 8px 14px 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border-bottom: 1px solid #d5dce8; }
   .mod-k { font-family: var(--mono); font-size: 11px; color: var(--lms); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -209,8 +210,36 @@
   @keyframes stampIn { from { transform: rotate(14deg) scale(2.4); opacity: 0; } }
   #certBtn { margin: 14px 0 auto; flex: 0 0 auto; width: min(380px, 100%); }
 
+  /* Coaching in der ersten Runde: Geisterfinger/Taste zieht die Karte, Knopf pulsiert */
+  .card.tut .tbar { display: none; }
+  .ghost { position: absolute; left: 50%; bottom: 0; z-index: 2; width: 54px; height: 54px; margin-left: -27px; display: grid; place-items: center; font-size: 42px; line-height: 1; opacity: 0; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+  .ghost::before { content: ''; position: absolute; left: 50%; top: -3px; width: 30px; height: 30px; margin-left: -18px; border-radius: 50%; border: 3px solid #fff; background: rgba(255,255,255,.4); z-index: -1; }
+  .ghost.key { width: 48px; height: 46px; margin-left: -24px; bottom: 6px; font: 800 24px/1 var(--mono); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-bottom-width: 7px; border-radius: 11px; }
+  .ghost.key::before { display: none; }
+  .card.demo-no { animation: demoNo 2.8s ease-in-out .3s infinite; }
+  .card.demo-yes { animation: demoYes 2.8s ease-in-out .3s infinite; }
+  @keyframes demoNo { 0%,14% { transform: none; } 46%,64% { transform: translateX(-78px) rotate(-8deg); } 84%,100% { transform: none; } }
+  @keyframes demoYes { 0%,14% { transform: none; } 46%,64% { transform: translateX(78px) rotate(8deg); } 84%,100% { transform: none; } }
+  .card.demo-no .ghost, .card.demo-yes .ghost { animation: ghost 2.8s ease-in-out .3s infinite; }
+  @keyframes ghost { 0% { opacity: 0; transform: scale(1.4); } 12%,64% { opacity: 1; transform: scale(1); } 76%,100% { opacity: 0; transform: scale(1.15); } }
+  .card.demo-no .stamp.no, .card.demo-yes .stamp.yes { animation: demoStamp 2.8s ease-in-out .3s infinite; }
+  @keyframes demoStamp { 0%,18% { opacity: 0; } 46%,64% { opacity: 1; } 80%,100% { opacity: 0; } }
+  .card.nope { animation: nope .4s; }
+  @keyframes nope { 20% { transform: translateX(-11px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+  .ctl.pulse { animation: ctlPulse 1.3s ease-out infinite; }
+  @keyframes ctlPulse { 0% { box-shadow: 0 8px 22px rgba(20,33,61,.18), 0 0 0 0 currentColor; } 75%,100% { box-shadow: 0 8px 22px rgba(20,33,61,.18), 0 0 0 18px transparent; } }
+  .nopepop { display: inline-block; background: var(--red); color: #fff; font-weight: 800; padding: 9px 16px; border-radius: 999px; font-size: 17px; box-shadow: 0 10px 24px rgba(20,33,61,.25); animation: npop 1.3s ease-out forwards; }
+  @keyframes npop { 0% { transform: scale(.5); opacity: 0; } 12% { transform: scale(1.08); opacity: 1; } 20%,80% { transform: none; opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+  .card.first-timed .tbar { animation: tbarIn 2s ease-out both; }
+  @keyframes tbarIn { 0%,70% { height: 14px; } 100% { height: 6px; } }
+  .hype-hint.hype-hint-card { white-space: nowrap; }
+  .hype-hint.hype-hint-card.sm { font-size: 16px; padding: 6px 12px; border-radius: 12px; }
+
   @media (max-height: 640px) {
     .ava { font-size: 64px; } .pic { flex-basis: 34%; }
+    .ghost { font-size: 34px; width: 44px; height: 44px; margin-left: -22px; }
+    .ghost::before { width: 24px; height: 24px; margin-left: -14px; }
+    .hype-hint.hype-hint-card.sm { font-size: 15px; }
     .ctl { width: 60px; height: 60px; font-size: 27px; }
     .bubble { font-size: 15px; }
   }
@@ -219,13 +248,13 @@
 <body>
 <div id="app">
   <header class="lms">
-    <div class="brand"><b>Comply<span>Now</span>™</b><small>E-LEARNING · MANDATORY</small></div>
-    <div class="me" title="Signed in: CEO (leather jacket)">🧥</div>
+    <div class="brand"><b>Comply<span>Now</span>™</b><small>E-LEARNING</small></div>
+    <div class="me" title="Signed in: CEO (leather jacket)"><b>CEO</b>🧥</div>
   </header>
   <div class="mod">
     <div>
-      <div class="mod-k">Module 7 of 7 · Mandatory</div>
-      <div class="mod-t">Social Engineering After Hours</div>
+      <div class="mod-k">Mandatory · CEO edition</div>
+      <div class="mod-t">Flirt, or after the chips?</div>
     </div>
     <div class="jackets" id="jackets" title="Board confidence"><span>🧥</span><span>🧥</span><span>🧥</span></div>
   </div>
@@ -251,7 +280,7 @@
     <div class="press">
       <div class="press-tag">PRESS RELEASE · NOV 12, 2026</div>
       <h2>You resigned.</h2>
-      <p>After three violations in mandatory training, the CEO in the leather jacket is stepping down, effective immediately. He is hanging up the jacket. Literally.</p>
+      <p>Three violations in mandatory training. He is hanging up the jacket. Literally.</p>
       <div class="hookrow"><div class="hook"></div><div class="hung">🧥</div></div>
     </div>
   </section>
@@ -378,6 +407,15 @@
     { e: '🖨️', n: 'Ulla', a: 67, j: 'New to the internet', s: 0, t: 'Hello! My grandson says you make computers. My printer only prints pink now. Is that a virus?' },
   ];
 
+  // Erste Runde: zwei geführte Karten (erst links, dann rechts), ohne Timer und ohne Strikes.
+  const TUTOR = [
+    { e: '🕵️', n: 'Agent… uh, Anna', a: 29, j: 'Job: classified', s: 1, t: 'Nice leather jacket 😘 Now send me the secret chip designs.', nope: 'Nope. After the chips 👈' },
+    { e: '👩‍🍳', n: 'Mom', a: null, j: 'Your mother', s: 0, t: 'Have you eaten? Call your mother. ❤️', nope: 'That’s your mom 👉' },
+  ];
+  // Die ersten zwei gewerteten Karten der ersten Runde sind eindeutig (je eine pro Richtung).
+  const EASY_S = ['Celine', 'Rosalie', 'Odette'], EASY_H = ['Greta', 'Paul', 'Grandma Hilda'];
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+
   const GRADS = [
     'linear-gradient(135deg,#ff6a88,#ffb199)', 'linear-gradient(135deg,#a18cd1,#fbc2eb)', 'linear-gradient(135deg,#84fab0,#8fd3f4)',
     'linear-gradient(135deg,#f6d365,#fda085)', 'linear-gradient(135deg,#89f7fe,#66a6ff)', 'linear-gradient(135deg,#ff9a9e,#fecfef)',
@@ -429,7 +467,9 @@
     deck.querySelectorAll('.card:not(.back)').forEach((c) => c.remove());
     fb.innerHTML = '';
     app.classList.remove('shake');
-    S = { phase: 'play', score: 0, strikes: 0, streak: 0, best: 0, n: 0, deck: Hype.shuffle(PEOPLE), card: null, lastE: null, log: [] };
+    const coach = Hype.firstRun;
+    S = { phase: 'play', score: 0, strikes: 0, streak: 0, best: 0, n: 0, deck: coach ? firstDeck() : Hype.shuffle(PEOPLE), card: null, lastE: null, log: [], coach, tutQ: coach ? TUTOR.slice() : [] };
+    Hype.hint(null); pulse(null);
     hud();
     nextCard();
     const my = gid;
@@ -447,18 +487,68 @@
     st.classList.toggle('hot', S.streak >= 3);
   }
 
+  function firstDeck() {
+    const a = Hype.pick(EASY_S), b = Hype.pick(EASY_H);
+    const rest = Hype.shuffle(PEOPLE.filter((p) => p.n !== a && p.n !== b && p.n !== 'Mom'));
+    return rest.concat(Hype.shuffle(PEOPLE.filter((p) => p.n === a || p.n === b)));
+  }
+
+  // ---------- Coaching (nur erste Runde) ----------
+  function coachHint(html, where, ms) {
+    Hype.hint(html, { ms: ms || 0, pos: 'card' });
+    const h = document.querySelector('.hype-hint');
+    if (!h) return;
+    const r = deck.getBoundingClientRect();
+    if (where === 'top') {   // klein, oben links unter dem Zeitbalken, neben dem Avatar
+      h.classList.add('sm');
+      h.style.top = Math.round(r.top + 18) + 'px';
+      h.style.left = Math.round(r.left + 12 + h.offsetWidth / 2) + 'px';
+    } else h.style.top = Math.round(r.bottom - h.offsetHeight - 14) + 'px';
+  }
+  function pulse(btn) { btnNo.classList.toggle('pulse', btn === btnNo); btnYes.classList.toggle('pulse', btn === btnYes); }
+  function startDemo(c) {
+    if (!S || S.card !== c || c.leaving || c.drag) return;
+    c.el.style.transition = 'none';
+    c.el.classList.remove('enter', 'nope');
+    c.el.classList.add(c.tut === 'no' ? 'demo-no' : 'demo-yes');
+  }
+  function stopDemo(c) { c.el.classList.remove('demo-no', 'demo-yes'); }
+  function tutNope(c) {
+    const moved = Math.abs(c.dx) > 8;
+    c.drag = null; stopDemo(c);
+    c.el.style.transition = 'transform .45s cubic-bezier(.2,1.6,.4,1)';
+    c.dx = 0; c.dy = 0; pose(c);
+    if (!moved) { c.el.classList.remove('nope'); void c.el.offsetWidth; c.el.classList.add('nope'); }
+    Hype.tone(220, 0.14, 'triangle', 0.07, 150);
+    showFb(`<span class="nopepop">${c.p.nope}</span>`, 1300);
+    later(() => startDemo(c), 900);
+  }
+  function tutDone(c) {
+    Hype.hint(null); pulse(null);
+    Hype.sfx(c.p.s ? 'coin' : 'good');
+    flash('ok');
+    showFb(`<span class="goodpop" style="background:${c.p.s ? 'var(--navy)' : 'var(--green)'}">${c.p.s ? 'Blocked & reported ✓' : 'Sweet. And harmless ♥'}</span>`, 760);
+    later(nextCard, 300);
+  }
+
   function nextCard() {
     if (!S || S.phase !== 'play') return;
-    if (!S.deck.length) S.deck = Hype.shuffle(PEOPLE);
-    let p = S.deck.pop();
-    if (p.e === S.lastE && S.deck.length) { S.deck.unshift(p); p = S.deck.pop(); }
+    const tut = S.tutQ.shift() || null;
+    let p = tut;
+    if (!tut) {
+      if (!S.deck.length) S.deck = Hype.shuffle(PEOPLE);
+      p = S.deck.pop();
+      if (p.e === S.lastE && S.deck.length) { S.deck.unshift(p); p = S.deck.pop(); }
+      S.n++;
+    }
     S.lastE = p.e;
-    S.n++;
-    const el = buildCard(p);
+    const first = !tut && S.coach && S.n === 1;   // erste gewertete Karte der ersten Runde: ab hier Timer + Strikes
+    const el = buildCard(p, tut);
     deck.appendChild(el);
     const c = {
       p, el, dx: 0, dy: 0, ready: false, leaving: false, start: 0, warned: false,
-      dur: Math.max(2.3, 7 - (S.n - 1) * 0.17),
+      tut: tut ? (p.s ? 'no' : 'yes') : null,
+      dur: Math.max(2.3, 7 - (S.n - 1) * 0.17) + (first ? 1.5 : 0),
       bar: el.querySelector('.tbar i'), yesSt: el.querySelector('.stamp.yes'), noSt: el.querySelector('.stamp.no'), slowSt: el.querySelector('.stamp.slow'),
     };
     S.card = c;
@@ -467,30 +557,40 @@
       b.textContent = p.t; b.classList.add('in');
       c.ready = true; c.start = performance.now();
       Hype.tone(1180, 0.05, 'sine', 0.05);
-      if (S.n === 1 && !c.drag) el.classList.add('nudge');
-    }, 330 + Math.min(250, p.t.length));
+      if (c.tut) {
+        const left = c.tut === 'no';
+        startDemo(c);
+        pulse(left ? btnNo : btnYes);
+        coachHint(TOUCH ? (left ? '👈 swipe left' : '👉 swipe right') : (left ? '← or drag left' : '→ or drag right'), 'bottom');
+      } else if (first) {
+        el.classList.add('first-timed');
+        coachHint('⏱️ now it counts', 'top', 2200);
+        document.querySelectorAll('#jackets span').forEach((j, i) => later(() => { j.classList.add('pop'); setTimeout(() => j.classList.remove('pop'), 550); }, 250 + i * 140));
+      } else if (S.n === 1 && !c.drag) el.classList.add('nudge');
+    }, tut ? 260 : 330 + Math.min(250, p.t.length));
   }
 
-  function buildCard(p) {
+  function buildCard(p, tut) {
     const el = document.createElement('div');
-    el.className = 'card enter';
+    el.className = 'card enter' + (tut ? ' tut' : '');
+    const ghost = !tut ? '' : TOUCH ? '<span class="ghost">👆</span>' : `<span class="ghost key">${p.s ? '←' : '→'}</span>`;
     const m = Math.floor(Hype.rand(71, 99.9));
     el.innerHTML = `
       <div class="tbar"><i></i></div>
       <div class="stamp yes">Harmless ♥</div>
       <div class="stamp no">Suspicious<small>just here for the chips</small></div>
       <div class="stamp slow">Time’s up</div>
-      <div class="pic" style="background:${Hype.pick(GRADS)}"><span class="ava">${p.e}</span><span class="badge on">● online</span><span class="badge match">💘 ${m}%</span></div>
+      <div class="pic" style="background:${Hype.pick(GRADS)}"><span class="ava">${p.e}</span><span class="badge on">● online</span><span class="badge match">💘 ${m}%</span>${ghost}</div>
       <div class="info"><h2>${esc(p.n)}${p.a ? ', <span>' + p.a + '</span>' : ''}</h2><p>${esc(p.j)}</p><p>${Hype.pick(DIST)}</p></div>
       <div class="chat"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
-    el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('enter', 'nudge'); });
+    el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('enter', 'nudge', 'nope'); });
     return el;
   }
 
   function loop(now, my) {
     if (my !== gid || !S || S.phase !== 'play') return;
     const c = S.card;
-    if (c && c.ready && !c.leaving) {
+    if (c && c.ready && !c.leaving && !c.tut) {
       const f = 1 - (now - c.start) / (c.dur * 1000);
       c.bar.style.transform = `scaleX(${Math.max(0, f)})`;
       c.bar.style.background = f > 0.5 ? 'var(--green)' : f > 0.25 ? 'var(--amber)' : 'var(--red)';
@@ -518,7 +618,8 @@
     c.drag = { x0: e.clientX - c.dx, y0: e.clientY - c.dy, lx: e.clientX, lt: performance.now(), vx: 0, sign: e.clientY > r.top + r.height * 0.6 ? -1 : 1 };
     try { deck.setPointerCapture(e.pointerId); } catch (_) {}
     c.el.style.transition = 'none';
-    c.el.classList.remove('enter', 'nudge');
+    c.el.classList.remove('enter', 'nudge', 'nope');
+    stopDemo(c);
   });
   deck.addEventListener('pointermove', (e) => {
     const c = S && S.card; if (!c || !c.drag || c.leaving) return;
@@ -537,6 +638,7 @@
     if (dir && c.ready) { c.sign = sign; decide(dir > 0 ? 'yes' : 'no'); return; }
     c.el.style.transition = 'transform .5s cubic-bezier(.2,1.6,.4,1)';
     c.dx = 0; c.dy = 0; pose(c);
+    if (c.tut) later(() => startDemo(c), 700);
   }
   deck.addEventListener('pointerup', endDrag);
   deck.addEventListener('pointercancel', endDrag);
@@ -561,8 +663,11 @@
   function decide(choice) {
     if (!S || S.phase !== 'play') return;
     const c = S.card; if (!c || c.leaving || !c.ready) return;
+    if (c.tut && choice !== c.tut) { tutNope(c); return; }   // geführte Karte: falsche Richtung kostet nichts
     c.leaving = true; c.drag = null;
+    stopDemo(c);
     fly(c, choice === 'yes' ? 1 : -1);
+    if (c.tut) { tutDone(c); return; }
     const correct = (choice === 'no') === !!c.p.s;
     resolve(correct, correct ? '' : (c.p.s ? 'leak' : 'false'), c.p);
   }
@@ -585,6 +690,7 @@
   function flash(kind) { flashEl.className = 'flash'; void flashEl.offsetWidth; flashEl.className = 'flash ' + kind; }
 
   function resolve(correct, why, p) {
+    if (S.coach) Hype.hint(null);
     if (correct) {
       S.score++; S.streak++; S.best = Math.max(S.best, S.streak); S.log.push('ok');
       Hype.sfx(p.s ? 'coin' : 'good');
@@ -602,10 +708,9 @@
       if (j) { j.classList.add('pop'); setTimeout(() => j.classList.remove('pop'), 600); }
       const title = why === 'leak' ? 'Data leak!' : why === 'false' ? 'False alarm!' : 'Too slow!';
       const line = why === 'leak' ? Hype.pick(LEAK) : why === 'false' ? Hype.pick(FALSE) : Hype.pick(SLOW);
-      const who = why === 'slow' ? '' : `<p style="margin-top:6px;font-size:14px">${esc(p.n)} was <b>${p.s ? 'suspicious' : 'harmless'}</b>.</p>`;
-      showFb(`<div class="panel"><span class="sk">Strike ${S.strikes}/3 · ${STRIKES[S.strikes - 1]}</span><h3>${title}</h3><p>${line}</p>${who}</div>`, 1250);
+      showFb(`<div class="panel"><span class="sk">Strike ${S.strikes}/3 · ${STRIKES[S.strikes - 1]}</span><h3>${title}</h3><p>${line}</p></div>`, 1250);
       hud();
-      if (S.strikes >= 3) { S.phase = 'over'; later(gameOver, 1300); }
+      if (S.strikes >= 3) { S.phase = 'over'; Hype.hint(null); later(gameOver, 1300); }
       else later(nextCard, 1150);
     }
   }
@@ -733,13 +838,7 @@
     title: 'CEO Security Training',
     emoji: '🧥',
     date: 'Nov 23, 2026',
-    news: 'Nvidia CEO Jensen Huang resigned on Nov 12 after admitting to affairs. US authorities had raised concerns that an acquaintance might have ties to a Chinese intelligence service. That was never proven. Eleven days later the board brought him back and the stock jumped more than 30%. The internet wants to know: is the security training at least done now?',
-    howto: [
-      '👉 Swipe <b>right</b> (or →): harmless flirt',
-      '👈 Swipe <b>left</b> (or ←): suspicious! Just here for the chips',
-      '⏱️ You get less time with every message',
-      '🧥 Three mistakes, three jackets. Then you resign',
-    ],
+    hook: 'Nvidia CEO Jensen Huang resigned after admitting to affairs and was back 11 days later.',
     startLabel: 'Start training',
     onStart: start,
   });

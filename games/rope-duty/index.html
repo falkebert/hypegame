@@ -286,10 +286,10 @@ function newRound(phase) {
     eventCount: 0, lastType: null, lastDir: -1,
     gusts: 0, zaps: 0, dodges: 0, maxRopes: 2,
     seenGust: false, seenBolt: false, announced: false, annT: 0,
-    heldAllOnce: false, schemeT: 0, keyIdle: {}, wrongKeys: [],
+    heldAllOnce: false, everHeld: false, schemeT: 0, keyIdle: {}, wrongKeys: [],
     caption: null, shake: 0, flash: 0, alarmT: 0, cooT: 0, wasFree: true,
     departT: 0, score: 0, ended: false,
-    px: W / 2, py: H * 0.3, prot: 0, bulge: 0, hat: 0,
+    px: W / 2, py: H * 0.335, prot: 0, bulge: 0, hat: 0,
   };
   const v = mode === 'keys' ? 0.5 : 0.7, u = mode === 'keys' ? 0.3 : 0.14;
   st.handles.push(makeHandle(lerp(zone.l, zone.r, u), lerp(zone.t, zone.b, v), 'KeyF'));
@@ -589,8 +589,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch');
   pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType, h: null });
-  // touches are implicitly captured by the canvas; do not capture explicitly, hits are computed per frame
-  if (cv.hasPointerCapture && e.pointerType !== 'mouse' && cv.hasPointerCapture(e.pointerId)) { try { cv.releasePointerCapture(e.pointerId); } catch (err) {} }
+  // no setPointerCapture: which handle a finger holds is worked out from its coordinates every frame
 });
 window.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
@@ -667,7 +666,7 @@ function stepPlay(dt) {
     const counts = h.state === 'ready' && h.grace <= 0 && !h.bolt && !h.held;
     h.freeT = counts ? h.freeT + dt : 0;
     if (counts) free++;
-    if (h.held) heldCount++;
+    if (h.held) { heldCount++; st.everHeld = true; }
   }
   if (!st.heldAllOnce && heldCount >= 2) {
     st.heldAllOnce = true;
@@ -698,7 +697,7 @@ function stepPlay(dt) {
   const floor = isFinal() ? 0 : ramp(TUNE.LIFT_FLOOR);
   let nl = st.lift + rate * dt;
   if (rate < 0) nl = Math.max(nl, Math.min(st.lift, floor));                 // sinking stops at the storm's baseline
-  if (rate <= 0 && st.lift < floor && st.t >= TUNE.CALM_TIME) { nl = Math.min(floor, st.lift + 4 * dt); rate = 4; }
+  if (rate <= 0 && st.lift < floor && st.t >= TUNE.CALM_TIME) { nl = Math.min(floor, st.lift + 4 * dt); rate = 0.1; }
   if (rate < 0 && nl === st.lift) rate = 0;
   st.liftRate = rate;
   st.lift = clamp(nl, 0, 100);
@@ -750,7 +749,8 @@ function stepDepart(dt) {
 function finish() {
   const s = st.score, sec = s.toFixed(1);
   let verdict;
-  if (s < 10) verdict = 'Held ' + sec + ' s. The pigeon is over New Jersey now.';
+  if (!st.everHeld) verdict = 'You never touched a rope. The pigeon is over New Jersey now.';
+  else if (s < 10) verdict = 'Held ' + sec + ' s. The pigeon is over New Jersey now.';
   else if (s < 30) verdict = 'Held ' + sec + ' s. The pigeon tipped its hat on the way out. They would have deflated it anyway.';
   else if (s < TUNE.RAMP_TIME) verdict = 'Held ' + sec + ' s. They deflated it anyway.';
   else verdict = 'Held ' + sec + ' s, right through the announcement. They deflated it anyway. See you Saturday.';
@@ -828,12 +828,12 @@ function stepMood(dt) {
   // the pigeon itself
   const free = st.handles.some((h) => h.state === 'ready' && !h.held);
   const sway = Math.sin(clock * 0.9) * (8 + stormLevel() * 10) * S + wind.x * 16 * S;
-  let tx = W / 2 + sway, ty = H * 0.3 - (st.dispLift / 100) * H * 0.07 + Math.sin(clock * 1.7) * 5 * S;
+  let tx = W / 2 + sway, ty = H * 0.335 - (st.dispLift / 100) * H * 0.075 + Math.sin(clock * 1.7) * 5 * S;
   if (st.phase === 'depart' || st.phase === 'over') {
     const u = st.phase === 'over' ? 1.2 : st.departT / TUNE.DEPART_TIME;
     const k2 = u * u * (0.35 + 0.65 * u);                 // slow, then properly leaving
     tx = W / 2 + sway + u * 40 * S * Math.sign(wind.x || 1);
-    ty = H * 0.23 - k2 * (H * 0.23 + 330 * S);
+    ty = H * 0.26 - k2 * (H * 0.26 + 330 * S);
     st.hat = clamp((st.departT - 0.9) / 0.5, 0, 1) * (1 - clamp((st.departT - 2.2) / 0.5, 0, 1));
     for (const h of st.handles) {                          // handles are just luggage now
       const hx = st.px + (h.dx0 || 0) * 0.62, hy = st.py + (250 + (h.id % 3) * 34) * S;
@@ -1077,7 +1077,7 @@ function drawHandle(h) {
     ctx.strokeStyle = 'rgba(255,233,168,' + (0.45 + 0.4 * pulse) + ')'; ctx.lineWidth = 3;
     circle(h.lx, h.ly, R + 2); ctx.stroke(); ctx.restore();
     ctx.fillStyle = 'rgba(0,0,0,' + (0.18 + 0.25 * h.fall) + ')'; ell(h.lx, h.ly + R * 0.9, R * (0.4 + 0.5 * h.fall), 6); ctx.fill();
-  } else {
+  } else if (st.phase !== 'depart') {
     ctx.fillStyle = 'rgba(0,0,0,.34)'; ell(x, y + R * 0.92, R * 0.95, 7); ctx.fill();
   }
 
@@ -1135,7 +1135,7 @@ function drawHandle(h) {
     const fl = h.flip > 0 ? Math.abs(Math.cos(h.flip * Math.PI)) : 1;
     ctx.save(); ctx.scale(Math.max(0.08, fl), 1);
     if (h.swap) ctx.rotate(Math.sin(clock * 38) * 0.09);
-    drawKeycap(0, 0, keyLabel(h.key), h.held && keysDown.has(h.key), 38);
+    drawKeycap(0, 0, keyLabel(h.key), (h.held && keysDown.has(h.key)) || (playing && !st.heldAllOnce && !h.held && Math.sin(clock * 6) > 0.2), 38);
     ctx.restore();
   } else if (!h.held && !falling && st.phase !== 'depart') {
     text(h.grace > 0 ? 'GRAB' : 'HOLD', 0, 1, 15, counted ? '#ffd0dc' : '#f4e6c0', 'center', 800);
@@ -1193,7 +1193,7 @@ function drawBolt(e) {
 // ----------------------------------------------------------------------
 function drawSkyDynamic(storm) {
   // storm closes in
-  const dark = clamp((storm - 0.25) * 0.5, 0, 0.55);
+  const dark = clamp((storm - 0.25) * 0.42, 0, 0.44);
   if (dark > 0) { ctx.fillStyle = 'rgba(10,6,28,' + dark + ')'; ctx.fillRect(0, 0, W, H); }
   // flickering windows
   for (const w of windowsLit) {
@@ -1310,23 +1310,29 @@ function drawSpeaker() {
   ctx.fillStyle = lg; circle(x + 18 * S, top - 8 * S, 34 * S); ctx.fill();
   ctx.fillStyle = '#ffe2a6'; ell(x + 18 * S, top - 11 * S, 6 * S, 3.5 * S); ctx.fill();
   // horn
-  const hy = top + 20 * S, on = st && st.annT > 0;
+  const hy = top + 20 * S;
   ctx.fillStyle = '#0f0922';
   ctx.beginPath(); ctx.moveTo(x + 2, hy - 5 * S); ctx.lineTo(x + 22 * S, hy - 13 * S); ctx.lineTo(x + 22 * S, hy + 13 * S); ctx.lineTo(x + 2, hy + 5 * S); ctx.closePath(); ctx.fill();
-  if (!on) return;
+}
+
+function drawAnnouncement() {
+  if (!st || st.annT <= 0) return;
+  const x = clamp(col.l + 30, 24, W - 40), hy = streetY - 84 * S;
   const sh = Math.sin(clock * 30) * 1.5;
-  ctx.strokeStyle = 'rgba(255,225,77,.8)'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255,225,77,.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   for (let k = 0; k < 3; k++) { const rr = (10 + k * 8 + (clock * 20 % 8)) * S; ctx.beginPath(); ctx.arc(x + 24 * S, hy, rr, -0.7, 0.7); ctx.stroke(); }
   const msg = 'Parade moved to Saturday.';
-  ctx.font = '800 16px ' + FONT;
-  const tw = ctx.measureText(msg).width, bw = tw + 28, bh = 40;
-  const bx = clamp(x + 30 * S, 8, W - bw - 8), by2 = hy - bh - 22 * S + sh;
+  ctx.font = '800 17px ' + FONT;
+  const tw = ctx.measureText(msg).width, bw = tw + 30, bh = 42;
+  const bx = clamp(x + 52 * S, 8, W - bw - 8), by2 = hy - bh / 2 + sh;
   const appear = clamp((5.5 - st.annT) / 0.25, 0, 1) * clamp(st.annT / 0.4, 0, 1);
-  ctx.globalAlpha = appear;
-  ctx.fillStyle = '#fff8e6'; rrect(bx, by2, bw, bh, 12); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(bx + 14, by2 + bh - 2); ctx.lineTo(x + 26 * S, hy - 6 * S); ctx.lineTo(bx + 34, by2 + bh - 2); ctx.closePath(); ctx.fill();
-  text(msg, bx + bw / 2, by2 + bh / 2 + 1, 16, '#1b1236', 'center', 800);
-  ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalAlpha = appear;
+  ctx.translate(bx + bw / 2, by2 + bh / 2); ctx.scale(0.8 + 0.2 * appear, 0.8 + 0.2 * appear); ctx.translate(-(bx + bw / 2), -(by2 + bh / 2));
+  ctx.fillStyle = 'rgba(14,8,32,.45)'; rrect(bx + 3, by2 + 4, bw, bh, 13); ctx.fill();
+  ctx.fillStyle = '#fff8e6'; rrect(bx, by2, bw, bh, 13); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bx + 4, by2 + 10); ctx.lineTo(x + 28 * S, hy); ctx.lineTo(bx + 4, by2 + bh - 10); ctx.closePath(); ctx.fill();
+  text(msg, bx + bw / 2, by2 + bh / 2 + 1, 17, '#1b1236', 'center', 800);
+  ctx.restore();
 }
 
 // ----------------------------------------------------------------------
@@ -1382,7 +1388,8 @@ function drawOverlayText() {
   if (playing && !st.heldAllOnce) {
     const y = zone.t - R - 42;
     const bob = Math.sin(clock * 5) * 3;
-    textOutlined('hold both', W / 2, y + bob, 30, '#fff');
+    const two = st.handles.length <= 2;
+    if (!st.caption) textOutlined(mode === 'keys' && two ? 'hold ' + st.handles.map((h) => keyLabel(h.key)).join(' + ') : (two ? 'hold both' : 'hold them all'), W / 2, y + bob, 30, '#fff');
     if (mode === 'touch') st.handles.forEach((h, i) => { if (!h.held) drawFingerHint(h, i * 0.5); });
   }
   // active control scheme
@@ -1445,6 +1452,7 @@ function draw() {
     drawRainAndLeaves(storm);
     if (st.phase === 'play') drawWindArrows();
     for (const h of hs) drawHandle(h);
+    drawAnnouncement();
     for (const e of st.events) if (e.type === 'bolt') drawBolt(e);
     for (const p of st.parts) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.c; circle(p.x, p.y, p.r); ctx.fill(); }
     ctx.globalAlpha = 1;

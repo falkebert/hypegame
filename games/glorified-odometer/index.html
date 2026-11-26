@@ -99,7 +99,7 @@
   #gLimit { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--red); opacity: 0; transition: opacity .2s; }
   #gLimit.on { opacity: 1; }
 
-  #track { position: relative; height: 10px; margin-top: 24px; border-radius: 5px; background: #201c17; }
+  #track { position: relative; height: 10px; margin-top: 32px; border-radius: 5px; background: #201c17; }
   #tFill { position: absolute; inset: 0; border-radius: 5px; background: rgba(255, 178, 36, .32); transform-origin: 0 50%; transform: scaleX(0); }
   .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(234, 223, 195, .22); }
   .zone { position: absolute; top: -4px; bottom: -4px; border-radius: 2px; background: var(--red); min-width: 6px; }
@@ -114,15 +114,16 @@
   }
   #tMark.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
   .float {
-    position: absolute; top: -30px; transform: translateX(-50%); pointer-events: none;
-    font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--okg); white-space: nowrap;
-    animation: floatUp .9s ease-out forwards;
+    position: absolute; top: -25px; transform: translateX(-50%); pointer-events: none;
+    font-family: var(--mono); font-weight: 700; font-size: 14px; line-height: 1; color: var(--okg); white-space: nowrap;
+    animation: floatUp 1.2s ease-out forwards;
   }
-  @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -16px); } }
+  @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 70% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -3px); } }
   #trackLbl { display: flex; justify-content: space-between; margin-top: 10px; font-family: var(--mono); font-weight: 500; font-size: 14px; color: var(--dim); }
 
-  #quips { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 6px; overflow: hidden; padding-bottom: 2px; }
-  .bub.bot { font-size: 15px; border: 1px solid rgba(255, 178, 36, .5); color: var(--cream); border-bottom-right-radius: 5px; flex: 0 0 auto; transition: opacity .4s, transform .4s; }
+  #quips { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-end; gap: 6px; overflow: hidden; padding-top: 6px; }
+  #tape { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .bub.bot { position: relative; background: rgba(11, 10, 9, .9); white-space: normal; max-width: 78%; font-size: 15px; border: 1px solid rgba(255, 178, 36, .5); color: var(--cream); border-bottom-right-radius: 5px; flex: 0 0 auto; transition: opacity .4s, transform .4s; }
   .bub.bot.out { opacity: 0; transform: translateY(-6px); }
   #composer {
     flex: 0 0 auto; height: 46px; border-radius: 23px; border: 1px solid var(--edge); background: #131110;
@@ -173,7 +174,7 @@
       </div>
       <div id="trackLbl"><span>0</span><span>100,000 🏁</span></div>
     </section>
-    <section id="quips"></section>
+    <section id="quips"><canvas id="tape"></canvas></section>
     <div id="composer"><span id="ctl"></span><span class="stop"></span></div>
   </div>
 </div>
@@ -211,8 +212,10 @@ const FLING_POW = 1.5;        // fling = (px/s ÷ PX_PER_NUM) × (1 + (px/s ÷ S
 const FLING_STREAK = 0.2;     // each flick in a quick series is worth this much more…
 const FLING_STREAK_MAX = 4;   // …up to this many steps
 const FLING_STREAK_T = 0.6;   // s between flicks to keep the series going
+const FLING_STALE = 0.08;     // s; if the finger rested this long before lifting, it is a stop, not a flick
 const HOLD_DELAY = 0.09;      // s a finger must rest before the brake engages (so quick re-flicks do not brake)
 const HOLD_SLOP = 7;          // px a resting finger may wander
+const BRAKE_RAMP = 0.12;      // s over which the finger brake builds to full strength after HOLD_DELAY
 const BRAKE_K = 6.5;          // 1/s exponential part of the brake
 const BRAKE_LIN = 1800;       // numbers/s² linear part of the brake
 
@@ -233,7 +236,7 @@ const KEY_RAMP = 0.7;         // …reached after this many seconds of holding
 const TRAP_RANGES = [[15000, 30000], [45000, 60000], [75000, 90000]]; // each trap sits somewhere inside its range
 const TRAP_W = [2500, 4000];  // trap width, numbers
 const TRAP_LIMIT = 1500;      // speed limit inside a trap
-const TRAP_WARN = 5000;       // "user is typing…" + warning tone start this far before a trap
+const TRAP_WARN = 6500;       // "user is typing…" + warning tone start this far before a trap (≈0.6 s at top speed)
 const TRAP_GRACE = 0.15;      // s over the limit inside a trap before it counts
 const STRIKE_PENALTY = 5;     // s added per strike
 const STRIKE_KEEP = 0.15;     // fraction of speed left after a strike (the odometer jams)
@@ -243,6 +246,8 @@ const CARRY_TIME = 0.14;      // s a higher drum takes to roll over at speed
 const BLUR_EXPOSURE = 0.028;  // s of motion smeared into one frame
 const FAKE_CPS = 45;          // drum speed (digits/s) above which a drum becomes a pure blur
 const WOB_K = 620, WOB_C = 17; // stop-wobble spring stiffness / damping
+const TAPE_ZOOM_V = 40;       // tape (the list under your thumb) starts zooming out above this speed…
+const TAPE_ZOOM_POW = 1.1;    // …this steeply (higher = more look-ahead at top speed, but it looks slower)
 const DETENT = 0.8;           // 0..1, how strongly slow drums click into place
 
 // ====================================================================
@@ -275,6 +280,7 @@ const app = $('app'), col = $('col'), cv = $('cv'), ctx = cv.getContext('2d');
 const elHint = $('hint'), elHintTxt = $('hintTxt'), elState = $('state'), elSpeed = $('speed');
 const elGFill = $('gFill'), elGLimit = $('gLimit'), elTFill = $('tFill'), elTMark = $('tMark'), elTrack = $('track');
 const elTime = $('hudTime'), elPen = $('pen'), elFlash = $('flash'), elQuips = $('quips');
+const tapeCv = $('tape'), tctx = tapeCv.getContext('2d');
 const elReact = $('uReact'), elTyping = $('typing'), elCtl = $('ctl'), elOdo = $('odo');
 const zoneEls = Array.from(document.querySelectorAll('.zone'));
 elGLimit.style.left = (Math.sqrt(TRAP_LIMIT / V_MAX) * 100) + '%';
@@ -351,14 +357,15 @@ function botSay(text) {
   const b = document.createElement('div');
   b.className = 'bub bot pop'; b.textContent = text;
   elQuips.appendChild(b);
-  while (elQuips.children.length > 2) elQuips.firstChild.remove();
+  const all = elQuips.querySelectorAll('.bub');
+  if (all.length > 2) all[0].remove();
   later(() => { b.classList.add('out'); later(() => b.remove(), 420); }, 3600);
 }
 function floatOnTrack(text, at, color) {
   const f = document.createElement('span');
   f.className = 'float'; f.textContent = text; f.style.left = (clamp(at / TARGET, 0.04, 0.96) * 100) + '%';
   if (color) f.style.color = color;
-  elTrack.appendChild(f); later(() => f.remove(), 950);
+  elTrack.appendChild(f); later(() => f.remove(), 1250);
 }
 
 // ---------- round ----------
@@ -380,9 +387,9 @@ function reset() {
     rate: 0, vSlow: 0, wob: 0, wobV: 0, fake: [0, 0, 0, 0, 0, 0], lamp: [0, 0, 0, 0, 0, 0], fdt: 0.016,
     zones, strikes: 0, overshoots: 0, over: false, overSaid: false, overT: 0, peak: 0, peakMax: 0,
     stillT: 0, charge: 0, glow: 0, msIdx: 0, lastTick: 0, lastBeep: 0, lastFling: 0, flingDir: 0, streak: 0,
-    maxV: 0, hintGone: false, braking: false, last: performance.now(), ui: {},
+    maxV: 0, penAt: -1e9, ls: Math.log(PX_PER_NUM), hintGone: false, braking: false, last: performance.now(), ui: {},
   };
-  elQuips.textContent = ''; elReact.hidden = true; elTyping.hidden = true;
+  Array.from(elQuips.querySelectorAll('.bub')).forEach((b) => b.remove()); elReact.hidden = true; elTyping.hidden = true;
   Array.from(elTrack.querySelectorAll('.float')).forEach((f) => f.remove());
   elTime.className = ''; elPen.className = ''; elFlash.className = ''; col.classList.remove('shake');
   elHint.classList.add('gone');
@@ -401,6 +408,8 @@ function start() {
   raf = requestAnimationFrame(frame);
 }
 
+// hardware event time when the browser provides it on the performance.now() timeline (immune to main-thread jank)
+function evT(e) { const n = performance.now(), t = e.timeStamp; return t > 0 && Math.abs(t - n) < 2000 ? t : n; }
 function wake(k) {
   if (!S || S.phase !== 'play') return false;
   if (k && k !== kind) setKind(k);
@@ -417,14 +426,14 @@ function nudge(d) {
   const base = S.target != null ? S.target : Math.round(S.count);
   S.target = clamp(base + d, 0, 999999);
 }
-function isBraking(now) {
-  if (keys.down) return true;
-  if (!ptr.active) return false;
-  if (now - ptr.downT < HOLD_DELAY * 1000) return false;
-  const sm = ptr.samples, cut = now - HOLD_DELAY * 1000;
-  let ref = sm[0];
-  for (let i = sm.length - 1; i >= 0; i--) { if (sm[i].t <= cut) { ref = sm[i]; break; } }
-  return Math.abs(ptr.y - ref.y) < HOLD_SLOP;
+// brake strength 0..1: ↓ key = full; a finger (or held mouse button) that rests on the glass ramps in
+function brakeForce(now) {
+  if (keys.down) return 1;
+  if (!ptr.active) return 0;
+  const sm = ptr.samples;
+  let restStart = sm[0].t;
+  for (let i = sm.length - 1; i >= 0; i--) { if (Math.abs(sm[i].y - ptr.y) >= HOLD_SLOP) { restStart = sm[Math.min(i + 1, sm.length - 1)].t; break; } }
+  return clamp(((now - restStart) / 1000 - HOLD_DELAY) / BRAKE_RAMP, 0, 1);
 }
 
 // ---------- physics (dt-based, sub-stepped so slow frames do not change the game) ----------
@@ -445,11 +454,11 @@ function step(dt, now) {
     keys.upT += dt;
     addImpulse(KEY_ACCEL * Math.pow(Math.min(1, keys.upT / KEY_RAMP), 1.5) * dt);
   }
-  const braking = isBraking(now);
-  s.braking = braking && s.v !== 0;
-  if (braking && s.v !== 0) {
+  const bf = brakeForce(now);
+  s.braking = bf > 0 && s.v !== 0;
+  if (s.braking) {
     const sg = Math.sign(s.v);
-    s.v *= Math.exp(-BRAKE_K * dt); s.v -= sg * BRAKE_LIN * dt;
+    s.v *= Math.exp(-BRAKE_K * bf * dt); s.v -= sg * BRAKE_LIN * bf * dt;
     if (Math.sign(s.v) !== sg) s.v = 0;
   }
   const av = Math.abs(s.v);
@@ -502,7 +511,7 @@ function strike(z, i) {
   const s = S;
   z.struck = true; s.strikes++;
   const skipped = Math.max(100, Math.round(Math.abs(s.v) * 0.2 / 100) * 100);
-  s.t += STRIKE_PENALTY;
+  s.t += STRIKE_PENALTY; s.penAt = performance.now();
   s.v *= STRIKE_KEEP;
   zoneEls[i].className = 'zone struck';
   retrigger(elFlash, 'on'); retrigger(col, 'shake');
@@ -645,7 +654,7 @@ function setCls(el, key, val) { if (S.ui[key] !== val) { S.ui[key] = val; el.cla
 function ui(now) {
   const s = S, sp = Math.max(Math.abs(s.v), Math.abs(s.rate) < 1 ? 0 : Math.abs(s.rate));
   setTxt(elTime, 'time', s.t.toFixed(1) + 's');
-  setCls(elTime, 'timeC', s.t > TIME_CAP - 20 || elPen.classList.contains('on') && s.strikes && now - (s.ui.penAt || 0) < 900 ? 'red' : '');
+  setCls(elTime, 'timeC', s.t > TIME_CAP - 20 || now - s.penAt < 900 ? 'red' : '');
   setTxt(elSpeed, 'speed', fmt(sp) + '/s');
   elGFill.style.transform = 'scaleX(' + Math.sqrt(clamp(sp / V_MAX, 0, 1)).toFixed(4) + ')';
   const frac = clamp(s.count / TARGET, 0, 1);
@@ -668,9 +677,9 @@ function ui(now) {
   if (s.phase === 'won') { txt = 'landed'; cls = 'green'; }
   else if (n > TARGET) { txt = '+' + fmt(n - TARGET) + ' over. scroll back'; cls = 'red'; }
   else if (n === TARGET) { txt = 'hold still…'; cls = 'amber'; }
-  else if (zIn) { txt = 'user is reading · max ' + fmt(TRAP_LIMIT) + '/s'; cls = overLimit ? 'blink' : 'red'; }
+  else if (zIn) { txt = 'reading · max ' + fmt(TRAP_LIMIT) + '/s'; cls = overLimit ? 'blink' : 'red'; }
   else if (zWarn && overLimit) { txt = kind === 'touch' ? '✋ hold to brake' : '✋ click + hold to brake'; cls = 'blink'; }
-  else if (zWarn) { txt = 'reading zone ahead · max ' + fmt(TRAP_LIMIT) + '/s'; cls = 'red'; }
+  else if (zWarn) { txt = 'reading zone ahead'; cls = 'red'; }
   else if (TARGET - n <= 2500) { txt = fmt(TARGET - n) + ' to go'; cls = 'amber'; }
   else if (s.braking) { txt = 'braking'; cls = ''; }
   else if (!s.started) { txt = kind === 'touch' ? 'flick up to start' : 'scroll to start'; cls = 'amber'; }
@@ -706,6 +715,13 @@ function buildStrip(g, bg, ink, seam) {
   }
   return s;
 }
+// the same strip smeared vertically: what a drum looks like when it spins too fast to read
+function blurStrip(src, g, cells, n) {
+  const s = document.createElement('canvas'); s.width = src.width; s.height = src.height;
+  const x = s.getContext('2d'), span = g.cellH * g.dpr * cells;
+  for (let i = 0; i < n; i++) { x.globalAlpha = 1 / (i + 1); x.drawImage(src, 0, (i / (n - 1) - 0.5) * span); }
+  return s;
+}
 function layout() {
   const r = cv.getBoundingClientRect();
   if (r.width < 10 || r.height < 10) return;
@@ -716,8 +732,56 @@ function layout() {
   const g = { W, H, dpr, winX: padX, winY: padT, winW, winH, gap, dW: (winW - gap * 5) / 6, cellH: winH * 0.74 };
   g.cream = buildStrip(g, '#eadfc3', '#17130e', 'rgba(23,19,14,.28)');
   g.amber = buildStrip(g, '#ffb224', '#1a1104', 'rgba(26,17,4,.35)');
+  g.strips = [
+    [g.cream, blurStrip(g.cream, g, 0.42, 14), blurStrip(g.cream, g, 1.15, 30)],
+    [g.amber, blurStrip(g.amber, g, 0.42, 14), blurStrip(g.amber, g, 1.15, 30)],
+  ];
   G = g;
-  if (S) draw(performance.now());
+  const tr = tapeCv.getBoundingClientRect();
+  tapeCv.width = Math.max(1, Math.round(tr.width * dpr)); tapeCv.height = Math.max(1, Math.round(tr.height * dpr));
+  TP = { W: tr.width, H: tr.height, dpr };
+  if (S) { draw(performance.now()); drawTape(); }
+}
+// The tape: the actual list you are scrolling, under your thumb. 1:1 with the finger when slow,
+// zooming out as you speed up, so traps and the finish line visibly come at you.
+let TP = null;
+function drawTape() {
+  const t = TP, s = S; if (!t || !s || t.H < 24) return;
+  const c = tctx, sp = Math.abs(s.rate);
+  c.setTransform(t.dpr, 0, 0, t.dpr, 0, 0); c.clearRect(0, 0, t.W, t.H);
+  s.ls += (Math.log(PX_PER_NUM / (1 + Math.pow(sp / TAPE_ZOOM_V, TAPE_ZOOM_POW))) - s.ls) * Math.min(1, s.fdt * 7);
+  const sc = Math.exp(s.ls), y0 = Math.min(40, t.H * 0.22), Y = (n) => y0 + (n - s.count) * sc;
+  const lo = Math.max(0, s.count - y0 / sc), hi = s.count + (t.H - y0) / sc;
+  // red bands: reading zones, and everything past the finish
+  for (const z of s.zones) {
+    if (z.done || z.b < lo || z.a > hi) continue;
+    const ya = Math.max(-2, Y(z.a)), yb = Math.min(t.H + 2, Y(z.b));
+    c.fillStyle = z.struck ? 'rgba(255,74,61,.06)' : 'rgba(255,74,61,.16)'; c.fillRect(0, ya, t.W, yb - ya);
+    c.fillStyle = z.struck ? 'rgba(255,74,61,.3)' : 'rgba(255,74,61,.9)'; c.fillRect(0, ya, t.W, 1.5); c.fillRect(0, yb - 1.5, t.W, 1.5);
+    if (!z.struck && yb - ya > 26) { c.font = '700 14px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText('USER IS READING', 124, clamp(ya + 14, 14, yb - 12)); }
+  }
+  if (hi > TARGET) {
+    const yt = Y(TARGET);
+    c.fillStyle = 'rgba(255,74,61,.1)'; c.fillRect(0, yt, t.W, t.H - yt);
+    c.fillStyle = '#ffb224'; c.fillRect(0, yt - 1, t.W, 2);
+  }
+  // ticks and numbers
+  let stepN = 1; while (stepN * sc < 9) stepN *= 10;
+  const major = stepN * 10, minorA = smooth(9, 26, stepN * sc), midLabel = stepN * 5 * sc >= 120;
+  c.font = '500 14px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
+  for (let n = Math.ceil(lo / stepN) * stepN; n <= hi; n += stepN) {
+    const y = Y(n), isMajor = n % major === 0, isMid = n % (stepN * 5) === 0;
+    const a = isMajor ? 0.5 : isMid ? 0.16 + 0.2 * minorA : 0.26 * minorA;
+    if (a < 0.02) continue;
+    c.fillStyle = 'rgba(234,223,195,' + a.toFixed(3) + ')';
+    c.fillRect(0, y - 0.5, isMajor ? 30 : isMid ? 18 : 10, 1);
+    if (n === TARGET) { c.fillStyle = '#ffb224'; c.fillText('100,000 🏁', 38, y + 12); }
+    else if (isMajor || (isMid && midLabel)) { c.fillStyle = 'rgba(234,223,195,' + (isMajor ? 0.5 : 0.32) + ')'; c.fillText(fmt(n), 38, y); }
+  }
+  // you are here
+  c.fillStyle = s.count > TARGET + 0.5 ? '#ff4a3d' : '#ffb224';
+  c.beginPath(); c.moveTo(0, y0 - 5); c.lineTo(7, y0); c.lineTo(0, y0 + 5); c.fill();
+  c.globalAlpha = 0.35; c.fillRect(0, y0 - 0.5, t.W, 1); c.globalAlpha = 1;
 }
 function draw(now) {
   const g = G, s = S; if (!g || !s) return;
@@ -764,19 +828,21 @@ function draw(now) {
       cr += (cr * cr * (3 - 2 * cr) - cr) * smooth(1, 4, win);     // ease the roll-over
       pos = digit + cr;
     }
-    let L = Math.min(2.2, cps * BLUR_EXPOSURE);
+    let L = Math.min(2.2, cps * BLUR_EXPOSURE), fake = false;
     if (cps > FAKE_CPS) {
+      fake = true;
       // too fast to show honestly: a smeared drum that visibly whirrs in the right direction
       s.fake[i] = (((s.fake[i] + dir * (15 + 9 * smooth(FAKE_CPS, 1500, cps)) * s.fdt) % 10) + 10) % 10;
-      pos = s.fake[i]; L = 2.2;
+      pos = s.fake[i]; L = 1.5;
     } else s.fake[i] = ((pos % 10) + 10) % 10;
     pos += s.wob * (1 - 0.13 * i);
 
     c.save(); rr(c, x, g.winY, g.dW, g.winH, 5); c.clip();
-    const strip = i === 0 ? g.amber : g.cream;
-    const N = L < 0.04 ? 1 : clamp(Math.ceil(L * 7), 2, 13);
+    // three sharpness levels of the same strip, plus a few ghost samples spread along the motion
+    const lvl = fake || L >= 0.7 ? 2 : L >= 0.18 ? 1 : 0, strip = g.strips[i === 0 ? 1 : 0][lvl];
+    const N = lvl === 2 ? 4 : L < 0.04 ? 1 : 3, spread = fake ? 1.2 : lvl === 2 ? L * 0.5 : lvl === 1 ? L * 0.6 : L;
     for (let q = 0; q < N; q++) {
-      const off = N === 1 ? 0 : (q / (N - 1) - 0.5) * L;
+      const off = N === 1 ? 0 : (q / (N - 1) - 0.5) * spread;
       c.globalAlpha = 1 / (q + 1);
       const sy = (pos + off + PAD + 0.5) * cellPx - sh / 2;
       c.drawImage(strip, 0, sy, strip.width, sh, x, g.winY, g.dW, g.winH);
@@ -833,7 +899,7 @@ function frame(now) {
   for (let i = 0; i < nSub; i++) step(h, now);
   post(real, now);
   if (S !== s || s.phase === 'over') return;
-  ui(now); draw(now);
+  ui(now); draw(now); drawTape();
 }
 
 // ====================================================================
@@ -844,14 +910,14 @@ app.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();
   wake(e.pointerType === 'mouse' ? 'desk' : 'touch');
-  const now = performance.now();
+  const now = evT(e);
   ptr.active = true; ptr.id = e.pointerId; ptr.y = e.clientY; ptr.downT = now; ptr.samples = [{ t: now, y: e.clientY }];
   app.classList.add('held');
   try { app.setPointerCapture(e.pointerId); } catch (_) {}
 });
 app.addEventListener('pointermove', (e) => {
   if (!ptr.active || e.pointerId !== ptr.id) return;
-  const now = performance.now(), dy = ptr.y - e.clientY;
+  const now = evT(e), dy = ptr.y - e.clientY;
   ptr.y = e.clientY;
   ptr.samples.push({ t: now, y: e.clientY });
   while (ptr.samples.length > 2 && now - ptr.samples[0].t > 320) ptr.samples.shift();
@@ -864,9 +930,9 @@ function release(e) {
   if (!ptr.active || e.pointerId !== ptr.id) return;
   ptr.active = false; app.classList.remove('held');
   if (!S || S.phase !== 'play' || e.type === 'pointercancel') return;
-  const now = performance.now(), sm = ptr.samples, last = sm[sm.length - 1];
+  const now = evT(e), sm = ptr.samples, last = sm[sm.length - 1];
   let fs = 0;
-  if (sm.length >= 2 && now - last.t < 70) {
+  if (sm.length >= 2 && now - last.t < FLING_STALE * 1000) {
     let j = sm.length - 1;
     while (j > 0 && last.t - sm[j - 1].t <= 100) j--;
     const dtm = (last.t - sm[j].t) / 1000;
@@ -893,7 +959,7 @@ addEventListener('wheel', (e) => {
   if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= 300;
   dy = clamp(dy, -300, 300);
   if (!dy) return;
-  const now = performance.now();
+  const now = evT(e);
   wheel.E = wheel.E * Math.pow(0.5, (now - wheel.last) / 1000 / WHEEL_E_HALF) + Math.abs(dy);
   wheel.last = now;
   const E = Math.min(wheel.E, WHEEL_E_MAX);

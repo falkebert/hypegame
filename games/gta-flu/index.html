@@ -151,6 +151,21 @@
   @keyframes urgent { to { box-shadow: 0 5px 0 rgba(0,0,0,.5), 0 0 0 4px rgba(255,212,59,.5), 0 0 22px rgba(255,212,59,.8); } }
   #controls.off { pointer-events: none; opacity: .4; }
 
+  /* ---------- First-run coaching: ghost finger / key cap, staged controls ---------- */
+  #controls > div { position: relative; }
+  .ghost { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: none; pointer-events: none; font-size: 34px; line-height: 1; filter: drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
+  .ghost.key { right: 8px; bottom: 46px; font: 700 14px var(--mono); color: #15130a; background: #fff; padding: 5px 9px; border-radius: 7px; filter: none; box-shadow: 0 4px 0 #8d8799; }
+  .coach > .ghost { display: block; animation: ghostHold 1.5s ease-in-out infinite; }
+  .coach > .ghost.key { animation-name: keyHold; }
+  @keyframes ghostHold { 0% { transform: translateY(-18px); opacity: 0; } 15% { transform: translateY(-18px); opacity: 1; } 30%, 78% { transform: translateY(0) scale(.9); opacity: 1; } 92%, 100% { transform: translateY(-18px); opacity: 0; } }
+  @keyframes keyHold { 0%, 15% { transform: none; box-shadow: 0 4px 0 #8d8799; } 30%, 78% { transform: translateY(4px); box-shadow: 0 0 0 #8d8799; } 92%, 100% { transform: none; box-shadow: 0 4px 0 #8d8799; } }
+  #controls.solo > div:last-child { opacity: .2; filter: grayscale(1); pointer-events: none; }
+  .ans.no { opacity: .4; text-decoration: line-through; border-color: #ff2e4d; pointer-events: none; animation: nope .3s; }
+  @keyframes nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(5px); } }
+  #coughGauge.sweet #coughBand { background: rgba(61,220,132,.8); }
+  .hype-hint { width: max-content; max-width: 94vw; }
+  .hype-hint b { color: #ffd43b; }
+
   /* ---------- Kleine Handys: Sprechblase soll den Fernseher nicht verdecken ---------- */
   @media (max-height: 700px) {
     #answers { height: 172px; padding: 6px 10px 8px; gap: 4px; }
@@ -352,10 +367,12 @@
     <div>
       <div class="gauge" id="noiseGauge"><i id="noiseFill"></i><span id="noiseLbl">📺 TV noise</span></div>
       <button class="big" id="btnCover"><span class="ico">✋</span>Cover phone<small>hold · Space</small></button>
+      <span class="ghost" id="ghCover" aria-hidden="true">👆</span>
     </div>
     <div>
       <div class="gauge" id="coughGauge"><i id="coughBand"></i><i id="coughFill"></i><span id="coughLbl">🤧 Cough</span></div>
       <button class="big" id="btnCough"><span class="ico">🤧</span>Cough<small>hold · H</small></button>
+      <span class="ghost" id="ghCough" aria-hidden="true">👆</span>
     </div>
   </div>
 </div>
@@ -376,6 +393,12 @@
     { t: 'The flu. Hit me like a truck.', k: 'g' },
     { t: 'Something stomach-y. I think.', k: 'o' },
     { t: 'A rare condition. Only flares up every 13 years.', k: 'x', r: 'Every 13 years. Huh. Fascinating.' } ] };
+
+  // Erste Runde überhaupt: eine eindeutig gute Antwort, zwei völlig überzogene (falsch = durchgestrichen, nochmal).
+  const TUT_Q = { q: 'So what have you got?', a: [
+    { t: 'The flu.', k: 'g' },
+    { t: 'A rare condition. Flares up every 13 years.', k: 'x', r: 'Every 13 years. Huh.' },
+    { t: 'Five-star fever. I’m hearing sirens.', k: 'x', r: 'Sirens. From a fever.' } ] };
 
   const QUESTIONS = [
     { q: 'Is that a police siren in the background?', a: [
@@ -483,6 +506,7 @@
   const evLabel = $('#evLabel'), evIcon = $('#evIcon'), stars = $('#stars');
   const hHour = $('#hHour'), hMin = $('#hMin'), hSec = $('#hSec');
   const updFill = $('#updFill'), updTxt = $('#updTxt'), stamp = $('#stamp');
+  const ghCover = $('#ghCover'), ghCough = $('#ghCough'), colCover = btnCover.parentElement, colCough = btnCough.parentElement;
 
   // ---------------- Audio (eigener Kontext für Filter/Rauschen) ----------------
   let AC = null, master = null, noiseBuf = null, roundBus = null, tvFilter = null, tvGain = null;
@@ -610,6 +634,46 @@
   let coverPtr = false, coverKey = false, coughPtr = false, coughKey = false;
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
 
+  // ---------------- Coaching (nur in der allerersten Runde, Hype.firstRun) ----------------
+  // Eine Mechanik nach der anderen: 1) Zuhalten bei Lärm, 2) loslassen bei Stille, 3) Antwort wählen, 4) Husten.
+  let touchMode = matchMedia('(pointer: coarse)').matches, hintKey = null, sweetShown = false;
+  const HINT = {
+    cover: () => touchMode ? '✋ hold while it’s loud' : 'hold <b>Space</b> while it’s loud',
+    release: () => '🤫 quiet now · let go',
+    answer: () => (touchMode ? '👆' : '💬') + ' pick the boring one',
+    uncover: () => '🤚 uncover the phone',
+    cough: () => touchMode ? '🤧 hold · let go on green' : '🤧 hold <b>H</b> · let go on green',
+    short: () => '🤧 hold longer',
+    long: () => '🤧 let go sooner',
+  };
+  function setHint(key) {
+    if (key === hintKey) return;
+    hintKey = key;
+    Hype.hint(key ? HINT[key]() : null, { ms: 0, pos: 'top' });
+  }
+  function paintGhosts() {
+    ghCover.textContent = touchMode ? '👆' : 'Space'; ghCough.textContent = touchMode ? '👆' : 'H';
+    ghCover.classList.toggle('key', !touchMode); ghCough.classList.toggle('key', !touchMode);
+  }
+  function setMode(touch) {
+    if (touch === touchMode) return;
+    touchMode = touch; paintGhosts();
+    if (hintKey) { const k = hintKey; hintKey = null; setHint(k); }
+  }
+  paintGhosts();
+  function coach(loud, cov) {
+    if (!S.guide) return;
+    const c = S.coach, cq = S.coughReq && S.coughReq.guided ? S.coughReq : null;
+    let key = null;
+    if (S.q && !c.answer) key = cov ? 'uncover' : 'answer';
+    else if (cq) key = cov ? 'uncover' : (cq.fb || 'cough');
+    else if (!c.cover && loud > 0.2) key = 'cover';
+    else if (!c.release && cov && S.silenceT > 0.35) key = 'release';
+    setHint(key);
+    colCover.classList.toggle('coach', key === 'cover' && !cov);
+    colCough.classList.toggle('coach', !!cq && !S.coughing && !cov);
+  }
+
   // ---------------- Sprechblase ----------------
   function say(text, cls = '') {
     clearInterval(typeTimer);
@@ -648,11 +712,11 @@
   }
 
   // ---------------- Fragen ----------------
-  function askQuestion(def) {
+  function askQuestion(def, guided) {
     if (!S || !S.running) return;
     if (!def) { if (!S.qPool.length) S.qPool = shuffle(QUESTIONS); def = S.qPool.pop(); }
-    const p = S.t / DUR, total = lerp(5.2, 3.4, p);
-    S.q = { def, left: total, total, order: shuffle([0, 1, 2]) };
+    const p = S.t / DUR, total = guided ? 12 : lerp(5.2, 3.4, p) * (S.guide ? 1.3 : 1);
+    S.q = { def, left: total, total, order: shuffle([0, 1, 2]), guided: !!guided };
     say(def.q);
     ansBtns.forEach((b, i) => { b.className = 'ans'; b.querySelector('span').textContent = def.a[S.q.order[i]].t; });
     ansTimer.classList.remove('low');
@@ -661,7 +725,16 @@
   }
   function answer(i) {
     if (!S || !S.running || !S.q) return;
-    const q = S.q; S.q = null;
+    const q = S.q;
+    if (q.guided && i >= 0) { // geführte erste Frage: Fehlgriff zeigt warum, kostet (fast) nichts, nochmal
+      if (ansBtns[i].classList.contains('no')) return;
+      if (covered()) { aside('Come again?'); Hype.sfx('bad'); return; }
+      const a = q.def.a[q.order[i]];
+      if (a.k === 'x') { ansBtns[i].classList.add('no'); aside(a.r); addSusp(3, 'answer', true); Hype.sfx('bad'); return; }
+    }
+    S.q = null;
+    if (q.guided) S.tut = null;
+    if (i >= 0 && !covered()) S.coach.answer = true;
     if (i >= 0) ansBtns.forEach((b, j) => b.classList.add(j === i ? 'picked' : 'dim'));
     later(() => stage.classList.remove('asking'), i >= 0 ? 260 : 0);
     if (i < 0) { S.log.push('🟥'); addSusp(14, 'answer', true); say('Hello?! It was a simple question.', 'angry'); Hype.sfx('bad'); }
@@ -673,13 +746,15 @@
       else { S.log.push('🟥'); addSusp(22, 'answer', true); say(a.r, 'angry'); Hype.sfx('bad'); }
     }
     scheduleBeat();
+    if (q.guided) { S.nextNoise = S.t + 1.8; S.nextBeat = S.t + 6.4; } // danach: erst ein Lärm-Moment allein, dann die nächste Frage
   }
   function scheduleBeat() { const p = S.t / DUR; S.nextBeat = S.t + rand(lerp(3.0, 1.5, p), lerp(4.6, 2.5, p)); }
 
   // ---------------- Husten ----------------
-  function startCoughReq() {
-    const p = S.t / DUR, w = lerp(28, 18, p), lo = rand(34, 62 - w / 2);
-    S.coughReq = { lo, hi: lo + w, left: 4.2 };
+  function startCoughReq(guided) {
+    const p = S.t / DUR, w = guided ? 34 : lerp(28, 18, p), lo = guided ? 40 : rand(34, 62 - w / 2);
+    S.coughReq = { lo, hi: lo + w, left: guided ? 12 : 4.2, guided: !!guided, fb: null };
+    if (guided) { S.tut = 'cough'; controls.classList.remove('solo'); }
     S.lastCough = S.t;
     coughBand.style.left = lo + '%'; coughBand.style.width = w + '%';
     coughGauge.classList.add('req'); btnCough.classList.add('req');
@@ -689,6 +764,8 @@
   }
   function endCoughReq(kind) {
     S.coughReq = null;
+    if (S.tut === 'cough') S.tut = null;
+    if (kind === 'good') S.coach.cough = true;
     coughGauge.classList.remove('req'); btnCough.classList.remove('req'); coughLbl.textContent = '🤧 Cough';
     const line = pick(COUGH_RES[kind]);
     S.log.push(kind === 'good' ? '🤧' : '😶');
@@ -697,7 +774,7 @@
     scheduleBeat();
   }
   function coughDown() {
-    if (!S || !S.running || S.coughing || S.coughLock) return;
+    if (!S || !S.running || S.coughing || S.coughLock || controls.classList.contains('solo')) return;
     S.coughing = true; S.coughFill = 0; S.coughSnd = 0;
     btnCough.classList.add('held');
   }
@@ -710,10 +787,13 @@
     S.coughing = false;
     const f = S.coughFill;
     if (S.coughReq) {
-      if (covered()) endCoughReq('muffled');
-      else if (f < S.coughReq.lo) endCoughReq('short');
-      else if (f > S.coughReq.hi) endCoughReq('long');
-      else endCoughReq('good');
+      const kind = covered() ? 'muffled' : f < S.coughReq.lo ? 'short' : f > S.coughReq.hi ? 'long' : 'good';
+      if (S.coughReq.guided && kind !== 'good') { // allererstes Husten: daneben = Hinweis + nochmal, ohne Strafe
+        S.coughReq.fb = kind === 'muffled' ? null : kind;
+        aside(pick(COUGH_RES[kind])); Hype.sfx('bad');
+        return;
+      }
+      endCoughReq(kind);
     } else if (f > 22 && S.t > S.coughCD && !covered()) {
       S.coughCD = S.t + 3;
       addSusp(3, 'cough', true);
@@ -722,11 +802,12 @@
   }
 
   // ---------------- Lärm-Events ----------------
-  function spawnEvent(p) {
-    let def; do { def = pick(EVENTS); } while (S.lastEv === def.id && Math.random() < 0.85);
+  // guided: die Übungs-Sirene der ersten Runde. Läuft, bis das Telefon einmal lange genug zugehalten wurde.
+  function spawnEvent(p, guided) {
+    let def = EVENTS[0]; if (!guided) do { def = pick(EVENTS); } while (S.lastEv === def.id && Math.random() < 0.85);
     S.lastEv = def.id;
-    const windup = lerp(1.0, 0.55, p), dur = rand(def.dur[0], def.dur[1]) * lerp(1, 1.3, p), total = windup + dur + 0.35;
-    S.events.push({ def, t: 0, windup, dur, total, loud: 0, leak: 0, commented: false, snd: makeEventSound(def.id, total, windup) });
+    const windup = guided ? 0.9 : lerp(1.0, 0.55, p), dur = guided ? 30 : rand(def.dur[0], def.dur[1]) * lerp(1, 1.3, p), total = windup + dur + 0.35;
+    S.events.push({ def, t: 0, windup, dur, total, loud: 0, leak: 0, commented: false, guided: !!guided, openT: 0, ended: false, snd: makeEventSound(def.id, total, windup) });
   }
   function envelope(ev) {
     const t = ev.t;
@@ -755,15 +836,29 @@
     }
 
     if (S.phase === 'call') {
+      // Geführte Schritte der ersten Runde: währenddessen kommt nichts anderes dazwischen.
+      if (S.tut) S.nextNoise = Math.max(S.nextNoise, t + 2.4);
+      if (S.tut === 'pre' && t >= 1.7) { S.tut = 'cover'; spawnEvent(0, true); }
+      else if (S.tut === 'cover' && !S.events.length) { S.tut = 'gap'; S.tutT = t; }
+      else if (S.tut === 'gap') {
+        if (cov) S.tutT = t;
+        else if (t - S.tutT > 0.7) { S.tut = 'answer'; askQuestion(TUT_Q, true); }
+      }
       if (t >= S.nextNoise && t < DUR - 1.5) {
         spawnEvent(p);
         S.nextNoise = t + lerp(5.4, 2.3, p) * rand(0.75, 1.25);
         if (p > 0.55 && Math.random() < 0.22) S.nextNoise = t + rand(0.6, 1.1); // Doppel-Event
       }
-      if (!S.q && !S.coughReq && t >= S.nextBeat && t < DUR - 3) {
-        S.beats++;
-        const wantCough = (S.susp > 28 && t - S.lastCough > 9 && Math.random() < 0.55) || (S.beats % 3 === 0 && t - S.lastCough > 6);
-        if (wantCough) startCoughReq(); else askQuestion();
+      if (!S.tut && !S.q && !S.coughReq && t >= S.nextBeat && t < DUR - 3) {
+        if (!S.coach.cough) { // Husten kommt erst, wenn der Chef zum ersten Mal misstrauisch wird (spätestens beim 3. Takt), und nur in einem ruhigen Moment
+          const want = t - S.lastCough > 6 && (S.susp > 12 || (S.beats + 1) % 3 === 0);
+          if (want && (S.events.length || cov)) S.nextBeat = t + 0.25;
+          else { S.beats++; if (want) startCoughReq(true); else askQuestion(); }
+        } else {
+          S.beats++;
+          const wantCough = (S.susp > 28 && t - S.lastCough > 9 && Math.random() < 0.55) || (S.beats % 3 === 0 && t - S.lastCough > 6);
+          if (wantCough) startCoughReq(); else askQuestion();
+        }
       }
       if ((t >= DUR && !S.q && !S.coughReq && !S.coughing) || t >= DUR + 5) { win(); return; }
     }
@@ -775,26 +870,40 @@
       if (!newest || ev.t < newest.t) newest = ev;
       if (ev.snd) try { ev.snd.gain.gain.setTargetAtTime(ev.loud * 0.24, AC.currentTime, 0.02); } catch (e) {}
       if (!cov) ev.leak += ev.loud * dt;
-      if (!ev.commented && ev.leak > 0.55) { ev.commented = true; S.log.push('📺'); bossLine(pick(ev.def.say)); shake(); Hype.vibrate(80); bump(); }
+      if (ev.guided && !ev.ended && ev.t > ev.windup) {
+        if (!cov) ev.openT += dt;
+        if (S.coach.cover || ev.openT > 8) { ev.ended = true; ev.dur = ev.t - ev.windup; ev.total = ev.t + 0.35; }
+      }
+      if (!ev.commented && ev.leak > 0.55) { ev.commented = true; if (!ev.guided) S.log.push('📺'); bossLine(pick(ev.def.say)); shake(); Hype.vibrate(80); bump(); }
     }
     for (let i = S.events.length - 1; i >= 0; i--) if (S.events[i].t >= S.events[i].total) { const e = S.events[i]; e.snd && e.snd.stop(); S.events.splice(i, 1); }
     loud = Math.min(1.2, loud);
     const leakRate = cov ? 0 : 17 * Math.pow(Math.min(loud, 1), 1.6);
-    if (leakRate > 0) addSusp(leakRate * dt, 'noise', false);
+    const free = S.tut === 'cover' && S.susp >= 18; // Übungs-Sirene: Balken zuckt sichtbar, mehr passiert nicht
+    if (leakRate > 0 && !free) addSusp(leakRate * dt, 'noise', false);
+    if (!S.coach.cover && cov && loud > 0.3) {
+      S.coverHold += dt;
+      if (S.coverHold >= 1.2) { S.coach.cover = true; pop('✓', true); Hype.sfx('good'); }
+    }
     stage.classList.toggle('leak', leakRate > 3);
 
     // Zuhalten bei Stille
     if (cov && loud < 0.12 && S.phase === 'call') {
       S.silenceT += dt;
-      if (S.silenceT > 1.1) {
+      if (S.silenceT > 0.35 && !S.coach.release) S.relShown = true;
+      const grace = !S.coach.release && S.silenceT < 4; // beim ersten Mal nur „let go“, noch keine Strafe
+      if (S.silenceT > 1.1 && !grace) {
         addSusp(7 * dt, 'silence', false);
         if (!S.silenceWarned) { S.silenceWarned = true; S.log.push('✋'); bossLine('Hello? … Hello?? Are you still there?'); bump(); }
       }
-    } else { S.silenceT = 0; if (!cov) S.silenceWarned = false; }
+    } else {
+      if (!cov && S.relShown) { S.relShown = false; S.coach.release = true; }
+      S.silenceT = 0; if (!cov) S.silenceWarned = false;
+    }
 
     // langsames Beruhigen
     if (leakRate < 0.5 && S.silenceT < 1.1) S.susp = Math.max(0, S.susp - 1.0 * dt);
-    if (S.phase === 'call') { S.suspInt += S.susp * dt; S.callT += dt; }
+    if (S.phase === 'call') { if (S.tut !== 'cover' && S.tut !== 'gap') S.suspInt += S.susp * dt; S.callT += dt; }
 
     // Frage-Timer
     if (S.q) {
@@ -813,6 +922,7 @@
     } else if (!S.coughReq) S.coughFill = Math.max(0, S.coughFill - 140 * dt);
 
     render(loud, newest, cov);
+    coach(loud, cov);
     if (S.susp >= 100) { bust(); return; }
     rafId = requestAnimationFrame(loop);
   }
@@ -831,6 +941,8 @@
     noiseGauge.classList.toggle('hot', !cov && loud > 0.6);
     btnCover.classList.toggle('urgent', !cov && loud > 0.25);
     coughFillEl.style.width = S.coughFill + '%';
+    const sweet = !!(S.guide && S.coughReq && S.coughing && S.coughFill >= S.coughReq.lo && S.coughFill <= S.coughReq.hi);
+    if (sweet !== sweetShown) { sweetShown = sweet; coughGauge.classList.toggle('sweet', sweet); if (S.coughReq) coughLbl.textContent = sweet ? 'let go!' : '🤧 Cough now!'; }
     const ct = Math.max(0, S.callT);
     callTime.textContent = Math.floor(ct / 60) + ':' + String(Math.floor(ct % 60)).padStart(2, '0');
     // Uhr: 7:58 Uhr + Anrufdauer
@@ -863,7 +975,8 @@
     shownEv = shownPhase = null; delete room.dataset.ev; delete room.dataset.phase;
     stage.classList.remove('asking', 'leak', 'live'); S.q = null;
     S.coughReq = null; S.coughing = false;
-    coughGauge.classList.remove('req'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('urgent');
+    coughGauge.classList.remove('req', 'sweet'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('urgent');
+    setHint(null); colCover.classList.remove('coach'); colCough.classList.remove('coach'); sweetShown = false;
     noiseFill.style.width = '0%';
     controls.classList.add('off');
   }
@@ -941,7 +1054,11 @@
     stage.className = ''; room.classList.remove('upd'); delete room.dataset.ev; delete room.dataset.phase;
     controls.classList.remove('off');
     asides.innerHTML = '';
-    coughGauge.classList.remove('req'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('held', 'urgent');
+    coughGauge.classList.remove('req', 'sweet'); btnCough.classList.remove('req', 'held'); btnCover.classList.remove('held', 'urgent');
+    hintKey = null; Hype.hint(null); sweetShown = false;
+    colCover.classList.remove('coach'); colCough.classList.remove('coach');
+    const guide = !!Hype.firstRun; // allererste Runde: geführt (siehe Coaching)
+    controls.classList.toggle('solo', guide);
     coughLbl.textContent = '🤧 Cough'; stars.textContent = '☆☆☆☆☆';
     updFill.setAttribute('width', 1);
     S = {
@@ -952,14 +1069,16 @@
       coughing: false, coughFill: 0, coughReq: null, coughLock: false, coughSnd: 0, coughCD: 0,
       silenceT: 0, silenceWarned: false,
       log: [],
+      guide, tut: guide ? 'pre' : null, tutT: 0, coverHold: 0, relShown: false,
+      coach: { cover: !guide, release: !guide, answer: !guide, cough: !guide },
     };
-    say('📞 Ringing…', 'phone'); playTuut();
+    say('📞 Calling in sick…', 'phone'); playTuut();
     later(() => {
       if (!S.running) return;
       S.phase = 'call'; stage.classList.add('live');
       say('Brandt. What is it? I’ve got a meeting in two.');
-    }, PICKUP * 1000);
-    later(() => askQuestion(FIRST_Q), 4300);
+    }, (guide ? 0.9 : PICKUP) * 1000);
+    if (!guide) later(() => askQuestion(FIRST_Q), 4300);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -973,8 +1092,10 @@
   holdBtn(btnCover, () => { coverPtr = true; }, () => { coverPtr = false; });
   holdBtn(btnCough, () => { coughPtr = true; coughDown(); }, () => { if (coughPtr) { coughPtr = false; if (!coughKey) coughUp(); } });
   ansBtns.forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); answer(+b.dataset.i); }));
+  addEventListener('pointerdown', (e) => setMode(e.pointerType === 'touch'), true);
   addEventListener('keydown', (e) => {
     if (!S || !S.running) return;
+    setMode(false);
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'm') { e.preventDefault(); coverKey = true; }
     else if ((k === 'h' || k === 'c') && !e.repeat) { coughKey = true; coughDown(); }
@@ -993,13 +1114,7 @@
     title: 'The GTA Flu',
     emoji: '🤒',
     date: 'Nov 19, 2026',
-    news: 'GTA 6 is out: after a 13-year wait, for $79.99, with a reported $3.79 billion in day-one sales. The internet has come down with the “GTA flu”: half of it is calling in sick.',
-    howto: [
-      '📞 Thursday, 7:58 a.m. You call your boss. The game is running. Loudly.',
-      '✋ <b>Cover the phone</b> (hold / Space) when the TV kicks off. But not during silence, or he goes “Hello??”',
-      '💬 Answer fast (tap / 1-2-3). Don’t oversell it.',
-      '🤧 If he gets suspicious: hold <b>Cough</b> (H) and let go in the green zone.',
-    ],
+    hook: 'GTA 6 is out after 13 years, and half the internet is calling in sick.',
     startLabel: 'Call in sick',
     onStart: start,
   });

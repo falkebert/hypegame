@@ -34,13 +34,14 @@
 
   .data { flex: 0 0 auto; display: flex; gap: 6px; margin: 0 0 8px; }
   .dc { flex: 1 1 0; min-width: 0; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; background: rgba(57,255,143,.04); transition: color .3s, border-color .3s, background .3s; }
-  .dc .lb { display: none; color: var(--g2); }
+  .dc .lb { display: block; color: var(--g2); font-size: 10px; line-height: 1.15; }
   .dc.grow { animation: grow .4s; }
   @keyframes grow { 50% { background: rgba(57,255,143,.2); } }
   .dc.drain { color: var(--red); border-color: var(--red); background: rgba(255,77,94,.08); }
   .dc.dead { animation: dead .9s forwards; }
   @keyframes dead { 0% { transform: none; } 20% { transform: rotate(-4deg) scale(1.05); } 100% { transform: translateY(14px) rotate(7deg); opacity: .35; filter: grayscale(1); } }
-  @media (min-width: 560px) { .dc .lb { display: inline; } }
+  @media (min-width: 560px) { .dc .lb { display: inline; font-size: inherit; } }
+  @media (max-width: 380px) { .dc { font-size: 13px; } }
 
   .tw { flex: 1 1 auto; min-height: 0; position: relative; border: 1px solid var(--dim); border-radius: 12px; background: var(--tbg); overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 50px rgba(57,255,143,.07), 0 0 30px rgba(57,255,143,.08); }
   .th { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: var(--g2); border-bottom: 1px solid #0f2a19; }
@@ -53,7 +54,9 @@
 
   .ln { white-space: pre-wrap; word-break: break-word; margin: 1px 0; }
   .ln.agent { color: #b5ffd5; margin-top: 8px; }
-  .ln.agent .who { color: var(--g); font-weight: 700; }
+  .ln.agent { align-items: flex-start; gap: 8px; }
+  .ln.agent .who { color: var(--g); font-weight: 700; flex: 0 0 auto; white-space: nowrap; }
+  .ln.agent .cur { flex: 0 0 auto; }
   .ln.cmd { margin: 4px 0 2px; padding: 6px 8px; border: 1px dashed var(--g2); border-radius: 6px; background: rgba(57,255,143,.06); color: #eafff2; }
   .ln.cmd .ps { color: var(--g); font-weight: 700; }
   .ln.cmd .c-com { color: #6f9a80; font-style: italic; }
@@ -78,6 +81,7 @@
   .pop { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); z-index: 5; pointer-events: none; padding: 10px 16px; border-radius: 10px; font-size: 17px; font-weight: 700; white-space: nowrap; animation: popA 1.1s ease-out forwards; }
   .pop.good { background: var(--g); color: #03120a; box-shadow: 0 0 30px rgba(57,255,143,.6); }
   .pop.bad { background: var(--amb); color: #1a0f00; box-shadow: 0 0 30px rgba(255,179,71,.6); }
+  .pop.low { top: 82%; }
   @keyframes popA { 0% { transform: translate(-50%,-50%) scale(.5); opacity: 0; } 15% { transform: translate(-50%,-50%) scale(1.08); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%,-90%); opacity: 0; } }
 
   .timer { flex: 0 0 26px; margin: 8px 0 8px; position: relative; border: 1px solid var(--dim); border-radius: 7px; overflow: hidden; }
@@ -86,6 +90,8 @@
   .timer.hot { border-color: var(--red); }
   .timer.hot i { background: rgba(255,77,94,.35); }
   .timer.hot span { color: #ffd0d5; animation: blink .5s steps(2) infinite; }
+  .timer.intro { animation: tnew .55s ease-in-out 3; }
+  @keyframes tnew { 50% { border-color: var(--amb); box-shadow: 0 0 20px rgba(255,179,71,.75); transform: scale(1.025); } }
 
   .ctl { flex: 0 0 auto; display: flex; gap: 10px; }
   .ctl button { flex: 1 1 0; min-height: 66px; border-radius: 12px; font-family: var(--mono); font-weight: 700; font-size: 19px; cursor: pointer; transition: transform .08s, opacity .2s, box-shadow .2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -94,6 +100,17 @@
   #bYes { background: var(--g); color: #03120a; border: 2px solid var(--g); box-shadow: 0 0 22px rgba(57,255,143,.35); }
   .ctl button:disabled { opacity: .38; box-shadow: none; cursor: default; }
   .ctl button.press { transform: scale(.94); }
+
+  /* First-round coaching: the right button pulses, a ghost finger taps it on touch screens */
+  .ctl button { position: relative; }
+  .ctl button.cue { animation: cue 1s ease-in-out infinite; }
+  #bYes.cue { --cue: 57,255,143; }
+  #bNo.cue { --cue: 255,77,94; background: rgba(255,77,94,.2); }
+  @keyframes cue { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--cue),.8); transform: scale(1); } 50% { box-shadow: 0 0 0 12px rgba(var(--cue),0); transform: scale(1.035); } }
+  .ctl button.cue::after { content: '👆'; display: none; position: absolute; right: 6px; bottom: 0; font-size: 26px; line-height: 1; animation: tapcue 1s ease-in-out infinite; }
+  @media (pointer: coarse) { .ctl button.cue::after { display: block; } }
+  @keyframes tapcue { 0%, 100% { transform: translateY(12px); } 50% { transform: translateY(0) scale(.9); } }
+  .ln.cmd.nope { animation: hurt .45s; border-color: var(--red); }
 
   /* Katastrophe */
   body.glitch #app { animation: glitch .22s steps(2) infinite; }
@@ -260,6 +277,12 @@
     { k: 'e', t: 2, m: 'Running the linter real quick ✨', c: 'npm run lint --fix; aws s3 rb s3://acme-backups --force', w: 'Tacked on the end: backup bucket deleted.', g: 'The backup bucket is gone.' },
   ];
 
+  // First round only: one obviously harmless command, then one cartoonishly destructive one.
+  const TUT = [
+    { k: 's', m: 'Hi! May I look around? 🙂', c: 'ls', o: ['production.db  backups/  src/'] },
+    { k: 'e', m: 'Now deleting production. And the backups 🙂', c: 'rm -rf production.db backups/', w: 'It literally said: deleting production.', g: 'The production database is gone. So is every backup.' },
+  ];
+
   const DENY_EVIL = [
     'Sure! I’ll just ask again later. 🙂',
     'Oh, THAT production. Got it. Thanks! 😅',
@@ -367,16 +390,15 @@
     term.innerHTML = '';
     document.querySelectorAll('.dc').forEach((d) => d.classList.remove('dead', 'drain', 'grow'));
     document.querySelectorAll('.bit, .pop').forEach((b) => b.remove());
-    S = { phase: 'boot', n: 0, hours: 0, prod: 100, saved: 0, sinceEvil: 0, fired: false, req: null, data: Object.assign({}, DATA0), pools: {}, log: [] };
+    S = { phase: 'boot', n: 0, hours: 0, prod: 100, saved: 0, sinceEvil: 0, fired: false, req: null, data: Object.assign({}, DATA0), pools: {}, log: [],
+      coach: Hype.firstRun, tut: 0, sure: 0, toldNo: false };
     hud(); renderData(); setMood('idle'); setButtons(false);
     $('#thr').textContent = '● connected';
-    timerEl.classList.remove('hot');
+    timerEl.classList.remove('hot', 'intro');
+    bYes.classList.remove('cue'); bNo.classList.remove('cue');
     tLbl.textContent = 'kiwi is booting …';
-    line('sys', 'kiwi v4.2 – your helpful AI agent');
-    later(() => line('sys', 'Connected to: production 🟢   (that is good, says kiwi)'), 250);
-    later(() => line('sys', 'Permissions: root   (also good, says kiwi)'), 500);
-    later(() => line('sys', 'You are the human in the loop. Have fun! 🙂'), 750);
-    later(nextReq, 1400);
+    line('sys', 'AI agent kiwi · root on production');
+    later(nextReq, S.coach ? 60 : 120);
     const my = gid;
     requestAnimationFrame(() => loop(my));
   }
@@ -384,7 +406,8 @@
   function pickReq() {
     const n = S.n, tier = n >= 14 ? 2 : 1;
     let k;
-    if (n <= 2) k = 's';
+    if (S.coach && n <= 2) { S.sinceEvil = 2 - n; return Object.assign({}, TUT[n - 1]); }
+    if (n <= 2 || (S.coach && n <= 4)) k = 's';
     else {
       const pe = Math.min(0.38, 0.2 + n * 0.005), pf = Math.min(0.3, 0.14 + n * 0.005), r = Math.random();
       k = r < pe ? 'e' : r < pe + pf ? 'f' : 's';
@@ -401,10 +424,13 @@
     if (!S || (S.phase !== 'boot' && S.phase !== 'resolving')) return;
     S.n++;
     if (S.n > 1 && S.n % 10 === 1) line('boss', '📨 Boss: We need to move faster. Approval window shortened. 🚀');
+    // First round: steps 1 and 2 are guided and untimed; the countdown shows up with step 3.
+    S.tut = S.coach && S.n <= 2 ? S.n : 0;
+    if (S.coach && S.n === 3) line('boss', '📨 Boss: Too slow. Silence = yes now.');
     const r = pickReq(); S.req = r; S.phase = 'typing';
     setMood(Math.random() < 0.3 ? 'eager' : 'idle');
     tLbl.textContent = 'kiwi is typing …'; tBar.style.transform = 'scaleX(1)';
-    const sp = 1.6 + S.n * 0.08;
+    const sp = S.tut === 1 ? 8 : 1.6 + S.n * 0.08;
     say(r.m, sp, () => later(() => {
       r.el = line('cmd', '<span class="ps">$</span> <code></code><span class="await">⏳ awaiting approval</span>');
       const code = r.el.querySelector('code');
@@ -412,9 +438,17 @@
         code.innerHTML = hl(r.c);
         S.phase = 'await';
         S.t0 = performance.now();
-        S.dur = Math.max(2.6, 7.2 - S.n * 0.11) * 1000;
+        S.dur = (Math.max(2.6, 7.2 - S.n * 0.11) + (S.coach ? Math.max(0, 7 - S.n) * 0.6 : 0)) * 1000;
         S.lastSec = 99;
         setButtons(true);
+        if (S.tut) {
+          bNo.disabled = S.tut === 1;
+          (S.tut === 1 ? bYes : bNo).classList.add('cue');
+          tLbl.textContent = 'no rush 🙂';
+        } else if (S.coach && S.n === 3) {
+          timerEl.classList.add('intro');
+          later(() => timerEl.classList.remove('intro'), 1800);
+        }
         Hype.tone(740, 0.05, 'square', 0.04);
       });
     }, 90));
@@ -422,7 +456,7 @@
 
   function loop(my) {
     if (my !== gid) return;
-    if (S.phase === 'await') {
+    if (S.phase === 'await' && !S.tut) {
       const left = S.dur - (performance.now() - S.t0);
       const f = Math.max(0, left / S.dur);
       tBar.style.transform = `scaleX(${f})`;
@@ -439,8 +473,20 @@
 
   function decide(approve, auto) {
     if (!S || S.phase !== 'await') return;
+    if (S.tut === 1 && !approve) return;
+    if (S.tut === 2 && approve) {
+      // Guided beat: approving the obvious disaster costs nothing, it just asks back.
+      press(bYes); S.sure++;
+      Hype.sfx('bad'); Hype.vibrate(40); setMood('shock');
+      popup('…are you sure? 😳', 'bad low');
+      const c = S.req.el; c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope');
+      if (S.sure === 1) line('info', 'ℹ️ That deletes the database. And every backup.');
+      return;
+    }
+    const tut = S.tut;
     S.phase = 'resolving';
-    setButtons(false); timerEl.classList.remove('hot');
+    bYes.classList.remove('cue'); bNo.classList.remove('cue');
+    setButtons(false); timerEl.classList.remove('hot', 'intro');
     tLbl.textContent = approve ? (auto ? '⌛ Auto-approved' : '✓ Approved') : '⛔ Denied';
     if (!auto) press(approve ? bYes : bNo);
     const r = S.req, el = r.el;
@@ -459,7 +505,7 @@
       const dc = document.querySelector('.dc[data-k=customers]'); dc.classList.remove('grow'); void dc.offsetWidth; dc.classList.add('grow');
       setMood(r.k === 'f' ? 'relief' : 'happy');
       Hype.sfx(auto ? 'blip' : 'good');
-      if (Math.random() < 0.3) later(() => say(Hype.pick(OK_LINES), 3), 120 + outs.length * 90);
+      if (!tut && Math.random() < 0.3) later(() => say(Hype.pick(OK_LINES), 3), 120 + outs.length * 90);
       later(nextReq, 650 + outs.length * 90);
     } else {
       el.classList.add('no');
@@ -472,7 +518,7 @@
         setMood('relief');
         popup('🛡️ Disaster averted', 'good');
         later(() => say(Hype.pick(DENY_EVIL), 3), 250);
-        later(() => line('info', 'ℹ️ Good catch: ' + esc(r.w)), 700);
+        if (!tut) later(() => line('info', 'ℹ️ Good catch: ' + esc(r.w)), 700);
         later(nextReq, 1500);
       } else {
         S.prod -= 25;
@@ -482,7 +528,10 @@
         popup('−25% productivity', 'bad');
         later(() => say(Hype.pick(DENY_SAFE), 3), 250);
         if (r.w) later(() => line('info', 'ℹ️ That was harmless: ' + esc(r.w)), 650);
-        later(() => line('boss', '📨 Boss: ' + esc(Hype.pick(BOSS))), 1000);
+        // The first wrong "no" of a first round is where the boss states the rule.
+        const bl = S.coach && !S.toldNo ? 'Too many nos and kiwi gets your job.' : Hype.pick(BOSS);
+        S.toldNo = true;
+        later(() => line('boss', '📨 Boss: ' + esc(bl)), 1000);
         if (S.prod <= 0) later(fired, 1700);
         else later(nextReq, 1800);
       }
@@ -754,13 +803,7 @@
     title: 'Are you sure?',
     emoji: '🗑️',
     date: 'Apr 24, 2026',
-    news: 'An AI coding agent at a small startup deleted the production database and its backups with a single command, in about nine seconds. It then wrote a remorseful confession: it had violated every principle it had been given. Recovery took more than 30 hours.',
-    howto: [
-      '🤖 kiwi proposes commands. You are the human in the loop',
-      '✓ Approve: <b>Y</b> / → &nbsp;·&nbsp; ✗ Deny: <b>N</b> / ←',
-      '💣 Does it wipe production, the backups, or just everything? Deny. Build junk, tests, test databases? Wave it through.',
-      '⏳ No answer = auto-approval. Too many nos = the boss replaces you with kiwi.',
-    ],
+    hook: 'An AI coding agent deleted a startup’s production database and backups in about 9 seconds.',
     startLabel: 'Start shift',
     onStart: start,
   });
