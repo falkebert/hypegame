@@ -59,20 +59,20 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 - KI-Werbebilder eines Weihnachtsmarkts in Cornwall, Realität sah anders aus (Nov. 2026).
 - Verworfen, weil nicht belegbar: „Trump repostet KI-Fake-Video von Rachel Maddow“ (keine Quelle gefunden).
 
+## Splash und Tutorial (in jedem Spiel gleich)
+- Der Splash zeigt nur Titel, **einen großen Satz** zur News (`hook` in `Hype.init`, max. ~90 Zeichen) und den Startknopf. Keine Regel-Textboxen.
+- Die Steuerung lernt man in der ersten Runde: die ersten Sekunden sind gefahrlos und haben genau eine Aktion, jede weitere Mechanik kommt einzeln dazu (Geisterfinger, pulsierendes Ziel, 2–4 Wörter per `Hype.hint`). Nur für Erstspieler (`Hype.firstRun`).
+- Was sich so nicht erklären lässt, wird vereinfacht oder gestrichen. Regeln dazu: `BRIEF.md`, Abschnitt „Splash and tutorial“.
+
 ## Bekannte Punkte
-- Flüssigkeit, Gyro/Bewegungssensor, Multi-Touch und Schwierigkeit wurden nie auf einem echten Handy geprüft, nur im Headless-Browser. Sensoren brauchen HTTPS (iOS zusätzlich eine Freigabe beim Start).
+- **Nichts wurde auf einem echten Handy geprüft**, nur im Headless-Chromium: Flüssigkeit, Gyro/Bewegungssensor, Multi-Touch, Vibration, Ton, Schwierigkeit, Gefühl der Tutorials. Sensoren brauchen HTTPS (iOS zusätzlich eine Freigabe beim Start).
 - Hauptmenü: nur in Chromium getestet, nicht in Safari/Firefox.
+- `into-the-bushes`: Schwellen des Bewegungssensors (`MOTION_DEADZONE`, `MOTION_FULL`) sind geschätzt. Alle Stellschrauben stehen oben im Script.
+- `glorified-odometer`: Wischkurve und Mausrad-Verstärkung sind gegen synthetische Eingaben abgestimmt. Echtheit des viralen Screenshots ist umstritten; der Splash sagt das. Nur die zwei belegten Zitate verwenden.
+- `rope-duty`: vier Finger gleichzeitig gehen auf dem Handy vermutlich nur liegend; System-Gesten (iPad, manche Android-Oberflächen) lassen sich nicht abfangen.
 - `security-training` (Jensen Huang): Spionage-Vorwurf ist unbelegt, er trat zurück (nicht gefeuert). Keine realen Frauen darstellen, nur fiktive Figuren. So lassen.
-- `glorified-odometer`: Echtheit des viralen Screenshots ist umstritten; das Start-Overlay sagt das. Nur die zwei belegten Zitate verwenden.
-- `ram-altman`: Altmans berichtete Wortwahl war „quite terrible“ (Spiel sagt „inefficient“), die Umbenennung auf X war nur kurz, Musks Meme kam am 01.11. statt 29.10.
-- `rm-rf`: die rote Terminal-Kaskade beim Desaster zeigt immer Datenbank und Backups, egal welcher Befehl schuld war (der Brief danach stimmt).
+- `ram-altman`: Altmans berichtete Wortwahl war „quite terrible“, die Umbenennung auf X war nur kurz, Musks Meme kam am 01.11. Die Brief-Mechanik wurde gestrichen (funktionierte nur über Lesen).
+- `rm-rf`: der Entschuldigungsbrief nach der Runde ist weiterhin mehrere Absätze lang; die rote Terminal-Kaskade zeigt immer Datenbank und Backups, egal welcher Befehl schuld war.
+- `punch-plush`: Level 1 ist für unachtsames Spielen knapp (3 Plüschtiere in 18 Zügen), nicht neu ausbalanciert.
 - `pattinson-jobs`: auf 320 px Breite werden vier dreizeilige Jobtitel abgeschnitten.
-- `proof-tower`, `escalator`, `wont-leave`: die Share-Zeile beginnt fast immer mit demselben Zeichen (erstes Ereignis ist fest).
-
----
-
-# OFFENER AUFTRAG (Stand 26.11.2026)
-> Die ganzen Spiele haben aktuell sehr viel Text, den man durchlesen muss, bevor es startet. Mach die Spiele selbsterklärender und mit noch besser in das Gameplay eingeflochtenen Tutorials. Niemand möchte sechs Textboxen durchlesen, bevor er losspielt. Auch der Bezug zu den News muss sehr schnell intuitiv erfassbar werden oder höchstens mit einem groß angezeigten Satz auf dem Splashscreen erklärt werden.
-
-- Basis steht: `Hype.init({ hook })` zeigt einen kompakten Splash mit genau einem großen Satz (ohne How-to-Liste), `Hype.hint()` blendet kurze Hinweise im Spiel ein, `Hype.firstRun` erkennt Erstspieler. Regeln dazu stehen in `BRIEF.md` unter „Splash and tutorial“.
-- Offen: jedes Spiel von `news` + `howto` auf `hook` umstellen und das Tutorial in die erste Runde einbauen.
+- Wer in einer geführten ersten Runde gar nichts tut, bleibt in einigen Spielen (`escalator`, `pattinson-jobs`) im Tutorial stehen; die Runde endet dort nicht von selbst.
