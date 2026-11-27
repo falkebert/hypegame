@@ -832,16 +832,16 @@ function drawPanel(t) {
   ctx.strokeStyle = '#e3bd62'; ctx.lineWidth = 1.5;
   for (let i = 0; i < 16; i++) { const x = 20 + i * 11.5; ctx.beginPath(); ctx.moveTo(x, 214 + (i % 3) * 3); ctx.lineTo(x + 8, 206 + (i % 2) * 5); ctx.stroke(); }
   ctx.restore();
-  // Namensschild im Stroh (links unten, wo weder Sprechblase noch Popups hinkommen)
+  drawPunch(t);
+  // Namensschild steckt vorne links im Stroh (dort kommen weder Sprechblase noch Popups hin)
   ctx.strokeStyle = '#cfab80'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(54, 200); ctx.lineTo(54, 218); ctx.stroke();
-  ctx.save(); ctx.translate(54, 190); ctx.rotate(-0.06);
+  ctx.beginPath(); ctx.moveTo(46, 202); ctx.lineTo(46, 220); ctx.stroke();
+  ctx.save(); ctx.translate(46, 194); ctx.rotate(-0.06);
   ctx.fillStyle = '#f3e2cc'; rr(ctx, -34, -13, 68, 26, 8); ctx.fill();
   ctx.strokeStyle = '#cfab80'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#8a5a38'; ctx.font = `800 14px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('PUNCH', 0, 1);
   ctx.restore();
-  drawPunch(t);
   // Info rechts
   const x0 = 214;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';

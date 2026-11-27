@@ -39,10 +39,10 @@ window.HYPE_GAMES = [
     chips:['Touch','Gyro','Keyboard','Mouse'] },
 
   { slug:'glorified-odometer', title:'Glorified Odometer', topic:'Claude', date:'Nov 17, 2026', sort:'2026-11-17',
-    tagline:'Scroll to 100,000. Every number. Land on it exactly. The user is reading along.',
-    genre:'Scroll speedrun', emoji:'🔢', colors:['#0c0c10','#2a2118','#ffb347'],
-    newsQuery:'Claude count to 100,000 glorified odometer someday I\'ll be autonomous',
-    chips:['Touch','Scroll wheel','Keyboard'] },
+    tagline:'Scroll to 100,000. Every number. Land on it exactly.',
+    genre:'Scroll speedrun', emoji:'🔢', colors:['#0b0a09','#3a2c14','#ffb224'],
+    newsQuery:'Claude count to 100,000 glorified odometer screenshot',
+    chips:['Touch','Mouse wheel','Keyboard'] },
 
   { slug:'pattinson-jobs', title:'He Takes Every Job', topic:'Pattinson', date:'Nov 16, 2026', sort:'2026-11-16',
     tagline:'Grab the job offers before the Brit with the hair and his clones sign every last one.',
