@@ -75,4 +75,4 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 - `rm-rf`: der Entschuldigungsbrief nach der Runde ist weiterhin mehrere Absätze lang; die rote Terminal-Kaskade zeigt immer Datenbank und Backups, egal welcher Befehl schuld war.
 - `punch-plush`: Level 1 ist für unachtsames Spielen knapp (3 Plüschtiere in 18 Zügen), nicht neu ausbalanciert.
 - `pattinson-jobs`: auf 320 px Breite werden vier dreizeilige Jobtitel abgeschnitten.
-- Wer in einer geführten ersten Runde gar nichts tut, bleibt in einigen Spielen (`escalator`, `pattinson-jobs`) im Tutorial stehen; die Runde endet dort nicht von selbst.
+- Wer in einer geführten ersten Runde gar nichts tut, bleibt in einigen Spielen (`escalator`, `pattinson-jobs`, `proof-tower`) im Tutorial stehen; die Runde endet dort nicht von selbst.

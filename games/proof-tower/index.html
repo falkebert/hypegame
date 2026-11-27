@@ -26,7 +26,6 @@ const hudPage = document.getElementById('hudPage');
 const rnd = Hype.rand, pick = Hype.pick, clamp = Hype.clamp;
 
 const TOTAL = 250000, PX2PAGE = 0.6;
-const TRAIN_DY = 45; // the practice Reviewer 2 hovers this far above the page you last stood on: inside your jump arc
 const G = 1500, JUMP = -730, LEMMA_JUMP = -1080, BOOST_V = -1150, MAXV = 340;
 const CHALK = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
 const SERIF = "Georgia,'Times New Roman',serif";
@@ -177,7 +176,8 @@ function clampX(x, w) { return clamp(x, w / 2 + 8, W - w / 2 - 8); }
 // ---------- First round only: the tutorial is the level ----------
 // A fixed opening course instead of rules on the splash. Each thing shows up alone, where the
 // obvious move is the right one: one step left, one step right, a Lemma you cannot avoid,
-// a coffee you land on, later a draft with a solid page underneath, a harmless Reviewer 2, one short hype tweet.
+// a coffee you land on, then a draft with a solid page underneath, then a harmless Reviewer 2 standing on the
+// only page up (you come down on him), and last one short hype tweet.
 function makeTut() {
   return {
     ctrl: true, stand: 0, L: null, R: null,
@@ -193,7 +193,7 @@ function makeTut() {
       { dy: 112, x: 170, w: 60, tag: 'mug' },        // the only way up: coffee on it
     ],
     phase: 'course', mug: null, base: null, draft: null, safeUntil: Infinity, netT: 0, jokeSaid: false, draftSaid: false,
-    revAt: Infinity, rev: 0, revLeft: 2, revFoe: null, revWait: 0, bumpCd: 0,
+    rev: 0, revFoe: null, stage: null, revHint: false, warned: false, bumpCd: 0,
     tweetAt: Infinity, tweetOn: false, tweetTaught: false,
   };
 }
@@ -206,9 +206,11 @@ function spawnRow() {
     if (p.boost <= 0 && (m.item.taken || p.y < m.y - 260)) {
       const side = pick([-1, 1]);
       // the next page is only reachable from the draft; a used-up draft is replaced when you land back on the base
-      tut.rows.push({ dy: 95, x: 200, w: 130, tag: 'base' }, { dy: 95, x: 200, w: 76, type: 'crumple', tag: 'draft' }, { dy: 105, x: 200 + side * 105, w: 84 });
+      tut.rows.push({ dy: 95, x: 200, w: 130, tag: 'base' }, { dy: 95, x: 200, w: 76, type: 'crumple', tag: 'draft' }, { dy: 105, x: 200 + side * 105, w: 84 },
+        { dy: 95, x: 200 - side * 20, w: 80 }, { dy: 95, x: 200 + side * 70, w: 80 },
+        // Reviewer 2, first time: he stands on the one wide page that leads up
+        { dy: 100, x: 200, w: 240, tag: 'stage' }, { dy: 105, x: 200 - side * 90, w: 84 });
       tut.phase = 'free';
-      tut.safeUntil = -s.nextY + 190 + 150; tut.revAt = -s.nextY + 190 + 320;
     }
   }
   if (tut && tut.rows.length) {
@@ -218,7 +220,8 @@ function spawnRow() {
     if (r.tag === 'L') tut.L = pl; else if (r.tag === 'R') tut.R = pl;
     else if (r.tag === 'mug') { pl.item = { off: 0, taken: false, r: 34 }; tut.mug = pl; tut.phase = 'coffee'; }
     else if (r.tag === 'base') tut.base = pl; else if (r.tag === 'draft') tut.draft = pl;
-    s.lastType = pl.type; s.plats.push(pl);
+    else if (r.tag === 'stage') { pl.rot = 0; tut.stage = pl; tut.revFoe = makeTrainer(pl); tut.rev = 1; tut.safeUntil = -pl.y + 160; }
+    s.lastType = pl.type; s.lastX = pl.x; s.plats.push(pl);
     return;
   }
   const plain = !!tut && tut.phase !== 'free'; // nothing new while a first is still being staged
@@ -237,7 +240,10 @@ function spawnRow() {
   s.lastType = type;
   const pl = makePlat(type, 0, y);
   pl.x = clampX(rnd(0, W), pl.w);
-  if (plain) { s.plats.push(pl); return; }
+  if (plain) { // first round, between two firsts: plain pages, never a long sideways leap
+    pl.x = clampX(s.lastX + pick([-1, 1]) * rnd(60, 170), pl.w); s.lastX = pl.x;
+    s.plats.push(pl); return;
+  }
   if (type === 'norm' && -y > 900 && Math.random() < 0.035) pl.item = { off: rnd(-pl.w / 2 + 12, pl.w / 2 - 12), taken: false };
   s.plats.push(pl);
   if (Math.random() < 0.1 + 0.22 * d) { // Zusatzseite daneben (oft ein Entwurf)
@@ -255,7 +261,7 @@ function start() {
     run: runId, t: 0, last: performance.now(), over: false, ended: false, won: false,
     p: { x: W / 2, y: 0, baseY: 0, prevY: 0, vx: 0, vy: JUMP, face: 1, squash: 0, boost: 0, knocked: false, spin: 0, trail: 0 },
     camY: -H + 140, plats: [], foes: [], parts: [], pops: [],
-    nextY: 0, lastType: 'norm', bestH: 0, bonus: 0,
+    nextY: 0, lastType: 'norm', lastX: W / 2, bestH: 0, bonus: 0,
     revT: 3, tweetT: 6, inverted: 0, shake: 0, flash: 0,
     mile: 0, banner: null, death: 'fall', killer: '', stomps: 0, coffees: 0, hudPages: -1, log: [],
     ai: { say: null, sayT: 0, age: 0, next: 9, x: W / 2, y: 86 },
@@ -264,7 +270,7 @@ function start() {
   touchedOnce = false;
   state.plats.push(makePlat('title', W / 2, 0));
   while (state.nextY > state.camY - 300) spawnRow();
-  showBanner('Page 1', 'Only 249,999 to go.');
+  showBanner('Page 1', 'Only 249,999 to go.', state.tut ? 180 : 210); // first round: clear of the guide pages
   aiSay('Trust me.', 2.6);
   raf = requestAnimationFrame(loop);
 }
@@ -274,7 +280,7 @@ function aiSay(text, dur = 2.8) {
   const a = state.ai; a.say = text; a.sayT = dur; a.age = 0;
   Hype.tone(1300, 0.03, 'square', 0.02);
 }
-function showBanner(title, sub) { state.banner = { title, sub, t: 0, life: 2.4 }; }
+function showBanner(title, sub, y = 210) { state.banner = { title, sub, y, t: 0, life: 2.4 }; }
 function pop(x, y, text, color = '#ffd43b', size = 17) { state.pops.push({ x, y, text, color, size, t: 0, life: 1.1 }); }
 function burst(x, y, n, kind, color) {
   for (let i = 0; i < n; i++) {
@@ -288,7 +294,7 @@ function burst(x, y, n, kind, color) {
 }
 
 // ---------- Gegner ----------
-function spawnRev(train) {
+function spawnRev() {
   const s = state, d = diffAt(-s.bestH);
   const text = pick(REVIEWS);
   ctx.font = `italic 700 16px ${SERIF}`;
@@ -296,13 +302,18 @@ function spawnRev(train) {
   ctx.font = `800 14px ${SANS}`;
   const w = Math.max(tw, ctx.measureText('Reviewer 2').width) + 24, h = 50;
   const side = pick([-1, 1]);
-  const f = {
+  s.foes.push({
     kind: 'rev', text, w, h, x: side < 0 ? -w / 2 - 10 : W + w / 2 + 10, y: s.camY + rnd(110, H * 0.5),
     vx: -side * rnd(55, 95) * (1 + 0.6 * d), t: rnd(0, 6), rot: rnd(-0.08, 0.08), dead: false, vy: 0, vr: 0,
-  };
-  // first round: a slow practice reviewer that hovers at stomping height and cannot end the run
-  if (train) { f.train = true; f.y = s.p.baseY - TRAIN_DY; f.vx = -side * 60; f.x = side < 0 ? -w / 2 + 6 : W + w / 2 - 6; }
-  s.foes.push(f);
+  });
+}
+// first round: a practice Reviewer 2 that stands on a page, shuffles toward you and cannot end the run
+function makeTrainer(pl) {
+  const text = 'Minor revision.';
+  ctx.font = `italic 700 16px ${SERIF}`;
+  const w = ctx.measureText(text).width + 24, h = 50;
+  const f = { kind: 'rev', train: true, text, w, h, x: pl.x, y: pl.y - h / 2 - 2, vx: 0, t: 0, rot: 0, dead: false, vy: 0, vr: 0 };
+  state.foes.push(f);
   return f;
 }
 function spawnTweet() {
@@ -344,7 +355,7 @@ function land(pl) {
       else if (tut.R && pl.y <= tut.R.y) tut.ctrl = false;
     }
     if (pl.type === 'crumple' && !tut.draftSaid) { tut.draftSaid = true; pop(pl.x, pl.y - 34, 'Draft: holds once', '#ffd43b'); }
-    if (pl === tut.base && tut.draft.broken) { tut.draft = makePlat('crumple', pl.x, pl.y - 95, 76); s.plats.push(tut.draft); }
+    if (pl === tut.base && tut.draft && tut.draft.broken) { tut.draft = makePlat('crumple', pl.x, pl.y - 95, 76); s.plats.push(tut.draft); }
   }
 }
 function stomp(f) {
@@ -360,7 +371,6 @@ function stomp(f) {
 // practice reviewer, touched from the side or below: shows the danger, costs nothing
 function bump(f) {
   const s = state, p = s.p, tut = s.tut;
-  if (tut.bumpCd > 0) return;
   tut.bumpCd = 0.9; tut.netT = Math.max(tut.netT, 3);
   p.vy = 260; p.vx = (p.x < f.x ? -1 : 1) * 170;
   s.shake = 7; s.flash = 0.18;
@@ -382,18 +392,18 @@ function tutUpdate(dt) {
   const s = state, tut = s.tut, p = s.p;
   tut.bumpCd = Math.max(0, tut.bumpCd - dt);
   tut.netT = Math.max(0, tut.netT - dt);
-  // Reviewer 2: up to two practice rounds, until one has been stomped
-  if (tut.rev === 0 && s.bestH > tut.revAt && p.boost <= 0) tut.rev = 1;
+  // Reviewer 2 practice: he shuffles toward you on his page; over once he is stomped or left behind
   if (tut.rev === 1) {
-    const f = tut.revFoe;
-    if (!f) {
-      tut.revWait -= dt;
-      if (tut.revWait <= 0 && p.boost <= 0 && !s.over) { tut.revFoe = spawnRev(true); Hype.hint('🥾 jump on it', { ms: 0 }); }
-    } else if (f.dead || !s.foes.includes(f)) {
-      tut.revFoe = null; Hype.hint(null);
-      if (f.stomped || --tut.revLeft <= 0) { tut.rev = 2; s.revT = rnd(6, 8); tut.tweetAt = s.t + 4; }
-      else tut.revWait = 2.5;
-    } else f.y += (p.baseY - TRAIN_DY - f.y) * Math.min(1, dt * 4);
+    const f = tut.revFoe, pl = tut.stage;
+    if (!tut.revHint && !f.dead && pl.y - s.camY > 90) { tut.revHint = true; Hype.hint('🥾 jump on it', { ms: 0 }); }
+    if (!f.dead) {
+      const lim = Math.max(0, pl.w / 2 - f.w / 2);
+      f.vx = Math.abs(p.y - pl.y) < 260 ? clamp((clamp(p.x, pl.x - lim, pl.x + lim) - f.x) * 4, -45, 45) : 0;
+    }
+    if (f.dead || p.baseY < pl.y - 150) {
+      if (!f.dead) f.vx = 0;
+      tut.rev = 2; Hype.hint(null); s.revT = rnd(6, 8); tut.tweetAt = s.t + 4;
+    }
   }
   // hype tweets: the first one comes alone
   if (tut.rev === 2 && !tut.tweetOn && s.t > tut.tweetAt) { tut.tweetOn = true; s.tweetT = 0; s.revT = Math.max(s.revT, 6); }
@@ -496,7 +506,7 @@ function update(dt) {
     f.t += dt;
     if (f.dead) { f.vy += G * 0.8 * dt; f.y += f.vy * dt; f.rot += f.vr * dt; f.x += f.vx * 0.3 * dt; continue; }
     f.x += f.vx * dt;
-    const fy = f.y + Math.sin(f.t * 2.2) * 6;
+    const fy = f.train ? f.y : f.y + Math.sin(f.t * 2.2) * 6;
     f.cy = fy;
     if (p.knocked || s.over) continue;
     const l = f.x - f.w / 2, r = f.x + f.w / 2, t = fy - f.h / 2, b = fy + f.h / 2;
@@ -504,7 +514,9 @@ function update(dt) {
       if (f.kind === 'rev') {
         if (p.boost > 0) { f.dead = true; f.vy = -200; f.vr = rnd(-6, 6); f.vx *= 3; pop(f.x, fy, 'Out-caffeinated!', '#ffd43b'); Hype.sfx('coin'); }
         else if (p.vy > 0 && p.prevY <= t + 12) stomp(f);
-        else if (f.train) bump(f);
+        else if (tut && tut.bumpCd > 0) { /* just bumped: let the player get clear */ }
+        else if (f.train) { if (p.vy >= 0) bump(f); } // from below you pass through him, like through a page
+        else if (tut && !tut.warned) { tut.warned = true; bump(f); Hype.hint('🥾 only from above', { ms: 2200 }); } // first round: one free warning
         else hit(f);
       } else tweetHit(f);
     }
@@ -665,7 +677,7 @@ function drawPlat(pl, camY, t) {
   if (pl.type === 'title') {
     ctx.fillStyle = '#2a2722'; ctx.textAlign = 'center';
     ctx.font = `700 15px ${SERIF}`; ctx.fillText('A Proof of the Riemann Hypothesis', 0, 22);
-    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('machine-checked ✓ · read by 0 humans', 0, 42);
+    ctx.font = `italic 14px ${SERIF}`; ctx.fillText('machine-checked ✓ · read in full by 0 humans', 0, 42);
     ctx.fillStyle = 'rgba(42,39,34,.5)'; ctx.font = `14px ${MONO}`; ctx.fillText('— written with an AI —', 0, 58);
     ctx.restore(); return;
   }
@@ -962,7 +974,7 @@ function render() {
   if (s.banner) {
     const b = s.banner, a = Math.min(1, b.t * 4, (b.life - b.t) * 3);
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
-    ctx.translate(W / 2, 210); ctx.rotate(-0.03);
+    ctx.translate(W / 2, b.y); ctx.rotate(-0.03);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // breite Kreideschriften: Banner bei Bedarf verkleinern, damit nichts abgeschnitten wird
     ctx.font = `700 26px ${CHALK}`; let bw = ctx.measureText(b.title).width;
@@ -976,7 +988,7 @@ function render() {
   // Fortschritt unten
   const pct = (pages() / TOTAL * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   ctx.font = `15px ${CHALK}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-  ctx.fillText(`${pct}% read`, 16, H - 14);
+  if (!(s.tut && s.tut.ctrl)) ctx.fillText(`${pct}% read`, 16, H - 14); // the corner belongs to the control cue at first
   if (s.stomps) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,140,140,.85)'; ctx.fillText(`Rebutted: ${s.stomps}`, W - 16, H - 14); }
 }
 
@@ -1001,7 +1013,7 @@ Hype.init({
   emoji: '📜',
   date: 'Nov 20–23, 2026',
   gyro: true,
-  hook: 'A mathematician and an AI present a machine-checked Riemann proof no human has read yet.',
+  hook: 'A mathematician and an AI present a machine-checked Riemann proof no human has fully read.',
   startLabel: 'Open page 1',
   onStart: start,
 });
