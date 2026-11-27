@@ -71,6 +71,7 @@ const TUT = [
     text: () => '⬇ plushie to the bottom' },
 ];
 const TUT_LOOP = 1.9;      // seconds per ghost-finger loop
+const IDLE_FIRST = 3.5;    // first round: seconds of doing nothing before a move is shown
 const HINT_Y = BY + TS * 4.5; // coach mark sits on the dimmed rows right above the action
 const WANT = '\u0001';     // Punch's thought bubble: a plush orangutan instead of text
 let touchInput = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -715,7 +716,7 @@ function update(dt) {
   if (s.phase === 'idle') {
     s.idleT += dt;
     // first round: the wiggle hint comes sooner and points at the most useful move
-    if (!s.tut && !s.hint && s.idleT > (Hype.firstRun ? 3.5 : 6)) s.hint = Hype.firstRun ? findSmartMove() : findMove();
+    if (!s.tut && !s.hint && s.idleT > (Hype.firstRun ? IDLE_FIRST : 6)) s.hint = Hype.firstRun ? findSmartMove() : findMove();
   }
 }
 
@@ -904,11 +905,13 @@ function drawBoard(t) {
   drawGuide();
 }
 // Ghost-finger timeline, 0..1 values for one loop: a = hand opacity, press, move = swipe progress.
+function loopPose(tt) {
+  const k = tt % TUT_LOOP, ease = (x) => x * x * (3 - 2 * x), seg = (a, b) => clamp((k - a) / (b - a), 0, 1);
+  return { a: Math.min(seg(0, 0.25), 1 - seg(1.2, 1.45)), press: Math.min(seg(0.25, 0.4), 1 - seg(1.15, 1.3)), move: ease(seg(0.45, 0.95)) * (1 - seg(1.3, 1.5)), fade: Math.min(1, tt / 0.35) };
+}
 function guidePose() {
   const u = state.tut;
-  if (!u || !u.wait) return null;
-  const k = u.t % TUT_LOOP, ease = (x) => x * x * (3 - 2 * x), seg = (a, b) => clamp((k - a) / (b - a), 0, 1);
-  return { a: Math.min(seg(0, 0.25), 1 - seg(1.2, 1.45)), press: Math.min(seg(0.25, 0.4), 1 - seg(1.15, 1.3)), move: ease(seg(0.45, 0.95)) * (1 - seg(1.3, 1.5)), fade: Math.min(1, u.t / 0.35) };
+  return u && u.wait ? loopPose(u.t) : null;
 }
 function drawHand(x, y, press, alpha) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(-0.16); ctx.globalAlpha = alpha;
@@ -928,7 +931,15 @@ function drawHand(x, y, press, alpha) {
 }
 function drawGuide() {
   const T = tutWaiting(), g = guidePose();
-  if (!T || !g) return;
+  if (!T || !g) {
+    // rest of the first round: if the player stalls, the same finger shows a useful move (no dimming)
+    const h = state.hint;
+    if (Hype.firstRun && h && state.phase === 'idle' && !drag) {
+      const p = loopPose(Math.max(0, state.idleT - IDLE_FIRST)), f = cellXY(h[0].r, h[0].c), d = cellXY(h[1].r, h[1].c);
+      drawHand(f.x + (d.x - f.x) * p.move, f.y + (d.y - f.y) * p.move + 15, p.press, p.a * p.fade);
+    }
+    return;
+  }
   const t = state.time;
   // alles außer den beteiligten Feldern abdunkeln
   ctx.save();
