@@ -224,7 +224,7 @@ function finish() {
 // ---------- loop ----------
 function loop(now) {
   if (!S || S.id !== runId || S.phase === 'over') return;
-  const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
+  const dt = Math.max(0, Math.min(0.05, (now - S.last) / 1000)); S.last = now;
   update(dt);
   draw();
   requestAnimationFrame(loop);
