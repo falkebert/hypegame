@@ -2,6 +2,12 @@
 // title must match Hype.init({title}) of the game. sort = ISO date of the event (newest first in the menu).
 // colors = 3 cover colours, dark → mid → accent. newsQuery = Google News search behind the "wait, what?" button.
 window.HYPE_GAMES = [
+  { slug:'sell-the-lambo', title:'Sell the Lambo', topic:'Bitcoin', date:'Dec 4, 2026', sort:'2026-12-04',
+    tagline:'Bitcoin is crashing and your loan is backed by it. Haggle fast, or get liquidated.',
+    genre:'Panic sale', emoji:'🏎️', colors:['#1d1206','#5a3a0a','#f7931a'],
+    newsQuery:'Bitcoin below $50,000 first time in two years AI encryption fears',
+    chips:['Touch','Multi-touch','Mouse','Keyboard'] },
+
   { slug:'rope-duty', title:'Rope Duty', topic:'Macy’s Parade', date:'Nov 25, 2026', sort:'2026-11-25',
     tagline:'A giant balloon pigeon wants to leave. Hold it down with every finger you have.',
     genre:'Finger Twister', emoji:'🎈', colors:['#1c1140','#4a3a8c','#35e0d0'],

@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Sell the Lambo</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  body { background: #120b04; }
+  canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../../shared/hype.js"></script>
+<script>
+// Sell the Lambo: Bitcoin is crashing and your loan is backed by it.
+// Hold an item to haggle (offer climbs), let go to sell. Every sale pushes the
+// red liquidation line down. Hold too long and the buyer walks.
+
+// ---------- tuning ----------
+const W = 400, H = 700;
+const P0 = 126000;            // start at the old all-time high
+const COLL = 32;              // BTC of collateral: liquidation price = debt / COLL
+const LIQ_START = 0.8;        // liquidation line starts 20% below the price
+const TREND_A = 0.012, TREND_B = 0.0003;   // ln(P/P0) = -(A t + B t²)
+const NOISE = 0.06;           // volatility of the wiggle
+const HAGGLE_FULL = 1.4;      // seconds of holding until the best offer
+const HAGGLE_WALK = 2.1;      // seconds of holding until the buyer walks
+const LOWBALL = 0.55, BEST = 1.2;
+const SPAWN_GAP = 1.6;        // seconds between new items arriving
+const TUT_IDLE = 9;           // first run: crash starts anyway after this long
+
+const ITEMS = {
+  lambo:   { e: '🏎️', n: 'Lambo', v: 380000 },
+  jpeg:    { e: '🖼️', n: 'Laser-eyes JPEG', v: 300000, kind: 'jpeg' },
+  lambo2:  { e: '🚗', n: 'The other Lambo', v: 350000 },
+  yacht:   { e: '🛥️', n: 'Yacht', v: 520000 },
+  heli:    { e: '🚁', n: 'Helicopter', v: 340000 },
+  statue:  { e: '🗿', n: 'Statue of you', v: 120000 },
+  watch:   { e: '⌚', n: 'Watch', v: 90000 },
+  watch2:  { e: '⏱️', n: 'Backup watch', v: 70000 },
+  rig:     { e: '🖥️', n: 'Mining rig', v: 45000, kind: 'rig' },
+  grill:   { e: '💎', n: 'Diamond grill', v: 60000 },
+  sneaker: { e: '👟', n: 'Sneaker wall', v: 30000 },
+  bubbly:  { e: '🍾', n: 'Champagne', v: 25000 },
+  golf:    { e: '⛳', n: 'Golf simulator', v: 40000 },
+  phones:  { e: '🎧', n: 'Headphones', v: 400 },
+  chair:   { e: '🪑', n: 'Gaming chair', v: 900 },
+  teddy:   { e: '🧸', n: 'Childhood teddy', v: 12 },
+};
+const MILESTONES = [
+  [100000, '💸 Six figures: gone'],
+  [75000, '🔇 Group chat goes quiet'],
+  [50000, '📉 Below $50K. First time in two years.'],
+  [25000, '👀 Laser eyes switched off'],
+  [10000, '📞 2020 called'],
+  [5000, '🫠 Mom was right'],
+  [1000, '🍕 Pizza money'],
+];
+
+// ---------- layout ----------
+const CH = { x: 20, y: 112, w: 360, h: 172 };       // chart
+const SLOTS = [];
+for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) SLOTS.push({ x: 14 + c * 126, y: 352 + r * 170, w: 120, h: 160 });
+const FINE = matchMedia('(pointer: fine)').matches;
+
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+let S = null, runId = 0;
+
+// ---------- helpers ----------
+const fmtMoney = (n) => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? '$' + Math.round(n / 1e3) + 'K' : '$' + Math.max(0, Math.round(n));
+const fmtPrice = (p) => '$' + Math.round(p).toLocaleString('en-US');
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+function buildPool() {
+  const mid = Hype.shuffle(['lambo2', 'yacht', 'heli', 'statue', 'watch2', 'rig', 'sneaker', 'grill', 'bubbly', 'golf']);
+  return ['lambo', 'watch', 'jpeg', ...mid, 'phones', 'chair', 'teddy'];
+}
+
+function start() {
+  runId++;
+  const pool = buildPool();
+  S = {
+    id: runId, t: 0, last: performance.now(), phase: 'play',
+    crashT: 0, crashing: false, noise: 0, bounce: 0, bounceLeft: 0, nextBounce: Hype.rand(9, 13),
+    P: P0, debt: P0 * LIQ_START * COLL, Ldisp: P0 * LIQ_START,
+    raised: 0, sold: [], walks: 0,
+    hist: [], histAcc: 0, lo: P0 * 0.7, hi: P0 * 1.05,
+    pool, cards: new Array(6).fill(null), spawnT: 0,
+    milestone: 0, banner: null, floats: [], parts: [], shake: 0, beatT: 0, dieT: 0, win: false,
+    tut: Hype.firstRun ? 0 : -1,
+  };
+  if (S.tut === 0) {
+    addCard(0);
+    Hype.hint('👇 hold to haggle', { ms: 0, pos: 'center' });
+  } else {
+    for (let i = 0; i < 3; i++) addCard(i);
+    S.spawnT = SPAWN_GAP;
+  }
+  requestAnimationFrame(loop);
+}
+
+function addCard(slot) {
+  if (!S.pool.length) return false;
+  const key = S.pool.shift();
+  S.cards[slot] = { key, it: ITEMS[key], born: S.t, hold: null, pid: null, walkedUntil: 0, penalty: 1, pop: 0, tick: 0 };
+  return true;
+}
+
+function startCrash() {
+  if (S.crashing) return;
+  S.crashing = true;
+  banner('🤖 AI encryption scare');
+  Hype.sfx('bad');
+}
+
+function banner(text) { S.banner = { text, t: 0 }; }
+
+// what a buyer offers right now, before haggling
+function baseOffer(c) {
+  const r = S.P / P0;
+  let mood;
+  if (c.it.kind === 'jpeg') mood = Math.pow(r, 3) * Math.exp(-(S.t - c.born) / 5);
+  else if (c.it.kind === 'rig') mood = r;
+  else mood = 0.35 + 0.65 * Math.sqrt(r);
+  return c.it.v * mood * c.penalty;
+}
+const haggle = (h) => LOWBALL + (BEST - LOWBALL) * Math.min(1, h / HAGGLE_FULL);
+
+// ---------- input ----------
+function slotAt(x, y) { return SLOTS.findIndex((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h); }
+
+function press(slot, pid) {
+  if (!S || S.phase !== 'play' || slot < 0) return;
+  const c = S.cards[slot];
+  if (!c || c.hold !== null || c.walkedUntil > S.t) return;
+  c.hold = 0; c.pid = pid; c.tick = 0;
+  Hype.sfx('blip');
+}
+function release(pid, cancel) {
+  if (!S) return;
+  const slot = S.cards.findIndex((c) => c && c.pid === pid && c.hold !== null);
+  if (slot < 0) return;
+  const c = S.cards[slot];
+  if (cancel || S.phase !== 'play') { c.hold = null; c.pid = null; return; }
+  sell(slot);
+}
+
+cv.addEventListener('pointerdown', (e) => {
+  if (!S || S.phase !== 'play') return;
+  const p = Hype.toCanvas(cv, e.clientX, e.clientY);
+  const slot = slotAt(p.x, p.y);
+  if (slot < 0) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  press(slot, 'p' + e.pointerId);
+});
+cv.addEventListener('pointerup', (e) => release('p' + e.pointerId, false));
+cv.addEventListener('pointercancel', (e) => release('p' + e.pointerId, true));
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 6) press(n - 1, 'k' + n);
+});
+addEventListener('keyup', (e) => {
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 6) release('k' + n, false);
+});
+
+function sell(slot) {
+  const c = S.cards[slot];
+  const amount = baseOffer(c) * haggle(c.hold);
+  const greed = c.hold / HAGGLE_FULL;
+  S.debt -= amount; S.raised += amount;
+  S.sold.push(c.it.e);
+  S.cards[slot] = null;
+  S.spawnT = Math.max(S.spawnT, SPAWN_GAP * 0.6);
+  const s = SLOTS[slot];
+  S.floats.push({ x: s.x + s.w / 2, y: s.y + 40, text: '+' + fmtMoney(amount), col: greed >= 0.95 ? '#7dff9a' : '#ffd36b', t: 0 });
+  for (let i = 0; i < 10; i++) S.parts.push({ x: s.x + s.w / 2, y: s.y + s.h / 2, vx: Hype.rand(-140, 140), vy: Hype.rand(-320, -120), t: 0, e: '💸' });
+  Hype.sfx(greed >= 0.95 ? 'coin' : 'good');
+  Hype.vibrate(20);
+  if (S.tut >= 0 && S.tut < 2) {
+    S.tut = 2;
+    Hype.hint('📉 stay above the red line', { ms: 2800, pos: 'top' });
+    startCrash();
+  }
+  if (S.debt <= 0) { S.debt = 0; die(true); }
+}
+
+function walk(c, slot) {
+  c.hold = null; c.pid = null; c.walkedUntil = S.t + 1.2; c.penalty *= 0.85; S.walks++;
+  const s = SLOTS[slot];
+  S.floats.push({ x: s.x + s.w / 2, y: s.y + 40, text: '👋 too greedy', col: '#ff6b6b', t: 0 });
+  Hype.sfx('bad'); Hype.vibrate([40, 40, 40]);
+  S.sold.push('👋');
+}
+
+function die(win) {
+  if (S.phase !== 'play') return;
+  S.phase = 'dying'; S.win = win; S.dieT = 0;
+  Hype.hint(null);
+  S.cards.forEach((c) => { if (c) { c.hold = null; c.pid = null; } });
+  if (win) Hype.sfx('win');
+  else { Hype.sfx('boom'); Hype.vibrate([120, 60, 200]); S.shake = 1; }
+}
+
+function finish() {
+  S.phase = 'over';
+  const dd = Math.max(0, Math.min(99, Math.round((1 - S.P / P0) * 100)));
+  const at = fmtPrice(S.P);
+  let verdict;
+  if (S.win) verdict = 'Debt-free at ' + at + '. You own nothing, but you own it outright.';
+  else if (dd < 30) verdict = 'Liquidated at ' + at + ', before the group chat even noticed.';
+  else if (dd < 60) verdict = 'Liquidated at ' + at + '. You sold the Lambo. The Lambo was not enough.';
+  else if (dd < 80) verdict = 'Liquidated at ' + at + '. Diamond hands, empty garage.';
+  else verdict = 'Liquidated at ' + at + '. You rode it all the way down. Respect, sort of.';
+  const items = S.sold.slice(0, 10).join('');
+  Hype.end({ score: dd, unit: '% down', verdict, shareEmoji: items + (S.win ? '🏁' : '💥') });
+}
+
+// ---------- loop ----------
+function loop(now) {
+  if (!S || S.id !== runId || S.phase === 'over') return;
+  const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  S.t += dt;
+  const playing = S.phase === 'play';
+
+  if (playing) {
+    if (!S.crashing && S.tut < 0 && S.t > 1) startCrash();
+    if (!S.crashing && S.tut >= 0 && S.t > TUT_IDLE) startCrash();
+
+    // price
+    if (S.crashing) S.crashT += dt;
+    const ct = S.crashT;
+    const trend = -(TREND_A * ct + TREND_B * ct * ct);
+    const vol = S.crashing ? NOISE : NOISE * 0.25;
+    S.noise += -S.noise * 1.5 * dt + vol * Math.sqrt(dt) * gauss();
+    if (S.crashing) {
+      S.nextBounce -= dt;
+      if (S.nextBounce <= 0) { S.bounceLeft = 1.2; S.nextBounce = Hype.rand(8, 14); banner('🐈 Dead cat bounce'); }
+    }
+    if (S.bounceLeft > 0) { S.bounceLeft -= dt; S.bounce += 0.09 * dt; }
+    else S.bounce -= S.bounce * 0.35 * dt;
+    S.P = Math.max(1, P0 * Math.exp(trend + S.noise + S.bounce));
+
+    // milestones
+    while (S.milestone < MILESTONES.length && S.P < MILESTONES[S.milestone][0]) {
+      banner(MILESTONES[S.milestone][1]); S.milestone++; Hype.sfx('blip');
+    }
+
+    // cards: haggling, walking, spawning
+    S.cards.forEach((c, i) => {
+      if (!c) return;
+      c.pop = Math.min(1, c.pop + dt * 5);
+      if (c.hold !== null) {
+        c.hold += dt;
+        c.tick -= dt;
+        if (c.tick <= 0) { c.tick = 0.14; Hype.tone(300 + 500 * Math.min(1, c.hold / HAGGLE_FULL), 0.05, 'square', 0.03); }
+        if (S.tut === 0) { S.tut = 1; Hype.hint(null); }
+        if (S.tut === 1 && c.hold > HAGGLE_FULL * 0.55) { S.tut = 1.5; Hype.hint('✋ let go to sell', { ms: 0, pos: 'center' }); }
+        if (c.hold >= HAGGLE_WALK) walk(c, i);
+      }
+    });
+    if (S.tut < 0 || S.tut >= 2 || S.crashing) {
+      S.spawnT -= dt;
+      if (S.spawnT <= 0) {
+        const empty = S.cards.findIndex((c) => !c);
+        if (empty >= 0 && addCard(empty)) S.spawnT = SPAWN_GAP;
+        else S.spawnT = 0.2;
+      }
+    }
+
+    // liquidation
+    const L = S.debt / COLL;
+    if (S.P <= L) die(false);
+
+    // danger heartbeat
+    const gap = (S.P - L) / S.P;
+    if (gap < 0.1 && S.phase === 'play') {
+      S.beatT -= dt;
+      if (S.beatT <= 0) { S.beatT = 0.25 + gap * 4; Hype.tone(70, 0.12, 'sine', 0.12); Hype.vibrate(15); }
+    }
+  } else if (S.phase === 'dying') {
+    S.dieT += dt;
+    if (S.dieT > 1.5) { finish(); return; }
+  }
+
+  S.Ldisp += (S.debt / COLL - S.Ldisp) * Math.min(1, dt * 8);
+
+  // chart history
+  S.histAcc += dt;
+  if (S.histAcc >= 0.05) { S.histAcc = 0; S.hist.push({ t: S.t, p: S.P }); }
+  while (S.hist.length && S.hist[0].t < S.t - 10) S.hist.shift();
+  let mn = Math.min(S.P, S.Ldisp), mx = S.P;
+  for (const h of S.hist) { if (h.p < mn) mn = h.p; if (h.p > mx) mx = h.p; }
+  S.lo += (mn * 0.9 - S.lo) * Math.min(1, dt * 4);
+  S.hi += (mx * 1.04 - S.hi) * Math.min(1, dt * 4);
+
+  if (S.banner) { S.banner.t += dt; if (S.banner.t > 1.8) S.banner = null; }
+  S.floats.forEach((f) => { f.t += dt; f.y -= 40 * dt; });
+  S.floats = S.floats.filter((f) => f.t < 1.2);
+  S.parts.forEach((p) => { p.t += dt; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; });
+  S.parts = S.parts.filter((p) => p.t < 1.2);
+  S.shake = Math.max(0, S.shake - dt * 1.5);
+}
+
+// ---------- drawing ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+const yOf = (p) => CH.y + CH.h - (Math.log(Math.max(1, p)) - Math.log(S.lo)) / (Math.log(S.hi) - Math.log(S.lo)) * CH.h;
+
+function draw() {
+  ctx.save();
+  if (S.shake > 0) ctx.translate(Hype.rand(-8, 8) * S.shake, Hype.rand(-8, 8) * S.shake);
+  // background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1d1206'); bg.addColorStop(1, '#0b0703');
+  ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+
+  const L = S.Ldisp;
+  const gap = (S.P - S.debt / COLL) / S.P;
+
+  // price header
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'right';
+  ctx.fillStyle = '#f7931a'; ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText('₿ BTC / USD', W - 20, 50);
+  ctx.textAlign = 'left';
+  const chg = (S.P / P0 - 1) * 100;
+  ctx.fillStyle = '#fff'; ctx.font = '800 34px system-ui, sans-serif';
+  ctx.fillText(fmtPrice(S.P), 20, 92);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = chg < -0.05 ? '#ff5a5a' : '#7dff9a'; ctx.font = '800 20px system-ui, sans-serif';
+  ctx.fillText((chg >= 0 ? '+' : '') + chg.toFixed(1) + '%', W - 20, 90);
+
+  // chart panel
+  ctx.fillStyle = 'rgba(255,255,255,0.04)'; rr(CH.x - 8, CH.y - 8, CH.w + 16, CH.h + 16, 12); ctx.fill();
+  ctx.save(); rr(CH.x - 8, CH.y - 8, CH.w + 16, CH.h + 16, 12); ctx.clip();
+  // grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = CH.y + CH.h * i / 4; ctx.beginPath(); ctx.moveTo(CH.x, y); ctx.lineTo(CH.x + CH.w, y); ctx.stroke(); }
+  // liquidation zone + line
+  const ly = yOf(L);
+  const danger = gap < 0.1;
+  ctx.fillStyle = danger ? 'rgba(255,40,40,' + (0.18 + 0.1 * Math.sin(S.t * 14)) + ')' : 'rgba(255,40,40,0.12)';
+  ctx.fillRect(CH.x - 8, ly, CH.w + 16, CH.y + CH.h + 8 - ly);
+  ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(CH.x - 8, ly); ctx.lineTo(CH.x + CH.w + 8, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#ff6b6b'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
+  const labelY = ly + 18 > CH.y + CH.h + 4 ? ly - 6 : ly + 18;
+  ctx.fillText('LIQUIDATION ' + fmtPrice(L), CH.x + 4, labelY);
+  // price line
+  if (S.hist.length > 1) {
+    const xOf = (t) => CH.x + (t - (S.t - 10)) / 10 * CH.w;
+    ctx.beginPath();
+    S.hist.forEach((h, i) => { const x = xOf(h.t), y = yOf(h.p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.lineTo(CH.x + CH.w, yOf(S.P));
+    ctx.strokeStyle = '#f7931a'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(CH.x + CH.w, yOf(S.P), 5, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+
+  // stats row
+  ctx.font = '700 15px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillText('Loan ' + fmtMoney(S.debt), 20, 318);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = danger ? '#ff6b6b' : 'rgba(255,255,255,0.75)';
+  ctx.fillText(Math.max(0, gap * 100).toFixed(0) + '% to liquidation', W - 20, 318);
+  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '600 14px system-ui, sans-serif';
+  ctx.fillText('satire · not financial advice', W / 2, 338);
+
+  // cards
+  const tut0 = S.tut === 0;
+  S.cards.forEach((c, i) => drawCard(c, i, tut0 && i === 0));
+  if (!S.pool.length && S.cards.every((c) => !c) && S.phase === 'play') {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Nothing left to sell.', W / 2, 520);
+  }
+
+  // ghost finger (first run)
+  if (tut0) {
+    const s = SLOTS[0], k = (S.t % 1.6) / 1.6;
+    const press = k > 0.3 && k < 0.85;
+    ctx.font = (press ? 40 : 46) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('👆', s.x + s.w * 0.72, s.y + s.h * 0.78 + (press ? 4 : 14));
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  // floats + particles
+  ctx.textAlign = 'center';
+  S.parts.forEach((p) => { ctx.globalAlpha = 1 - p.t / 1.2; ctx.font = '22px system-ui'; ctx.fillText(p.e, p.x, p.y); });
+  S.floats.forEach((f) => { ctx.globalAlpha = 1 - f.t / 1.2; ctx.fillStyle = f.col; ctx.font = '800 22px system-ui, sans-serif'; ctx.fillText(f.text, f.x, f.y); });
+  ctx.globalAlpha = 1;
+
+  // banner
+  if (S.banner) {
+    const b = S.banner, a = Math.min(1, b.t * 6, (1.8 - b.t) * 4);
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.font = '800 18px system-ui, sans-serif';
+    const tw = Math.min(W - 30, ctx.measureText(b.text).width + 28);
+    ctx.fillStyle = 'rgba(20,10,0,0.92)'; rr(W / 2 - tw / 2, CH.y + 14, tw, 38, 19); ctx.fill();
+    ctx.strokeStyle = '#f7931a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(b.text, W / 2, CH.y + 34, W - 50); ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 1;
+  }
+
+  // danger vignette
+  if (danger && S.phase === 'play') {
+    const a = 0.25 + 0.2 * Math.sin(S.t * 14);
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
+    g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, 'rgba(255,0,0,' + a + ')');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+
+  // end stamp
+  if (S.phase === 'dying') {
+    const k = Math.min(1, S.dieT * 4);
+    ctx.save(); ctx.translate(W / 2, 300); ctx.rotate(-0.15); ctx.scale(2 - k, 2 - k);
+    ctx.globalAlpha = k;
+    ctx.font = '900 46px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const txt = S.win ? 'DEBT-FREE' : 'LIQUIDATED';
+    ctx.lineWidth = 6; ctx.strokeStyle = S.win ? '#2bd96b' : '#ff2d2d';
+    const tw = ctx.measureText(txt).width + 30;
+    ctx.strokeRect(-tw / 2, -36, tw, 72);
+    ctx.fillStyle = S.win ? '#2bd96b' : '#ff2d2d'; ctx.fillText(txt, 0, 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawCard(c, i, pulse) {
+  const s = SLOTS[i];
+  if (!c) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    rr(s.x + 2, s.y + 2, s.w - 4, s.h - 4, 14); ctx.stroke(); ctx.setLineDash([]);
+    return;
+  }
+  const walked = c.walkedUntil > S.t;
+  const h = c.hold;
+  const greedy = h !== null && h > HAGGLE_FULL;
+  ctx.save();
+  const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+  let sc = 0.6 + 0.4 * c.pop;
+  if (pulse) sc *= 1 + 0.04 * Math.sin(S.t * 6);
+  if (h !== null) sc *= 0.96;
+  ctx.translate(cx, cy); ctx.scale(sc, sc);
+  if (greedy) ctx.translate(Hype.rand(-3, 3), Hype.rand(-2, 2));
+  ctx.translate(-cx, -cy);
+
+  ctx.fillStyle = walked ? '#2a1a1a' : h !== null ? '#3a2608' : '#2a1c0c';
+  rr(s.x, s.y, s.w, s.h, 14); ctx.fill();
+  ctx.strokeStyle = greedy ? '#ff4d4d' : h !== null ? '#ffb43b' : pulse ? '#f7931a' : 'rgba(247,147,26,0.35)';
+  ctx.lineWidth = h !== null || pulse ? 3 : 2; ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.globalAlpha = walked ? 0.35 : 1;
+  ctx.font = '50px system-ui'; ctx.textBaseline = 'middle';
+  ctx.fillText(c.it.e, cx, s.y + 48);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = '700 14px system-ui, sans-serif';
+  ctx.fillText(c.it.n, cx, s.y + 98, s.w - 10);
+  const offer = baseOffer(c) * (h !== null ? haggle(h) : 1);
+  ctx.fillStyle = h !== null ? (greedy ? '#ff8a8a' : '#7dff9a') : '#ffd36b';
+  ctx.font = '800 21px system-ui, sans-serif';
+  ctx.fillText(fmtMoney(offer), cx, s.y + 124);
+  ctx.globalAlpha = 1;
+
+  // haggle bar: green up to the best offer, red where the buyer starts to walk
+  const bx = s.x + 12, bw = s.w - 24, by = s.y + s.h - 22;
+  const fullX = bw * HAGGLE_FULL / HAGGLE_WALK;
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(bx, by, bw, 10, 5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,60,60,0.35)'; rr(bx + fullX, by, bw - fullX, 10, 5); ctx.fill();
+  if (h !== null) {
+    ctx.fillStyle = greedy ? '#ff4d4d' : '#7dff9a';
+    rr(bx, by, Math.min(bw, bw * h / HAGGLE_WALK), 10, 5); ctx.fill();
+  }
+  if (walked) {
+    ctx.fillStyle = '#ff8a8a'; ctx.font = '800 16px system-ui, sans-serif';
+    ctx.fillText('buyer left', cx, s.y + 78);
+  }
+  if (FINE) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '700 14px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(String(i + 1), s.x + 9, s.y + 20);
+  }
+  ctx.restore();
+}
+
+Hype.init({
+  slug: 'sell-the-lambo',
+  title: 'Sell the Lambo',
+  emoji: '🏎️',
+  date: 'Dec 4, 2026',
+  hook: 'Bitcoin fell below $50K on fears AI could crack its encryption. Sell the Lambo.',
+  onStart: start,
+});
+</script>
+</body>
+</html>
