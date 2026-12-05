@@ -2,6 +2,12 @@
 // title must match Hype.init({title}) of the game. sort = ISO date of the event (newest first in the menu).
 // colors = 3 cover colours, dark → mid → accent. newsQuery = Google News search behind the "wait, what?" button.
 window.HYPE_GAMES = [
+  { slug:'not-that-i-recall', title:'Not That I Recall', topic:'Nvidia', date:'Dec 3, 2026', sort:'2026-12-03',
+    tagline:'Three hours under oath. Fog the hard questions, answer the easy ones, recall nothing.',
+    genre:'Selective amnesia', emoji:'🌫️', colors:['#101a2e','#3a4f7a','#9fe3ff'],
+    newsQuery:'Jensen Huang Senate Banking hearing "I don\'t recall"',
+    chips:['Touch','Mouse','Keyboard','Sound'] },
+
   { slug:'rope-duty', title:'Rope Duty', topic:'Macy’s Parade', date:'Nov 25, 2026', sort:'2026-11-25',
     tagline:'A giant balloon pigeon wants to leave. Hold it down with every finger you have.',
     genre:'Finger Twister', emoji:'🎈', colors:['#1c1140','#4a3a8c','#35e0d0'],

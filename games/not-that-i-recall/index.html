@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Not That I Recall</title>
+<link rel="stylesheet" href="../../shared/hype.css">
+<style>
+  html, body { background: #0d1320; touch-action: none; overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #cred {
+    position: fixed; top: 52px; right: 10px; z-index: 30; width: 168px;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(14,14,19,.72); border: 1px solid rgba(255,255,255,.14);
+    padding: 5px 8px; border-radius: 999px; backdrop-filter: blur(6px);
+    font: 700 12px/1 system-ui, sans-serif; color: #cfe3ff; letter-spacing: .02em;
+  }
+  #cred .bar { flex: 1; height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #cred .fill { height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff4d5e, #ffc94d 45%, #9fe3ff); transition: width .25s; }
+  #cred.flash { animation: credflash .4s; }
+  @keyframes credflash { 0%,100% { transform: none; } 30% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+  #cred[hidden], .hype-hud[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hype-hud" id="hud" hidden><span id="hudSlips">📄📄📄</span><span id="hudClock">10:00</span></div>
+<div id="cred" hidden><span>CRED</span><div class="bar"><div class="fill" id="credFill"></div></div></div>
+<script src="../../shared/hype.js"></script>
+<script>
+// ---------- tuning ----------
+const W = 400, H = 700;
+const HX = 200, HY = 548;          // Huang's head (seen from behind)
+const R = 125;                      // reach of one "I don't recall" fog puff
+const LAND = 48;                    // a question that gets this close is on the record
+const HEARING_S = 150;              // 3 hearing hours, compressed
+const COOLDOWN = 0.45;
+const COST_PUFF = 3, COST_EMPTY = 5, COST_SOFT = 18, GAIN_SOFT = 8;
+const MAX_SLIPS = 3;
+const SEN_X = [52, 126, 200, 274, 348], SEN_Y = 128, SPAWN_Y = 188;
+
+const HARD = [
+  'When did you learn of the no-sell list?',
+  'Has the FBI ever contacted you?',
+  'Has DOJ questioned you?',
+  'Who knew about Megaspeed?',
+  'Are your chips reaching China?',
+  'What did you know in 2024?',
+  'Where do the chips end up?',
+  'Did anyone warn you?',
+  'Did you read the compliance memo?',
+  'Under oath: yes or no?',
+  'When exactly did it start?',
+  'Who signed off on that?',
+];
+const SOFT = [
+  ['Please state your name.', 'Jensen Huang.', 'You don’t recall your NAME?'],
+  ['Is your mic on?', 'It is, Senator.', 'He doesn’t recall the mic.'],
+  ['Do you like GPUs?', 'I love GPUs.', 'He forgot GPUs. Stock −4%.'],
+  ['Water, Mr. Huang?', 'Thank you.', 'He doesn’t recall water.'],
+  ['Can you hear us?', 'Yes, Senator.', '…then why “I don’t recall”?'],
+  ['Spell “Nvidia”.', 'N-V-I-D-I-A.', 'Can’t recall his own company.'],
+  ['Is that a suit?', 'It is. Sorry.', 'He doesn’t recall his suit.'],
+  ['Is today Thursday?', 'It is.', 'Doesn’t recall Thursday.'],
+  ['Is AI a big deal?', 'Very big.', 'Forgot AI. Live, on C-SPAN.'],
+  ['Coffee or tea?', 'Coffee.', 'Doesn’t recall beverages.'],
+];
+const SLIPS = [
+  'Regretfully… some chips got smuggled.',
+  'Uh… 2024? Ish?',
+  'I… maybe? Next question.',
+  'Let me check my… oh no.',
+  'Technically, yes.',
+];
+const DODGES = ['I don’t recall.', 'Not that I recall.', 'I don’t know.', 'I can’t recall.', 'Not that I recall.'];
+
+const cv = document.getElementById('c');
+const ctx = Hype.fitCanvas(cv, W, H);
+const hudEl = document.getElementById('hud'), credEl = document.getElementById('cred');
+const credFill = document.getElementById('credFill'), slipsEl = document.getElementById('hudSlips'), clockEl = document.getElementById('hudClock');
+let S = null, runId = 0;
+let hardDeck = [], softDeck = [], slipDeck = [];
+const draw1 = (deck, src) => { if (!deck.length) deck.push(...Hype.shuffle(src)); return deck.pop(); };
+
+// ---------- round ----------
+function start() {
+  runId++;
+  S = {
+    id: runId, t: 0, hearing: 0, cred: 100, slips: 0, lapses: 0,
+    bubbles: [], pending: [], fx: [], puffs: [], floats: [],
+    cd: 0, spawnT: 1.0, shake: 0, speech: null, ask: [0, 0, 0, 0, 0],
+    tut: Hype.firstRun ? 0 : -1, tutT: 0, tutHintShown: false, tutBubble: null,
+    blocks: [{ slip: false, soft: false }], over: null, overT: 0, slipN: 0, last: performance.now(),
+  };
+  hardDeck = []; softDeck = []; slipDeck = [];
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  hudEl.hidden = false; credEl.hidden = false; updateHud();
+  Hype.tone(140, 0.07, 'square', 0.09); setTimeout(() => Hype.tone(140, 0.09, 'square', 0.09), 140); // gavel
+  const id = runId;
+  requestAnimationFrame((n) => loop(n, id));
+}
+
+function spawn(spec) {
+  const sen = spec.sen != null ? spec.sen : Math.floor(Math.random() * 5);
+  const hard = !!spec.hard;
+  let q, ans = '', fog = '';
+  if (spec.q) { q = spec.q; ans = spec.ans || ''; fog = spec.fog || ''; }
+  else if (hard) q = draw1(hardDeck, HARD);
+  else { const s = draw1(softDeck, SOFT); q = s[0]; ans = s[1]; fog = s[2]; }
+  const b = { x: SEN_X[sen], y: SPAWN_Y, hard, q, ans, fog, sen, speed: spec.speed || 60, hold: !!spec.hold, dead: false, age: 0 };
+  layoutBubble(b);
+  S.bubbles.push(b);
+  S.ask[sen] = 0.7;
+  Hype.tone(hard ? 520 : 760, 0.05, 'triangle', 0.04);
+  return b;
+}
+function layoutBubble(b) {
+  ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+  const words = b.q.split(' '), lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width > 128 && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  b.lines = lines;
+  b.w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22;
+  b.h = lines.length * 18 + 14;
+}
+
+// one verb: tap / space = "I don't recall"
+function recall() {
+  if (!S || S.over) return;
+  if (S.cd > 0) return;
+  S.cd = COOLDOWN;
+  let hard = 0, soft = 0;
+  for (const b of S.bubbles) {
+    if (b.dead) continue;
+    if (Math.hypot(b.x - HX, b.y - HY) <= R) {
+      b.dead = true;
+      fogBurst(b.x, b.y, b.hard ? '#dfe8f5' : '#bff0d0');
+      if (b.hard) { hard++; S.lapses++; }
+      else { soft++; addFloat(b.fog || 'You don’t recall that?', b.x, b.y - 10, '#ffd36b'); }
+    }
+  }
+  S.puffs.push({ t: 0 });
+  say(Hype.pick(DODGES), 0.9);
+  let cost = COST_PUFF;
+  if (soft) { cost += COST_SOFT * soft; Hype.sfx('bad'); Hype.vibrate(60); flashCred(); block().soft = true; }
+  if (hard) {
+    Hype.sfx('coin');
+    if (hard > 1) addFloat('×' + hard + ' amnesia', HX, HY - R - 20, '#9fe3ff');
+    if (S.tut === 1 && S.tutBubble && S.tutBubble.dead) { Hype.hint(null); S.tut = 2; S.tutT = 0; }
+  }
+  if (!hard && !soft) { cost += COST_EMPTY; addFloat('…nobody asked anything.', HX, HY - R - 10, '#aab6c9'); Hype.tone(220, 0.15, 'sine', 0.05, 160); }
+  else Hype.tone(320, 0.25, 'sine', 0.05, 140);
+  hurt(cost);
+}
+function hurt(n) {
+  const floor = S.tut >= 0 ? 40 : 0;           // the guided first round can't be lost on credibility
+  S.cred = Math.max(floor, S.cred - n);
+  updateHud();
+  if (S.cred <= 0) finish('doj');
+}
+function block() { return S.blocks[S.blocks.length - 1]; }
+function flashCred() { credEl.classList.remove('flash'); void credEl.offsetWidth; credEl.classList.add('flash'); }
+function say(text, dur, bad) { S.speech = { text, t: dur, bad: !!bad }; }
+function addFloat(text, x, y, color) { S.floats.push({ text, x: Hype.clamp(x, 80, W - 80), y, color, t: 1.6 }); }
+function fogBurst(x, y, col) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2, v = Hype.rand(20, 70);
+    S.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 10, r: Hype.rand(8, 18), t: Hype.rand(0.5, 0.9), col });
+  }
+}
+
+function land(b) {
+  b.dead = true;
+  if (b.hard) {
+    S.slips++;
+    const line = S.slipN === 0 ? SLIPS[0] : draw1(slipDeck, SLIPS.slice(1));
+    S.slipN++;
+    say(line, 1.6, true);
+    addFloat('ON THE RECORD', HX, HY - 80, '#ff6b78');
+    Hype.sfx('bad'); Hype.vibrate([40, 40, 90]); S.shake = 0.35;
+    block().slip = true;
+    updateHud();
+    if (S.slips >= MAX_SLIPS) finish('slips');
+  } else {
+    say(b.ans, 1.1);
+    S.cred = Math.min(100, S.cred + GAIN_SOFT); updateHud();
+    Hype.sfx('good');
+  }
+}
+
+function finish(why) {
+  if (S.over) return;
+  S.over = why; S.overT = 1.3;
+  if (why === 'doj') { say('I… don’t recall the question.', 1.4, true); Hype.sfx('lose'); }
+  if (why === 'slips') Hype.sfx('lose');
+  if (why === 'adjourned') { say('Thank you, Senators.', 1.4); Hype.sfx('win'); }
+}
+function endRound() {
+  hudEl.hidden = true; credEl.hidden = true;
+  const marks = S.blocks.map((b) => (b.slip ? '📝' : b.soft ? '🫠' : '🌫️')).join('');
+  const tail = S.over === 'adjourned' ? '🔨' : S.over === 'doj' ? '⚖️' : '🎙️';
+  const verdict = {
+    adjourned: 'Hearing adjourned. Three hours, nothing recalled. Lawyers weep with joy.',
+    doj: 'Credibility gone. A senator starts drafting a DOJ referral.',
+    slips: 'You remembered things. Out loud. On the record.',
+  }[S.over];
+  Hype.end({ score: S.lapses, unit: 'lapses', verdict, shareEmoji: marks + tail });
+}
+
+function updateHud() {
+  credFill.style.width = Math.max(0, S.cred) + '%';
+  slipsEl.textContent = '📝'.repeat(S.slips) + '📄'.repeat(Math.max(0, MAX_SLIPS - S.slips));
+  const mins = Math.floor((S.hearing / HEARING_S) * 180);
+  const h = 10 + Math.floor(mins / 60), m = mins % 60;
+  clockEl.textContent = (h > 12 ? h - 12 : h) + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' PM' : ' AM');
+}
+
+// ---------- tutorial (first round only) ----------
+function tutorial(dt) {
+  S.tutT += dt;
+  if (S.tut === 0 && S.tutT > 0.8) {
+    S.tutBubble = spawn({ hard: true, sen: 2, speed: 80, hold: true, q: 'When did you learn of the no-sell list?' });
+    S.tut = 1;
+  } else if (S.tut === 1) {
+    const b = S.tutBubble;
+    if (b && b.holding && !S.tutHintShown) { S.tutHintShown = true; Hype.hint('👆 tap: “I don’t recall”', { ms: 0, pos: 'center' }); }
+  } else if (S.tut === 2 && S.tutT > 0.9) {
+    S.tutBubble = spawn({ hard: false, sen: 1, speed: 85, q: 'Please state your name.', ans: 'Jensen Huang.', fog: 'You don’t recall your NAME?' });
+    Hype.hint('🙂 easy ones: let them land', { ms: 0 });
+    S.tut = 3;
+  } else if (S.tut === 3 && S.tutBubble.dead) {
+    Hype.hint(null); S.tut = 4; S.tutT = 0;
+  } else if (S.tut === 4 && S.tutT > 0.8) {
+    spawn({ hard: true, sen: 0, speed: 70 });
+    S.pending.push({ at: S.t + 1.7, spec: { hard: false, sen: 4, speed: 70 } });
+    S.tut = 5;
+  } else if (S.tut === 5 && !S.pending.length && S.bubbles.every((b) => b.dead)) {
+    S.tut = -1; S.spawnT = 0.6;
+  }
+}
+
+function director(dt) {
+  const p = Hype.clamp(S.hearing / HEARING_S, 0, 1);
+  S.spawnT -= dt;
+  if (S.spawnT > 0) return;
+  S.spawnT = (2.4 - 1.5 * p) * Hype.rand(0.8, 1.2);
+  const speed = 65 + 55 * p + Hype.rand(-8, 8);
+  const softP = 0.35 + 0.12 * p;
+  const sen = Math.floor(Math.random() * 5);
+  if (p > 0.25 && Math.random() < 0.18 + 0.2 * p) {
+    // follow-up from the same senator: one easy, one not, close together
+    const hardFirst = Math.random() < 0.5;
+    spawn({ hard: hardFirst, sen, speed });
+    S.pending.push({ at: S.t + Hype.rand(0.75, 1.0), spec: { hard: !hardFirst, sen, speed } });
+    S.spawnT += 0.8;
+  } else {
+    spawn({ hard: Math.random() > softP, sen, speed });
+  }
+}
+
+// ---------- loop ----------
+function loop(now, id) {
+  if (id !== runId) return;
+  const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
+  update(dt);
+  render();
+  if (S.over && S.overT <= 0) { endRound(); return; }
+  requestAnimationFrame((n) => loop(n, id));
+}
+
+function update(dt) {
+  S.t += dt;
+  S.cd = Math.max(0, S.cd - dt);
+  S.shake = Math.max(0, S.shake - dt);
+  for (let i = 0; i < 5; i++) S.ask[i] = Math.max(0, S.ask[i] - dt);
+  if (S.speech) { S.speech.t -= dt; if (S.speech.t <= 0) S.speech = null; }
+  if (S.over) { S.overT -= dt; }
+  else {
+    if (S.tut >= 0) tutorial(dt);
+    else {
+      S.hearing += dt;
+      const bi = Math.min(5, Math.floor(S.hearing / (HEARING_S / 6)));
+      while (S.blocks.length <= bi) S.blocks.push({ slip: false, soft: false });
+      director(dt);
+      if (S.hearing >= HEARING_S) finish('adjourned');
+      updateHud();
+    }
+    for (let i = S.pending.length - 1; i >= 0; i--) if (S.t >= S.pending[i].at) { spawn(S.pending[i].spec); S.pending.splice(i, 1); }
+    for (const b of S.bubbles) {
+      if (b.dead) continue;
+      b.age += dt;
+      const dx = HX - b.x, dy = HY - b.y, d = Math.hypot(dx, dy);
+      if (b.hold && d <= R - 30) { b.holding = true; continue; }
+      const step = b.speed * dt;
+      b.x += dx / d * step; b.y += dy / d * step;
+      if (d - step <= LAND) land(b);
+    }
+  }
+  S.bubbles = S.bubbles.filter((b) => !b.dead);
+  for (const f of S.fx) { f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += 18 * dt; }
+  S.fx = S.fx.filter((f) => f.t > 0);
+  for (const f of S.floats) { f.t -= dt; f.y -= 22 * dt; }
+  S.floats = S.floats.filter((f) => f.t > 0);
+  for (const p of S.puffs) p.t += dt;
+  S.puffs = S.puffs.filter((p) => p.t < 0.7);
+}
+
+// ---------- drawing ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+function render() {
+  ctx.save();
+  if (S.shake > 0) ctx.translate(Hype.rand(-5, 5) * S.shake * 2, Hype.rand(-4, 4) * S.shake * 2);
+  drawRoom();
+  drawSenators();
+  drawRange();
+  const list = S.bubbles.slice().sort((a, b) => Math.hypot(b.x - HX, b.y - HY) - Math.hypot(a.x - HX, a.y - HY));
+  for (const b of list) drawBubble(b);
+  drawPuffs();
+  drawHuang();
+  for (const f of S.fx) {
+    ctx.globalAlpha = Math.min(1, f.t * 1.5) * 0.8; ctx.fillStyle = f.col;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  drawSpeech();
+  ctx.textAlign = 'center';
+  for (const f of S.floats) {
+    ctx.globalAlpha = Math.min(1, f.t * 1.4);
+    ctx.font = '800 16px system-ui, -apple-system, sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,12,20,.85)'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawRoom() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1b2a4a'); g.addColorStop(0.3, '#22355c'); g.addColorStop(0.32, '#3b2a22'); g.addColorStop(1, '#1d2a44');
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  // wall panels
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 2;
+  for (let x = 20; x < W; x += 60) { rr(x, 10, 44, 80, 4); ctx.stroke(); }
+  // seal behind the dais
+  ctx.fillStyle = 'rgba(255,215,120,.12)'; ctx.beginPath(); ctx.arc(200, 60, 40, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,215,120,.28)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(200, 60, 32, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,215,120,.35)'; ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.fillText('★', 200, 68);
+  // carpet
+  ctx.fillStyle = '#1c2b52'; ctx.fillRect(-20, 200, W + 40, H);
+  ctx.fillStyle = 'rgba(255,255,255,.025)';
+  for (let y = 210; y < H; y += 24) ctx.fillRect(-20, y, W + 40, 2);
+}
+
+function drawSenators() {
+  for (let i = 0; i < 5; i++) {
+    const x = SEN_X[i], lean = S.ask[i] > 0 ? Math.sin(S.ask[i] * 9) * 2 + 5 : 0;
+    // shoulders + head (silhouettes)
+    ctx.fillStyle = ['#2c3550', '#3a2f45', '#2b3a3a', '#3b3341', '#2f3a52'][i];
+    rr(x - 26, SEN_Y + 6 + lean, 52, 40, 14); ctx.fill();
+    ctx.fillStyle = ['#c9a88a', '#e0c2a2', '#8d6a50', '#f0d3b8', '#b98d6a'][i];
+    ctx.beginPath(); ctx.arc(x, SEN_Y - 6 + lean, 14, 0, 7); ctx.fill();
+    ctx.fillStyle = ['#ddd', '#5a3b22', '#222', '#c9b28a', '#777'][i];
+    ctx.beginPath(); ctx.arc(x, SEN_Y - 11 + lean, 14, Math.PI, 0); ctx.fill();
+    // mic + light
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 14, SEN_Y + 30); ctx.lineTo(x + 8, SEN_Y + 12 + lean); ctx.stroke();
+    ctx.fillStyle = S.ask[i] > 0 ? '#ff4d5e' : '#40121a'; ctx.beginPath(); ctx.arc(x + 15, SEN_Y + 33, 3, 0, 7); ctx.fill();
+  }
+  // dais
+  const g = ctx.createLinearGradient(0, SEN_Y + 26, 0, SEN_Y + 74);
+  g.addColorStop(0, '#7a4f2e'); g.addColorStop(1, '#4b2f1b');
+  ctx.fillStyle = g; rr(0, SEN_Y + 30, W, 44, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(0, SEN_Y + 30, W, 3);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = '#efe6d2'; rr(SEN_X[i] - 20, SEN_Y + 42, 40, 12, 2); ctx.fill(); }
+}
+
+function drawRange() {
+  const pulse = S.tut === 1 && S.tutBubble && S.tutBubble.holding ? 0.35 + 0.25 * Math.sin(S.t * 8) : 0;
+  const ready = S.cd <= 0 ? 1 : 0.4;
+  ctx.save();
+  ctx.setLineDash([6, 8]); ctx.lineDashOffset = -S.t * 12;
+  ctx.strokeStyle = `rgba(200,225,255,${(0.28 + pulse) * ready})`; ctx.lineWidth = 2 + pulse * 4;
+  ctx.beginPath(); ctx.arc(HX, HY, R, 0, 7); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = `rgba(200,225,255,${0.04 + pulse * 0.15})`; ctx.beginPath(); ctx.arc(HX, HY, R, 0, 7); ctx.fill();
+}
+
+function drawBubble(b) {
+  const x = b.x - b.w / 2, y = b.y - b.h / 2;
+  const inRange = Math.hypot(b.x - HX, b.y - HY) <= R;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = b.hard ? '#ff4d5e' : '#eaf6ff';
+  rr(x, y, b.w, b.h, 10); ctx.fill();
+  // tail pointing at the witness
+  const a = Math.atan2(HY - b.y, HX - b.x), tx = b.x + Math.cos(a) * (b.h / 2 + 10), ty = b.y + Math.sin(a) * (b.h / 2 + 10);
+  ctx.beginPath(); ctx.moveTo(b.x - 8, b.y); ctx.lineTo(tx, ty); ctx.lineTo(b.x + 8, b.y); ctx.fill();
+  ctx.restore();
+  if (inRange) { ctx.strokeStyle = b.hard ? '#fff' : '#ffb84d'; ctx.lineWidth = 2.5; rr(x, y, b.w, b.h, 10); ctx.stroke(); }
+  ctx.fillStyle = b.hard ? '#fff' : '#1b2a4a';
+  ctx.font = '600 15px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  b.lines.forEach((l, i) => ctx.fillText(l, b.x, y + 16 + i * 18));
+  ctx.textBaseline = 'alphabetic';
+  // badge
+  ctx.font = '16px system-ui'; ctx.fillText(b.hard ? '❗' : '🙂', x + b.w - 4, y + 4);
+}
+
+function drawPuffs() {
+  for (const p of S.puffs) {
+    const k = p.t / 0.7, r = R * Math.min(1, p.t / 0.22);
+    ctx.globalAlpha = (1 - k) * 0.55; ctx.fillStyle = '#e9eef6';
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + p.t;
+      ctx.beginPath(); ctx.arc(HX + Math.cos(a) * r * 0.75, HY + Math.sin(a) * r * 0.75, r * 0.38, 0, 7); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(HX, HY, r * 0.5, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHuang() {
+  // witness table (between him and the dais)
+  ctx.fillStyle = '#2d4a3a'; rr(70, HY - 58, 260, 30, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(70, HY - 58, 260, 3);
+  // his mic
+  ctx.strokeStyle = '#0d0d0f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(236, HY - 40); ctx.lineTo(226, HY - 66); ctx.stroke();
+  ctx.fillStyle = S.speech ? '#ff4d5e' : '#3a1218'; ctx.beginPath(); ctx.arc(238, HY - 38, 3.5, 0, 7); ctx.fill();
+  const bob = S.speech ? Math.sin(S.t * 22) * 1.2 : 0;
+  // suit shoulders (he wore a suit, not the jacket)
+  ctx.fillStyle = '#1e2433';
+  ctx.beginPath(); ctx.moveTo(HX - 60, HY + 70); ctx.quadraticCurveTo(HX - 58, HY + 18, HX - 18, HY + 14);
+  ctx.lineTo(HX + 18, HY + 14); ctx.quadraticCurveTo(HX + 58, HY + 18, HX + 60, HY + 70); ctx.fill();
+  ctx.fillStyle = '#f2f2f2'; rr(HX - 10, HY + 10, 20, 8, 3); ctx.fill(); // shirt collar
+  // head from behind: grey-black hair
+  ctx.fillStyle = '#d8b493'; ctx.beginPath(); ctx.ellipse(HX - 25, HY + 2 + bob, 5, 8, 0, 0, 7); ctx.ellipse(HX + 25, HY + 2 + bob, 5, 8, 0, 0, 7); ctx.fill();
+  const hg = ctx.createRadialGradient(HX - 6, HY - 12 + bob, 4, HX, HY + bob, 28);
+  hg.addColorStop(0, '#8b8f97'); hg.addColorStop(1, '#2a2c31');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(HX, HY + bob, 25, 28, 0, 0, 7); ctx.fill();
+  // the chair, with the famous leather jacket draped over it
+  ctx.fillStyle = '#3d2b20'; rr(HX - 52, HY + 52, 104, 66, 10); ctx.fill();
+  ctx.fillStyle = '#121214';
+  ctx.beginPath(); ctx.moveTo(HX - 58, HY + 50); ctx.lineTo(HX + 58, HY + 50); ctx.lineTo(HX + 50, HY + 100);
+  ctx.lineTo(HX + 20, HY + 92); ctx.lineTo(HX - 10, HY + 104); ctx.lineTo(HX - 48, HY + 96); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(HX - 46, HY + 58); ctx.quadraticCurveTo(HX, HY + 66, HX + 44, HY + 58); ctx.stroke();
+  ctx.strokeStyle = '#9aa0aa'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(HX + 6, HY + 52); ctx.lineTo(HX + 2, HY + 98); ctx.stroke(); // zipper
+}
+
+function drawSpeech() {
+  if (!S.speech) return;
+  const sp = S.speech;
+  ctx.font = '700 16px system-ui, -apple-system, sans-serif';
+  const w = Math.min(330, ctx.measureText(sp.text).width + 24), x = HX - w / 2, y = HY + 112;
+  ctx.globalAlpha = Math.min(1, sp.t * 4);
+  ctx.fillStyle = sp.bad ? '#ffdde0' : '#ffffff'; rr(x, y, w, 30, 15); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(HX - 8, y + 1); ctx.lineTo(HX, y - 12); ctx.lineTo(HX + 8, y + 1); ctx.fill();
+  ctx.fillStyle = sp.bad ? '#b0172a' : '#1b2a4a'; ctx.textAlign = 'center';
+  ctx.fillText(sp.text, HX, y + 21, w - 16);
+  ctx.globalAlpha = 1;
+}
+
+// ---------- input ----------
+addEventListener('pointerdown', (e) => {
+  if (!S || S.over) return;
+  if (e.target.closest && e.target.closest('.hype-overlay, .hype-back, a, button')) return;
+  e.preventDefault();
+  recall();
+}, { passive: false });
+addEventListener('keydown', (e) => {
+  if (!S || S.over) return;
+  if (e.code === 'Space' || e.key === 'Enter') {
+    const ov = e.target.closest && e.target.closest('.hype-overlay');
+    if (ov && !ov.hidden) return;
+    e.preventDefault(); if (!e.repeat) recall();
+  }
+});
+
+// idle backdrop behind the splash
+S = { t: 0, bubbles: [], fx: [], puffs: [], floats: [], ask: [0, 0, 0, 0, 0], cd: 1, shake: 0, speech: null, tut: -1, over: 'idle' };
+render();
+
+Hype.init({
+  slug: 'not-that-i-recall',
+  title: 'Not That I Recall',
+  emoji: '🌫️',
+  date: 'Dec 3, 2026',
+  hook: 'Nvidia CEO Jensen Huang spent three hours before the Senate, recalling very little.',
+  startLabel: 'Take the oath',
+  onStart: start,
+});
+</script>
+</body>
+</html>
