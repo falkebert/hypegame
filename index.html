@@ -5,34 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hypegames</title>
 <meta name="description" content="The internet loses it. We make it a game. Viral moments, playable in seconds.">
-<meta name="theme-color" content="#0b2f86">
+<meta name="theme-color" content="#2f7a76">
 <link rel="stylesheet" href="shared/hype.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Play:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gruppo&family=Play&display=swap">
 <style>
-  :root { color-scheme: dark; --ink-bg: #123f9f; /* side cases sink into this blue */ }
-  html { overflow: hidden; background: #0b2f86; }
+  :root { color-scheme: dark; --menu: 'Gruppo', var(--font); /* THE menu typeface: everything except the brand bar and the cover titles */ --ink-bg: #22332f; /* side cases are tinted towards this */ }
+  html { overflow: hidden; background: #44706a url(shared/menu-bg.webp) 50% 50% / 100% 100% no-repeat fixed; }
   body.hub {
     height: 100dvh; overflow: hidden; background: none;
     user-select: none; -webkit-user-select: none;
   }
 
-  /* blue studio: lit wall, horizon, floor. layout() puts --floor just above the bottom edge of the cases. */
+  /* Backdrop: a strongly blurred photo of a server room (blur is baked into the file, so it costs nothing at runtime).
+     100% 100% stretches it to any window on purpose; there is nothing left in it that could look distorted. */
   .room { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
-    background:
-      radial-gradient(70% 62% at 50% 40%, rgba(112,184,255,.95) 0%, rgba(58,128,240,.75) 34%, rgba(24,82,200,0) 78%),
-      linear-gradient(180deg, #07205f 0%, #124ab8 60%, #0f3fa3 100%); }
-  .room::before { /* floor */
-    content: ''; position: absolute; left: 0; right: 0; top: var(--floor, 62%); bottom: 0;
-    background:
-      radial-gradient(75% 90% at 50% 0%, rgba(96,168,255,.75) 0%, rgba(40,104,220,.35) 45%, transparent 80%),
-      linear-gradient(180deg, #1650bd 0%, #0a2c7c 55%, #061c54 100%);
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 90px); mask-image: linear-gradient(180deg, transparent 0, #000 90px);
-  }
-  .room::after { /* contact shadow under the cases */
-    content: ''; position: absolute; left: 50%; top: var(--foot, 70%); width: var(--shw, 600px); height: calc(var(--shw, 600px) * .13);
-    transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgba(2,12,48,.62) 0%, rgba(2,12,48,.3) 45%, transparent 100%);
-  }
+    background: url(shared/menu-bg.webp) 50% 50% / 100% 100% no-repeat; }
 
   /* ---------- stage ---------- */
   .stage {
@@ -48,11 +35,12 @@
     position: absolute; left: calc(var(--w) / -2); top: calc(var(--h) / -2);
     width: var(--w); height: var(--h);
     transform-style: preserve-3d; will-change: transform;
-    --dim: 0; --shade: 0;
+    --dim: 0; --shade: 0; --fade: 0;
     pointer-events: none;   /* the empty box planes of .case/.lid must not swallow taps meant for the tray behind them */
   }
-  .face { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; pointer-events: auto; }
-  /* depth fade: faces sink into the background instead of using opacity (opacity would flatten the 3D box) */
+  .face { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; pointer-events: auto;
+    opacity: calc(1 - var(--fade)); /* only on the flat faces: on .case or .lid it would flatten the 3D box */ }
+  /* depth tint */
   .face::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
     background: var(--ink-bg); opacity: var(--dim);
@@ -67,21 +55,26 @@
   }
   .case.open .lid { transform: translateZ(calc(var(--d) / 2)) rotateY(-156deg); }
 
-  .front { inset: 0; border-radius: 5px; padding: 3.2%; background: #0d0d12; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+  .front { inset: 0; background: #000; }
+  /* Solid filler just behind the cover. Two planes that meet at an edge are both anti-aliased there and leave a
+     hairline through which the page background shines; this one closes it. Only needed while the case is closed. */
+  .core { inset: .5px; transform: translateZ(calc(var(--d) / 2 - 2px)); background: linear-gradient(180deg, #000 calc(var(--w) * .25), var(--c1) 0);
+    pointer-events: none; transition: visibility 0s .7s; }
+  .case.open .core { visibility: hidden; transition-delay: 0s; }
   /* no z-index inside the sleeve: stacked layers inside a 3D face get mis-clipped in Chromium. Paint order = DOM order. */
   .sleeve {
-    position: relative; height: 100%; overflow: hidden; border-radius: 2px; color: var(--ink);
+    position: relative; height: 100%; overflow: hidden; color: var(--ink);
     display: flex; flex-direction: column;
     background: linear-gradient(158deg, var(--c0) 0%, var(--c1) 52%, var(--c2) 128%);
   }
   /* black brand bar. Its height is tied to the case width, so the area below is always exactly 4:5 (see CASE_RATIO). */
   .band {
-    flex: none; display: flex; justify-content: center; align-items: center;
-    height: calc(var(--w) * .19); background: #000; color: #fff;
-    font-family: 'Play', var(--font); font-weight: 700; font-size: calc(var(--w) * .142); line-height: 1; letter-spacing: .015em;
+    flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 calc(var(--w) * .04) 0 calc(var(--w) * .05);
+    height: calc(var(--w) * .25); background: #000; color: #fff;
+    font-family: 'Play', var(--font); font-weight: 400; font-size: calc(var(--w) * .122); line-height: 1;
     white-space: nowrap;
   }
-  .band b { color: var(--hot); font-weight: 700; }
+  .band img { flex: none; display: block; width: calc(var(--w) * .17); height: calc(var(--w) * .17); padding: calc(var(--w) * .006); border: max(1.5px, calc(var(--w) * .008)) solid #fff; }
   .pic { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   /* text on top of a picture gets its own dark gradient so it stays readable */
@@ -96,39 +89,43 @@
     font-size: calc(var(--w) * .66); transform: rotate(var(--rot, -8deg));
     filter: drop-shadow(0 calc(var(--w) * .03) calc(var(--w) * .04) rgba(0,0,0,.35));
   }
-  .gen {
-    position: absolute; left: 7%; bottom: 5%;
-    font-family: var(--mono); font-weight: 700; font-size: calc(var(--w) * .04); letter-spacing: .1em; text-transform: uppercase;
-    background: rgba(0,0,0,.72); color: #f4f2ee; padding: .35em .6em; border-radius: 3px;
-  }
   .gloss {
-    position: absolute; inset: 0; pointer-events: none; border-radius: 5px;
+    position: absolute; inset: 0; pointer-events: none;
     background:
-      linear-gradient(102deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 22%, transparent 38%, transparent 74%, rgba(255,255,255,.07) 100%),
-      linear-gradient(90deg, rgba(0,0,0,.42) 0, transparent 5%);
+      linear-gradient(102deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 22%, transparent 38%, transparent 74%, rgba(255,255,255,.07) 100%);
   }
   .shadeov { position: absolute; inset: 0; pointer-events: none; background: #000; opacity: var(--shade); }
 
   .lid-in {
-    inset: 0; border-radius: 5px; padding: 3.2%; background: #0d0d12;
-    transform: rotateY(180deg) translateZ(1px);
+    inset: 0; border-radius: 5px; background: #0f0f13; transform: rotateY(180deg) translateZ(1px);
+    box-shadow: inset 0 0 0 calc(var(--w) * .012) #1b1b22, inset 0 0 calc(var(--w) * .08) #000;
+    --bw: calc(var(--w) * .88);   /* booklet width; the booklet is a scaled copy of the cover, so its picture is 4:5 too */
   }
+  /* closed case: the inside must not be rendered at all, otherwise it shines through the seams of the box */
+  .lid-in, .tray { visibility: hidden; transition: visibility 0s .75s; }
+  .case.open .lid-in, .case.open .tray { visibility: inherit; transition-delay: 0s; }
   .booklet {
-    height: 100%; border-radius: 2px; overflow: hidden; background: #efeae0; color: #16151a; padding: 9% 8%;
+    --w: var(--bw); position: absolute; left: 6%; top: 6%; width: 88%; height: 88%; border-radius: 2px;
+    overflow: hidden; background: #efeae0; color: #16151a; padding: 9% 12%;
     display: flex; flex-direction: column; gap: calc(var(--w) * .045); text-align: left;
-    box-shadow: inset -10px 0 18px -12px rgba(0,0,0,.35);
+    box-shadow: inset -10px 0 18px -12px rgba(0,0,0,.35), 1px 2px 0 #cfc9bb, 2px 4px 0 #a9a498, 0 6px 14px rgba(0,0,0,.8);
   }
-  .booklet .tp {
-    align-self: flex-start; font-family: var(--mono); font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-    font-size: max(10px, calc(var(--w) * .042)); background: #16151a; color: #efeae0; padding: .35em .6em; border-radius: 3px;
+  /* four black plastic tabs that hold the booklet (after it in the DOM, so they are painted on top) */
+  .clip {
+    position: absolute; width: 13%; height: 11%; background: linear-gradient(180deg, #34343e 0%, #1d1d24 22%, #121217 100%);
+    box-shadow: 0 3px 7px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 #000;
   }
-  .booklet .tg { margin: 0; font-weight: 800; letter-spacing: -.02em; line-height: 1.08; font-size: max(14px, calc(var(--w) * .078)); }
-  .booklet .ch { margin: auto 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 5px; }
-  .booklet .ch li {
-    font-family: var(--mono); font-size: max(10px, calc(var(--w) * .04)); border: 1px solid rgba(22,21,26,.45);
-    border-radius: 999px; padding: .15em .6em;
-  }
-  .booklet.haspic { padding: 0; gap: 0; background: #000; box-shadow: none; }
+  .clip.l { left: 0; border-radius: 0 999px 999px 0; } .clip.r { right: 0; border-radius: 999px 0 0 999px; }
+  .clip.t { top: 17%; } .clip.b { bottom: 17%; }
+  /* Booklet type follows the big title below the cases: Gruppo, lowercase. The font only has one very thin weight,
+     so the small sizes get a hair of stroke to stay readable on paper. */
+  .booklet .tp, .booklet .tg, .booklet .ch li { font-family: var(--menu); font-weight: 400; text-transform: lowercase; }
+  .booklet .tp { align-self: flex-start; line-height: 1.1; font-size: max(12px, calc(var(--w) * .056)); -webkit-text-stroke: .035em currentColor;
+    padding-bottom: .4em; border-bottom: 1px solid currentColor; }
+  .booklet .tg { margin: 0; line-height: 1.2; font-size: max(15px, calc(var(--w) * .092)); -webkit-text-stroke: .022em currentColor; }
+  .booklet .ch { margin: auto 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px .9em; }
+  .booklet .ch li { line-height: 1.25; font-size: max(12px, calc(var(--w) * .054)); -webkit-text-stroke: .035em currentColor; }
+  .booklet.haspic { padding: 0; gap: 0; background: #000; }
 
   /* base: tray with the disc, back, and the four edges */
   .tray {
@@ -140,49 +137,51 @@
   }
   .case.open .tray { pointer-events: auto; cursor: pointer; }
   .disc {
-    position: relative; width: 76%; aspect-ratio: 1; border-radius: 50%; flex: none;
-    background: linear-gradient(140deg, var(--c1), var(--c2));
+    position: relative; width: 90%; aspect-ratio: 1; border-radius: 50%; flex: none;
+    /* silver, with the cover as a barely visible black and white print (--print, no text in it).
+       The veil is part of the background: no opacity layers inside a 3D face. */
+    background: linear-gradient(140deg, rgba(226,229,234,.74), rgba(176,181,190,.8)), var(--print, none) 50% 50% / cover, #b9bdc6;
     box-shadow: 0 6px 18px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.25);
     display: grid; place-items: center;
     animation: spin 9s linear infinite; animation-play-state: paused;
   }
   .case.open .disc { animation-play-state: running; }
-  .disc::before { /* light streaks */
-    content: ''; position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: screen; opacity: .55;
-    background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,.75) 13%, transparent 20% 50%, rgba(255,255,255,.5) 62%, transparent 70% 100%);
+  .disc::before { /* light streaks with a faint rainbow, like a real disc */
+    content: ''; position: absolute; inset: 0; border-radius: 50%; 
+    background: conic-gradient(from 20deg, transparent 0 4%, rgba(255,150,190,.22) 8%, rgba(255,240,170,.26) 10.5%, rgba(255,255,255,.7) 13%, rgba(160,240,225,.28) 16%, rgba(150,180,255,.24) 18.5%, transparent 23% 52%,
+      rgba(255,170,200,.16) 56%, rgba(255,245,190,.2) 59%, rgba(255,255,255,.5) 62%, rgba(170,235,235,.22) 65.5%, rgba(170,180,255,.18) 68.5%, transparent 73% 100%);
   }
-  .disc::after { /* hub */
-    content: ''; position: absolute; width: 24%; aspect-ratio: 1; border-radius: 50%;
+  .disc .hole { /* a real element, so the button is painted on top of it (DOM order, no z-index) */
+    position: absolute; width: 24%; aspect-ratio: 1; border-radius: 50%;
     background: radial-gradient(circle, #101016 0 30%, #c9c9d3 32% 46%, #7d7d8c 48% 100%);
     box-shadow: 0 0 0 1px rgba(0,0,0,.35);
   }
-  .disc span { font-size: calc(var(--w) * .2); transform: translateY(-112%); line-height: 1; }
-  .go {
+  .go { /* sits on the disc and spins with it; the whole tray is the link */
+    position: absolute; transform: translateY(calc(var(--w) * .265));   /* below the hole */
     /* --os = scale of the opened case on narrow screens; divide so the button stays a real 44 px target */
-    min-height: calc(44px / var(--os, 1)); min-width: 60%; padding: 0 22px; border-radius: 999px; display: grid; place-items: center;
-    background: var(--zap); color: #15130a; font-weight: 800; font-size: max(calc(16px / var(--os, 1)), calc(var(--w) * .075)); letter-spacing: -.01em;
+    min-height: calc(44px / var(--os, 1)); min-width: 46%; padding: 0 22px; border-radius: 999px; display: grid; place-items: center;
+    background: #111116; color: #fff; font-family: var(--menu); font-weight: 400; text-transform: lowercase; line-height: 1; -webkit-text-stroke: .03em currentColor;
+    font-size: max(calc(20px / var(--os, 1)), calc(var(--w) * .1));
   }
-  .tray:hover .go, .tray:focus-visible .go { background: #fff; }
+  .tray:hover .go, .tray:focus-visible .go { background: #fff; color: #111116; }
   .tray:focus-visible { outline: none; }
-  .back { inset: 0; border-radius: 5px; transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
+  .back { inset: 0; transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); }
   .side { backface-visibility: visible; -webkit-backface-visibility: visible; }
   .spine { left: calc(var(--d) / -2); top: 0; width: var(--d); height: 100%; transform: rotateY(-90deg); }
   .spine-label {
-    position: absolute; inset: 2.5% 9%; border-radius: 1px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    background: linear-gradient(180deg, var(--c1), var(--c0)); color: var(--ink0);
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: var(--c1); color: var(--ink);
     display: flex; align-items: center; gap: .5em; padding: .7em 0;
+    border-top: calc(var(--w) * .25) solid #000;   /* the brand bar runs around the side */
     writing-mode: vertical-rl; text-orientation: sideways; white-space: nowrap; overflow: hidden;
-    font-weight: 800; letter-spacing: -.01em; font-size: calc(var(--d) * .46);
+    font: 800 calc(var(--d) * .46) / 1.2 var(--font);
   }
-  .spine-label i { font-style: normal; writing-mode: horizontal-tb; font-size: 1.05em; }
-  .spine-label small { margin-top: auto; font-family: var(--mono); font-weight: 700; font-size: .72em; letter-spacing: .1em; opacity: .75; }
+  .spine-label b { font: var(--tf, inherit); line-height: 1; }   /* same typeface as the title on the cover (font in games.js) */
+  .spine-label small { margin-top: auto; font-family: var(--menu); font-weight: 400; text-transform: lowercase; font-size: .9em; -webkit-text-stroke: .03em currentColor; }
   .edge { left: calc(var(--w) - var(--d) / 2); top: 0; width: var(--d); height: 100%; transform: rotateY(90deg);
-    /* tinted plastic with two clasps, so the right-hand stack carries colour too */
-    background:
-      linear-gradient(180deg, transparent 0 30%, rgba(255,255,255,.16) 30% 32.5%, transparent 32.5% 67.5%, rgba(255,255,255,.16) 67.5% 70%, transparent 70%),
-      linear-gradient(90deg, rgba(8,8,11,.75), rgba(8,8,11,.4) 50%, rgba(8,8,11,.75)),
-      linear-gradient(180deg, var(--c1), var(--c0)); }
-  .topf { left: 0; top: calc(var(--d) / -2); width: 100%; height: var(--d); transform: rotateX(90deg); background: #15151c; }
+    /* same plain colour as the spine, with the brand bar running around */
+    background: linear-gradient(180deg, #000 calc(var(--w) * .25), var(--c1) 0); }
+  .topf { left: 0; top: calc(var(--d) / -2); width: 100%; height: var(--d); transform: rotateX(90deg); background: #000; }
   .botf { left: 0; top: calc(var(--h) - var(--d) / 2); width: 100%; height: var(--d); transform: rotateX(-90deg); }
 
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -190,11 +189,11 @@
   /* ---------- title ---------- */
   .name {
     position: fixed; left: 0; right: 0; top: var(--ty, 80%); z-index: 2; margin: 0; padding: 0 20px; pointer-events: none;
-    text-align: center; font-weight: 800; letter-spacing: -.035em; line-height: 1; white-space: nowrap; color: #fff;
-    font-size: clamp(34px, 8.5vw, 76px); text-shadow: 0 2px 24px rgba(3,18,66,.45);
+    text-align: center; font-family: var(--menu); font-weight: 400; text-transform: lowercase; line-height: 1; white-space: nowrap; color: #fff;
+    font-size: clamp(38px, 9vw, 84px); text-shadow: 0 2px 24px rgba(4,20,18,.5);
   }
 
-  .veil { position: fixed; inset: 0; z-index: 20; background: #061c54; opacity: 0; pointer-events: none; transition: opacity .38s ease; }
+  .veil { position: fixed; inset: 0; z-index: 20; background: #0c1a18; opacity: 0; pointer-events: none; transition: opacity .38s ease; }
   body.launching .veil { opacity: 1; pointer-events: auto; }
   body.launching .case.open .disc { animation-duration: .35s; }
 
@@ -226,7 +225,6 @@
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mod = (a, n) => ((a % n) + n) % n;
   const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- look of the flow (all relative to the case width) ----
@@ -234,10 +232,9 @@
   let GAP = 0.80;          // centre case → first side case (tighter on narrow screens, see layout())
   let SPACING = 0.21;      // distance between stacked side cases
   const PUSH = 0.55;       // how far side cases sit back
-  const FADE_FROM = 3.6, FADE_TO = 5.4;   // side cases sink into the dark between these offsets
-  // Height of a case in case widths. 3.2% frame on every side, .19 brand bar, then a 4:5 picture area:
-  // .064 + .19 + (1 - .064) * 5 / 4 = 1.424. Change one of these and the picture ratio changes too.
-  const CASE_RATIO = 1.424;
+  // Height of a case in case widths: .25 brand bar plus a 4:5 picture area (5 / 4) = 1.5.
+  // Covers run to the edge, no frame. Change one of these and the picture ratio changes too.
+  const CASE_RATIO = 1.5;
   const LID_OPEN = 156;    // must match the CSS angle of .case.open .lid
 
   function ink(hex) { // readable text colour on top of a cover colour
@@ -249,14 +246,14 @@
 
   // Pictures are optional. cover = front of the case, inside = left page of the opened case.
   // coverTitle / insideTitle: true lays the title over the picture as real text.
+  const BAND = '<div class="band"><span>HypeGames</span><img src="shared/logo.svg" alt="" draggable="false"></div>';
   const pic = (src, title, g) => `<div class="pic"><img src="${esc(src)}" alt="" draggable="false" decoding="async">${title ? `<div class="over"><div class="ttl">${esc(g.title)}</div></div>` : ''}</div>`;
   const front = (g) => g.cover ? pic(g.cover, g.coverTitle, g) : `<div class="pic">
                 <div class="art" aria-hidden="true">${esc(g.emoji)}</div>
                 <div class="ttl">${esc(g.title)}</div>
-                <div class="gen">${esc(g.genre)}</div>
               </div>`;
   const booklet = (g) => g.inside
-    ? `<div class="booklet haspic"><div class="band"><span><b>HYPE</b>GAMES</span></div>${pic(g.inside, g.insideTitle, g)}</div>`
+    ? `<div class="booklet haspic">${BAND}${pic(g.inside, g.insideTitle, g)}</div>`
     : `<div class="booklet">
               <span class="tp">${esc(g.topic)}</span>
               <p class="tg">${esc(g.tagline)}</p>
@@ -264,7 +261,11 @@
             </div>`;
 
   function boot() {
-    const games = (window.HYPE_GAMES || []).slice().sort((a, b) => (b.sort || '').localeCompare(a.sort || ''));
+    const catalog = (window.HYPE_GAMES || []).slice().sort((a, b) => (b.sort || '').localeCompare(a.sort || ''));
+    // A shelf, not a ring: every game stands in it exactly once, so you can see how many there are.
+    // The newest starts in the middle, the others alternate right and left of it.
+    const games = [];
+    catalog.forEach((g, i) => (i % 2 ? games.push(g) : games.unshift(g)));
     const n = games.length;
     const stage = $('stage'), flow = $('flow');
     if (!n) { $('title').textContent = 'No games yet'; return; }
@@ -279,32 +280,35 @@
       el.className = 'case';
       el.dataset.i = i;
       el.style.cssText = `--c0:${c[0]};--c1:${c[1]};--c2:${c[2]};--ink:${ink(c[1])};--ink0:${ink(c[0])};--ts:${ts};--rot:${rot}deg`;
+      if (g.font) el.style.setProperty('--tf', g.font);
+      if (g.disc) el.style.setProperty('--print', `url("${new URL(g.disc, location.href).href}")`);
       el.innerHTML = `
         <div class="lid">
           <div class="face front">
             <div class="sleeve">
-              <div class="band"><span><b>HYPE</b>GAMES</span></div>
+              ${BAND}
               ${front(g)}
             </div>
             <i class="gloss"></i><i class="shadeov"></i>
           </div>
           <div class="face lid-in">
             ${booklet(g)}
+            <i class="clip l t"></i><i class="clip l b"></i><i class="clip r t"></i><i class="clip r b"></i>
           </div>
         </div>
         <a class="face tray" href="games/${encodeURIComponent(g.slug)}/index.html" tabindex="-1" aria-label="Play ${esc(g.title)}">
-          <span class="disc"><span aria-hidden="true">${esc(g.emoji)}</span></span>
-          <span class="go">Play</span>
+          <span class="disc"><i class="hole"></i><span class="go">Play</span></span>
         </a>
+        <div class="face core"></div>
         <div class="face back plastic"></div>
-        <div class="face side spine plastic"><div class="spine-label"><i aria-hidden="true">${esc(g.emoji)}</i>${esc(g.title)}<small>${esc(g.topic)}</small></div></div>
+        <div class="face side spine plastic"><div class="spine-label"><b>${esc(g.title)}</b><small>${esc(g.topic)}</small></div></div>
         <div class="face side edge"></div>
         <div class="face side topf"></div>
         <div class="face side botf plastic"></div>`;
       flow.appendChild(el);
       return el;
     });
-    $('srnav').innerHTML = games.map((g) => `<a tabindex="-1" href="games/${encodeURIComponent(g.slug)}/index.html">${esc(g.title)}</a>`).join(' ');
+    $('srnav').innerHTML = catalog.map((g) => `<a tabindex="-1" href="games/${encodeURIComponent(g.slug)}/index.html">${esc(g.title)}</a>`).join(' ');
 
     // ---- state ----
     let W = 240, H = 338, D = 28, openScale = 1;
@@ -316,10 +320,11 @@
     const fromHash = () => {
       const slug = decodeURIComponent((location.hash || '').slice(1));
       const i = games.findIndex((g) => g.slug === slug);
-      return i < 0 ? 0 : i;
+      return i < 0 ? games.indexOf(catalog[0]) : i;
     };
     pos = target = fromHash();
-    const cur = () => mod(Math.round(target), n);
+    const stop = (v) => clamp(Math.round(v), 0, n - 1);   // nearest case, never past the ends
+    const cur = () => stop(target);
 
     function layout() {
       const r = stage.getBoundingClientRect();
@@ -327,18 +332,19 @@
       $('title').style.fontSize = '';
       const th = parseFloat(getComputedStyle($('title')).fontSize);
       const gap = clamp(r.height * 0.07, 22, 64);
-      H = Math.max(150, Math.min((r.height - th - gap) * 0.8, 560, r.width * 0.64 * CASE_RATIO));
+      H = Math.max(150, Math.min((r.height - th - gap) * 0.8, 560, r.width * (n > 2 ? 0.54 : 0.62) * CASE_RATIO));
       W = H / CASE_RATIO; D = Math.max(18, W * 0.115);
       const top = (r.height - (H + gap + th)) / 2, px = (v) => v.toFixed(1) + 'px';
       const root = document.documentElement.style;
       root.setProperty('--cy', px(top + H / 2));
       root.setProperty('--oy', px(top + H * 0.3));
       root.setProperty('--ty', px(top + H + gap));
-      root.setProperty('--floor', px(top + H * 0.72));
-      root.setProperty('--foot', px(top + H * 1.015));
-      root.setProperty('--shw', px(Math.min(W * 2.9, r.width * 1.15)));
       const narrow = r.width < W * 2.7;            // phone: tuck the stack behind the centre case
-      GAP = narrow ? 0.6 : 0.8; SPACING = narrow ? 0.15 : 0.21;
+      GAP = narrow ? 0.56 : 0.8; SPACING = narrow ? 0.15 : 0.21;
+      // squeeze the side stacks until the outermost case still fits in the window (.88 = perspective, .33 = half a turned case plus margin)
+      const room = (r.width / 2 - 10) / 0.88 / W - 0.33;
+      GAP = Math.min(GAP, Math.max(0.5, room));
+      if (n > 2) SPACING = clamp((room - GAP) / (n - 2), 0.015, SPACING);
       flow.style.setProperty('--w', W.toFixed(1) + 'px');
       flow.style.setProperty('--h', H.toFixed(1) + 'px');
       flow.style.setProperty('--d', D.toFixed(1) + 'px');
@@ -349,19 +355,14 @@
     }
 
     function render() {
-      const c = mod(Math.round(pos), n);
+      const c = stop(pos);
       for (let i = 0; i < n; i++) {
-        let d = i - pos; d = mod(d + n / 2, n) - n / 2;      // wrap: the flow is a ring
+        const d = i - pos;
         const ad = Math.abs(d), t = clamp(d, -1, 1), sgn = d < 0 ? -1 : 1;
         let x = (t * GAP + (d - t) * SPACING) * W;
         let z = -(Math.abs(t) * PUSH + Math.max(0, ad - 1) * 0.03) * W;
         let ry = -t * ANGLE, sc = 1;
-        if (n / 2 < FADE_TO) {                               // few games: the ring closes behind the centre case
-          const from = Math.max(1, n / 2 - 1), b = clamp((ad - from) / (n / 2 - from || 1), 0, 1);
-          x *= 1 - b * b * (3 - 2 * b); z -= b * W * 1.1;
-        }
-        let dim = ad <= 1 ? ad * 0.1 : 0.1 + (ad - 1) * 0.11;
-        if (ad > FADE_FROM) dim = Math.max(dim, (ad - FADE_FROM) / (FADE_TO - FADE_FROM));
+        let fade = 0, dim = ad <= 1 ? ad * 0.1 : Math.min(0.45, 0.1 + (ad - 1) * 0.08);
         if (openT > 0) {
           if (i === c) {
             // slide right so the open spread (lid + tray) sits centred; the lid swings towards
@@ -371,16 +372,13 @@
             sc = 1 + (openScale - 1) * openT;
           } else {
             x += sgn * openT * W * 1.1; z -= openT * W * 0.3;
-            dim = dim + (1 - dim) * openT * 0.9;
+            fade = openT * 0.85;
           }
         }
-        // the case right behind the centre one would peek out when that one opens
-        if (openT > 0 && n / 2 < FADE_TO && ad > n / 2 - 0.5 && ad > 1) dim = 1;
         const el = cases[i], st = el.style;
-        if (dim >= 0.99) { st.visibility = 'hidden'; continue; }
-        st.visibility = 'visible';
         st.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${ry.toFixed(2)}deg)` + (sc !== 1 ? ` scale(${sc.toFixed(3)})` : '');
         st.setProperty('--dim', dim.toFixed(3));
+        st.setProperty('--fade', fade.toFixed(3));
         st.setProperty('--shade', (Math.abs(t) * 0.34).toFixed(3));
       }
       if (c !== shown) show(c);
@@ -423,10 +421,10 @@
     }
     function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
-    function go(delta) { if (open) close(); target = Math.round(target) + delta; settle(); kick(); }
+    function go(delta) { if (open) close(); target = stop(stop(target) + delta); settle(); kick(); }
     function openCase() {
       if (open) return;
-      open = true; target = Math.round(target);
+      open = true; target = stop(target);
       const el = cases[cur()]; el.classList.add('open');
       el.querySelector('.tray').tabIndex = 0;
       kick();
@@ -458,7 +456,9 @@
       if (!moved && Math.abs(dx) > 7) { moved = true; stage.classList.add('dragging'); if (open) close(); }
       if (!moved) return;
       const per = Math.max(86, W * 0.5);                     // px of drag per case
-      pos = drag.pos0 - dx / per; target = pos;
+      pos = drag.pos0 - dx / per;
+      const end = clamp(pos, 0, n - 1); pos = end + (pos - end) * 0.3;   // rubber band at both ends
+      target = pos;
       const now = performance.now(), ddt = now - drag.lt;
       if (ddt > 0) { const v = -(e.clientX - drag.lx) / per / (ddt / 1000); drag.v = drag.v * 0.6 + v * 0.4; drag.lx = e.clientX; drag.lt = now; }
       kick();
@@ -468,7 +468,7 @@
       const d = drag; drag = null; stage.classList.remove('dragging');
       if (moved) {
         const idle = performance.now() - d.lt > 90;
-        target = Math.round(pos + (idle ? 0 : clamp(d.v * 0.16, -4, 4)));
+        target = stop(pos + (idle ? 0 : clamp(d.v * 0.16, -4, 4)));
         settle(); kick();
       }
     };
@@ -484,8 +484,7 @@
       if (el.classList.contains('open')) return;             // tapping the booklet does nothing
       if (open) { close(); return; }
       const i = +el.dataset.i;
-      let d = i - mod(Math.round(target), n); d = mod(d + n / 2, n) - n / 2;
-      if (Math.round(d) === 0) openCase(); else go(Math.round(d));
+      if (i === cur()) openCase(); else go(i - cur());
     });
     // taps anywhere outside the stage close the case (but links keep working)
     document.addEventListener('click', (e) => { if (open && !e.target.closest('.stage, a')) close(); });
@@ -516,7 +515,7 @@
       }
     });
 
-    addEventListener('hashchange', () => { const i = fromHash(); if (i !== cur()) go(Math.round(mod(i - cur() + n / 2, n) - n / 2)); });
+    addEventListener('hashchange', () => { const i = fromHash(); if (i !== cur()) go(i - cur()); });
     addEventListener('pageshow', () => { document.body.classList.remove('launching'); close(); });
     addEventListener('resize', layout);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);

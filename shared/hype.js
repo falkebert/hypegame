@@ -168,7 +168,7 @@
     document.body.classList.add('hype-game');
     const home = '../../index.html#' + encodeURIComponent(c.slug || '');
     cfg._home = home;
-    const back = el('a', { className: 'hype-back', href: home }, '← <b>HYPE</b>GAMES');
+    const back = el('a', { className: 'hype-back', href: home }, '<span aria-hidden="true">←</span>HypeGames');
     back.setAttribute('aria-label', 'Back to all games');
     document.body.appendChild(back);
 

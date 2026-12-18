@@ -1,5 +1,5 @@
 /* Hypegames – shared base styles for every game */
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500;700&family=Play&display=swap');
 
 :root {
   --bg: #0e0e13;
@@ -35,13 +35,13 @@ button { font-family: inherit; }
 /* back pill, top left */
 .hype-back {
   position: fixed; top: 10px; left: 10px; z-index: 50;
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 10px; border-radius: 999px;
-  background: rgba(14,14,19,.72); border: 1px solid var(--line);
-  color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500;
-  backdrop-filter: blur(6px);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 13px 4px 11px; border-radius: 999px;
+  background: #000; border: 1px solid rgba(255,255,255,.28); color: #fff; text-decoration: none;
+  font: 400 16px/1 'Play', system-ui, sans-serif;
 }
-.hype-back b { color: var(--hot); }
+/* phones: compact, so it stays clear of the HUD on the right; very narrow ones show the arrow only */
+@media (max-width: 480px) { .hype-back { gap: 6px; padding: 4px 11px 4px 10px; font-size: 14px; } }
+@media (max-width: 345px) { .hype-back { font-size: 0; gap: 0; padding: 4px 13px; } .hype-back span { font-size: 16px; } }
 
 /* overlays (start / end) */
 .hype-overlay {
