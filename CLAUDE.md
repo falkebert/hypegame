@@ -21,20 +21,32 @@ Eine Website, die aktuelles Tagesgeschehen – besonders **virale Momente** – 
 - Keine Tragödien (Tote, Katastrophen, Gewalt) als Spielmaterial; private Personen nicht vorführen.
 
 ## Aktueller Stand: Proof of Concept
-13 Prototypen zu recherchierten viralen Momenten (Stand 26.11.2026) plus Hauptmenü. **Die Seite und alle Spiele sind englisch.** Diese Datei bleibt deutsch.
+Auf der Plattform sind vier Spiele: `compute-clicker`, `security-training`, `pattinson-jobs` („He Takes Every Job“), `borderline-genius`. **Die Seite und alle Spiele sind englisch.** Diese Datei bleibt deutsch.
+
+Die übrigen elf Prototypen vom 26.11.2026 liegen noch unter `games/`, stehen aber nicht mehr im Katalog (Katalogeinträge: Git-Historie von `shared/games.js`). Sie sind über ihre direkte Adresse weiter erreichbar, falls der Ordner mit hochgeladen wird.
 
 ## Technik & Aufbau
 - Statische HTML/CSS/JS-Dateien ohne Build-Schritt.
-- `index.html` – Hauptmenü: minimalistischer 3D-Cover-Flow aus Spielehüllen (reines CSS-3D, keine Bilddateien). Liest den Katalog aus `shared/games.js` (mit Cache-Buster).
+- `index.html` – Hauptmenü: minimalistischer 3D-Cover-Flow aus Spielehüllen (reines CSS-3D, keine Bilddateien). Vier Hüllen vor blauem Raum-Verlauf, darunter nur der große Titel – sonst steht nichts auf der Seite. Liest den Katalog aus `shared/games.js` (mit Cache-Buster).
   - Bedienung: Wischen/Ziehen mit Trägheit und Einrasten, Mausrad, Pfeiltasten, Tippen auf eine seitliche Hülle wählt sie aus. Der Stapel ist ein Ring (läuft endlos durch).
-  - Tippen auf die mittlere Hülle (oder Enter): Deckel schwenkt um den Rücken auf, links das „Booklet“ (Topic, Tagline, Chips), rechts Disc und „Play“. Schließen: daneben tippen oder Escape.
-  - Unter der Auswahl: Titel, Datum / Topic / Genre und der News-Button „wait, what? ↗“ (Google-News-Suche mit `newsQuery`, neuer Tab).
+  - Tippen auf die mittlere Hülle (oder Enter): Deckel schwenkt um den Rücken auf, links das „Booklet“ (Topic, Tagline, Chips – oder ein Bild), rechts Disc und „Play“. Schließen: daneben tippen oder Escape.
+  - Cover: schwarzer Balken mit „HYPEGAMES“ in der Schrift Play, darunter die Bildfläche. **Coverbilder sind Hochformat 4:5 (z. B. 1200 × 1500 px)**, vorne (`cover`) und innen links (`inside`); `coverTitle` / `insideTitle: true` legt den Titel als Text darüber. Ohne Bild: Farbverlauf + Emoji. Das Verhältnis hängt an `CASE_RATIO` und der Balkenhöhe im CSS.
+  - Bei wenigen Spielen (unter 11) schließt sich der Ring hinter der mittleren Hülle, sonst verschwinden die Hüllen seitlich im Blau.
   - `index.html#<slug>` wählt ein Spiel vor; der Zurück-Link der Spiele nutzt das.
   - Stellschrauben (Winkel, Abstände, Ausblenden) stehen als Konstanten oben im Script. Fallstricke stehen als Kommentare im CSS (kein `opacity` und kein `z-index` innerhalb der 3D-Flächen, `pointer-events` der leeren Box-Ebenen).
-- `shared/games.js` – Katalog. Felder: `slug, title, topic, date, sort, tagline, genre, emoji, colors[3], newsQuery, chips[]`. `title` muss exakt dem Titel in `Hype.init` entsprechen, `sort` = ISO-Datum des Ereignisses (neueste zuerst).
+- `shared/games.js` – Katalog. Felder: `slug, title, topic, sort, tagline, genre, emoji, colors[3], chips[]`, optional `cover, coverTitle, inside, insideTitle`. `title` muss exakt dem Titel in `Hype.init` entsprechen, `sort` = ISO-Datum (neueste zuerst, wird nirgends angezeigt).
 - `shared/hype.js` + `shared/hype.css` – gemeinsame Basis (Start-/Ende-Overlay, Bestwert, Teilen, Sounds, Vibration, Gyro mit Fallback, Canvas-Skalierung). API-Doku steht oben in `hype.js`.
 - `games/<slug>/index.html` – ein Spiel = eine Datei. `games/_template/` ist das Minimalbeispiel.
 - Lokale Vorschau: `python -m http.server 8765` im Projektordner (oder `.claude/launch.json` → „hypegames“), dann `http://localhost:8765`.
+
+## Übernommene Spiele (eigene Optik, ohne `hype.js`)
+- `borderline-genius` – englische Fassung von Grenzgenial (Original: `D:/Code/grenzgenial`, falkebert.de/grenzgenial). Einmalig übersetzte Kopie: Änderungen am Original kommen nicht automatisch an. Ohne Service Worker/PWA, eigene Speicher-Schlüssel (`hype-borderline-*`), Share-Text im Hypegames-Format.
+- `compute-clicker` – fertiger Build aus `D:/Code/compute`, **kein Quellcode vorhanden** (`assets/app.js` ist minifiziert). Videos auf 512 px und Musik auf 96 kbit/s verkleinert (170 → 21 MB). Kein Share-Text, weil es keine Runden gibt. Speichert den Stand unter `ai-evolution-clicker-save`.
+
+## He Takes Every Job: Levelprinzip
+- Ein Level = ein Leben von 16 bis 100. Mit mindestens einem Job 100 werden = geschafft; letzter Job weg = Game Over, „Play again“ startet dasselbe Level. Höchstens 3 Jobs gleichzeitig; verscheuchen durch Antippen.
+- 10 Level, 20 s bis 3 min. Alle Stellschrauben stehen in `LEVELS` oben im Script. Fortschritt in `hype-pattinson-lives`.
+- Balance nur mit simulierten Spielern abgestimmt: 1–5 leicht, 6–8 Übungssache, 9–10 hart.
 
 ## Teilen (in jedem Spiel gleich)
 `Hype.end` baut den Text, zeigt ihn als Vorschau („tap to copy“) und teilt ihn (Touch: nativer Teilen-Dialog, sonst Zwischenablage). Kein Werbesatz, nie:
@@ -74,5 +86,5 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 - `ram-altman`: Altmans berichtete Wortwahl war „quite terrible“, die Umbenennung auf X war nur kurz, Musks Meme kam am 01.11. Die Brief-Mechanik wurde gestrichen (funktionierte nur über Lesen).
 - `rm-rf`: der Entschuldigungsbrief nach der Runde ist weiterhin mehrere Absätze lang; die rote Terminal-Kaskade zeigt immer Datenbank und Backups, egal welcher Befehl schuld war.
 - `punch-plush`: Level 1 ist für unachtsames Spielen knapp (3 Plüschtiere in 18 Zügen), nicht neu ausbalanciert.
-- `pattinson-jobs`: auf 320 px Breite werden vier dreizeilige Jobtitel abgeschnitten.
+- `pattinson-jobs`: auf 320 px Breite können dreizeilige Jobtitel abgeschnitten werden.
 - Wer in einer geführten ersten Runde gar nichts tut, bleibt in einigen Spielen (`escalator`, `pattinson-jobs`, `proof-tower`) im Tutorial stehen; die Runde endet dort nicht von selbst.

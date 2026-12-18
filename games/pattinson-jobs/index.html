@@ -11,8 +11,33 @@
   @media (min-width: 540px) { #app { border-left: 1px solid #1e2944; border-right: 1px solid #1e2944; } }
   #spacer { flex: 0 0 52px; }
   .hype-hud { z-index: 31; }
-  #hudLost.warn { background: rgba(255,46,77,.85); border-color: #ff2e4d; animation: hudPulse .4s infinite alternate; }
+  #hudJobs { display: flex; align-items: center; gap: 5px; }
+  #hudJobs i { width: 13px; height: 16px; border-radius: 3px; background: #3ddc84; }
+  #hudJobs i.no { background: rgba(255,255,255,.16); }
+  #hudJobs.warn i:not(.no) { background: #fff; }
+  #hudJobs.warn { background: rgba(255,46,77,.85); border-color: #ff2e4d; animation: hudPulse .4s infinite alternate; }
   @keyframes hudPulse { to { transform: scale(1.08); } }
+
+  /* ---------- Lebenslauf: 16 bis 100 ---------- */
+  #life { flex: 0 0 48px; display: flex; align-items: center; gap: 12px; padding: 0 14px 4px; font-family: var(--mono); font-weight: 700; color: #f4f2ee; }
+  #life .age { flex: 0 0 auto; min-width: 74px; display: flex; align-items: baseline; gap: 6px; }
+  #life .age small { font-size: 14px; color: #a9b3d6; }
+  #ageNum { font: 800 32px/1 var(--font); letter-spacing: -.03em; color: #ffd43b; font-variant-numeric: tabular-nums; }
+  #lifeBar { position: relative; flex: 1; height: 12px; border-radius: 99px; background: #1c2749; box-shadow: inset 0 0 0 1px #33427a; }
+  #lifeFill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 99px; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #3ddc84, #ffd43b 60%, #ff8a2e); }
+  #lifeFace { position: absolute; top: 50%; left: 0; width: 30px; margin-left: -15px; font-size: 26px; line-height: 1; text-align: center; transform: translateY(-54%); font-style: normal; }
+  #life .end { flex: 0 0 auto; font-size: 16px; color: #f4f2ee; }
+
+  /* ---------- Levelkarte ---------- */
+  #lvl .hype-title { font-size: clamp(30px, 8.5vw, 44px); color: #f4f2ee; margin: 14px 0 8px; }
+  #lvl p { margin: 0 0 16px; font-size: 18px; line-height: 1.35; color: #c9c6d6; }
+  #lvl .facts { display: flex; gap: 8px; flex-wrap: wrap; font: 700 16px var(--mono); color: #f4f2ee; }
+  #lvl .facts span { padding: 6px 12px; border-radius: 99px; background: var(--bg-2); border: 1px solid var(--line); }
+  #lvlPick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 16px; }
+  #lvlPick button { min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: 800 17px var(--font); cursor: pointer; }
+  #lvlPick button.done { background: #14532f; border-color: #3ddc84; }
+  #lvlPick button.sel { outline: 3px solid var(--zap); outline-offset: 1px; }
+  #lvlPick button:disabled { opacity: .35; cursor: default; }
   .hype-hud .bump { animation: hb .3s ease; }
   @keyframes hb { 40% { transform: scale(1.3); } }
 
@@ -29,8 +54,8 @@
     background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(255,214,120,.12) 10px 16px, transparent 16px 26px), repeating-linear-gradient(transparent 0 14px, #0d1328 14px 24px); }
   #sideL { left: -4%; height: 62%; } #sideR { right: -4%; height: 74%; }
 
-  #tower { position: absolute; left: 12px; right: 12px; top: 10px; bottom: 0; display: flex; flex-direction: column; }
-  #sign { align-self: center; flex: 0 0 auto; margin-bottom: 8px; padding: 6px 14px; border-radius: 8px; background: #120a20; border: 2px solid #ff4fa3; color: #ff8fc8; font: 800 16px var(--font); letter-spacing: .14em; text-shadow: 0 0 8px #ff4fa3, 0 0 16px #ff4fa3; box-shadow: 0 0 16px rgba(255,79,163,.45), inset 0 0 10px rgba(255,79,163,.3); animation: neon 5s infinite; white-space: nowrap; }
+  #tower { position: absolute; left: 12px; right: 12px; top: 12px; bottom: 0; display: flex; flex-direction: column; }
+  #sign { align-self: center; flex: 0 0 auto; margin-bottom: 12px; padding: 6px 14px; border-radius: 8px; background: #120a20; border: 2px solid #ff4fa3; color: #ff8fc8; font: 800 16px var(--font); letter-spacing: .14em; text-shadow: 0 0 8px #ff4fa3, 0 0 16px #ff4fa3; box-shadow: 0 0 16px rgba(255,79,163,.45), inset 0 0 10px rgba(255,79,163,.3); animation: neon 5s infinite; white-space: nowrap; }
   @keyframes neon { 0%, 18%, 22%, 60%, 100% { opacity: 1; } 20%, 62% { opacity: .45; } }
   #grid { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(5, 1fr); gap: 8px; padding: 10px; border-radius: 10px 10px 0 0;
     background: linear-gradient(90deg, #18213e, #1f2a4d 50%, #18213e); box-shadow: 0 0 0 3px #26325a, 0 0 40px rgba(0,0,0,.6); }
@@ -51,17 +76,22 @@
   .card.hit { animation: hit .14s ease; }
   @keyframes hit { 50% { transform: scale(.9) rotate(-3deg); } }
   .card.targeted { box-shadow: 0 3px 0 #c9b88f, 0 0 0 3px #ff2e4d; }
-  .card.mine { background: #ff2e4d; color: #fff; box-shadow: 0 3px 0 #8a0f22, 0 0 22px rgba(255,46,77,.9); animation: cardIn .28s cubic-bezier(.2,1.7,.4,1), mineP .35s .3s infinite alternate; }
-  .card.mine .pips { color: #ffd43b; }
-  @keyframes mineP { to { transform: scale(1.05); } }
+  /* dein Job: bleibt im Fenster hängen und muss verteidigt werden */
+  .card.held { background: #3ddc84; color: #06210f; box-shadow: 0 3px 0 #14703d, 0 0 16px rgba(61,220,132,.5); }
+  .card.held::before { display: none; }
+  .card.held::after { content: 'YOURS'; position: absolute; top: 4px; left: 5px; font: 800 14px/1 var(--mono); letter-spacing: .04em; color: #0a4a24; }
+  .card.held .em { margin-top: 15px; font-size: clamp(20px, 5.6vw, 28px); }
+  .card.held.attack { background: #ff2e4d; color: #fff; box-shadow: 0 3px 0 #8a0f22, 0 0 22px rgba(255,46,77,.9); animation: mineP .22s infinite alternate; }
+  .card.held.attack::after { color: #fff; }
+  .card.held.attack .pips, .card.held.attack .bar { color: #ffd43b; }
+  .card.held.attack .bar { background: #ffd43b; }
+  @keyframes mineP { to { transform: scale(1.06); } }
   .card.pap { background: #ffd43b; box-shadow: 0 3px 0 #a88a12, 0 0 18px rgba(255,212,59,.7); }
-  .card.decoy { background: #8d93a8; color: #20222b; box-shadow: 0 3px 0 #5b6075; }
-  .card.decoy::after, .card.his::after, .card.won::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 2px 6px; border: 3px solid currentColor; border-radius: 6px; font: 800 14px var(--font); letter-spacing: .06em; background: rgba(255,255,255,.1); white-space: nowrap; }
-  .card.decoy::after { content: 'TAKEN'; color: #6b0f1e; }
-  .card.decoy.no { animation: no .3s ease; }
+  .card.his::after, .card.won::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 2px 6px; border: 3px solid currentColor; border-radius: 6px; font: 800 14px var(--font); letter-spacing: .06em; background: rgba(255,255,255,.1); white-space: nowrap; }
+  .card.no { animation: no .3s ease; }
   @keyframes no { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   .card.won { animation: wonOut .5s ease forwards; }
-  .card.won::after { content: 'YOURS ✓'; color: #0f8a46; background: #e9ffef; font-size: 16px; }
+  .card.won::after { content: 'SNAP!'; color: #0f8a46; background: #e9ffef; font-size: 16px; }
   @keyframes wonOut { 0% { transform: scale(1.12); } 60% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(.6) translateY(-30px); opacity: 0; } }
   .card.his { background: #15101f; color: #f4f2ee; box-shadow: 0 3px 0 #000; animation: hisIn .3s ease; }
   .card.his .em, .card.his .pips, .card.his .bar { opacity: .25; }
@@ -73,7 +103,6 @@
   .card.bond .tt { color: #e8c877; }
   .card.bond.his::after { top: 27%; }
   .card.bond.his .em { opacity: 0; }
-  .card.bond.no { animation: no .3s ease; }
 
   /* First-round coaching: ring + ghost finger on the card that matters */
   .coach { position: absolute; inset: 1px; z-index: 6; pointer-events: none; border-radius: 9px; box-shadow: 0 0 0 3px #ffd43b, 0 0 18px rgba(255,212,59,.7); }
@@ -125,8 +154,6 @@
   #flash { position: absolute; inset: 0; z-index: 11; background: #fff; opacity: 0; pointer-events: none; }
   #flash.go { animation: flash 3s ease-out; }
   @keyframes flash { 0%, 10%, 20%, 30% { opacity: 0; } 4%, 14%, 24% { opacity: .85; } 34% { opacity: .5; } 100% { opacity: 0; } }
-  #stage.alarm::after { content: ''; position: absolute; inset: 0; z-index: 10; pointer-events: none; box-shadow: inset 0 0 60px 10px rgba(255,46,77,.6); animation: alarm .4s infinite alternate; }
-  @keyframes alarm { from { opacity: .3; } }
   #stage.shake { animation: shake .32s; }
   @keyframes shake { 25% { transform: translate(-5px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-3px, 1px); } }
   #stage.over #grid { filter: saturate(.3) brightness(.6); transition: filter .5s; }
@@ -143,9 +170,14 @@
 </style>
 </head>
 <body>
-<div class="hype-hud"><span id="hudKept">💼 0</span><span id="hudLost">🤵 0/10</span></div>
+<div class="hype-hud"><span id="hudLvl">Level 1</span><span id="hudJobs"></span></div>
 <div id="app">
   <div id="spacer"></div>
+  <div id="life" aria-label="Your age, from 16 to 100">
+    <span class="age"><small>AGE</small><span id="ageNum">16</span></span>
+    <div id="lifeBar"><i id="lifeFill"></i><i id="lifeFace">🧒</i></div>
+    <span class="end">100</span>
+  </div>
   <div id="stage">
     <div id="stars"></div>
     <div class="beam" id="beamL"></div><div class="beam" id="beamR"></div>
@@ -160,6 +192,14 @@
   </div>
   <div id="ticker"><b>+++ NEWS</b><div id="tickWrap"><div id="tickTrack"></div></div></div>
 </div>
+<div class="hype-overlay" id="lvl" hidden><div class="hype-card">
+  <span class="hype-tag" id="lvlTag"></span>
+  <h2 class="hype-title" id="lvlTitle"></h2>
+  <p id="lvlTxt"></p>
+  <p class="facts" id="lvlFacts"></p>
+  <div id="lvlPick" role="group" aria-label="Levels"></div>
+  <div class="hype-btns"><button class="hype-btn" id="lvlGo"></button></div>
+</div></div>
 
 <script src="../../shared/hype.js"></script>
 <script>
@@ -171,7 +211,36 @@
   const SH = '­'; // weiches Trennzeichen
   const plain = (s) => s.replace(/­/g, '');
 
-  const COLS = 3, ROWS = 5, N = COLS * ROWS, MAX_LOST = 10;
+  const COLS = 3, ROWS = 5, N = COLS * ROWS, MAX_JOBS = 3, AGE0 = 16, AGE1 = 100;
+
+  // Ein Level = ein Leben von 16 bis 100. Alle Stellschrauben der Schwierigkeit stehen hier.
+  // dur: Sekunden pro Leben | pats: Anzahl Pattinsons | speed: Fenster/s | sign: Sekunden, bis er unterschrieben hat
+  // shoo: Taps, um ihn von deinem Job zu verscheuchen | sulk: Sekunden Pause danach
+  // greed: Anteil der Angriffe auf DEINE Jobs | spawn: Sekunden zwischen Angeboten | big: Anteil Angebote mit mehreren Taps
+  const LEVELS = [
+    { dur: 20,  pats: 1, speed: 1.3, sign: 2.2,  shoo: 1, sulk: 1.5,  greed: .50, spawn: 1.6, big: 0 },
+    { dur: 27,  pats: 2, speed: 1.5, sign: 1.9,  shoo: 1, sulk: 1.4,  greed: .50, spawn: 1.6, big: .2 },
+    { dur: 35,  pats: 2, speed: 1.9, sign: 1.6,  shoo: 1, sulk: 1.1,  greed: .60, spawn: 1.7, big: .3 },
+    { dur: 45,  pats: 3, speed: 2.1, sign: 1.3,  shoo: 1, sulk: .95, greed: .60, spawn: 1.8, big: .35 },
+    { dur: 58,  pats: 3, speed: 2.2, sign: 1.6,  shoo: 2, sulk: 1.1,  greed: .60, spawn: 1.8, big: .4 },
+    { dur: 74,  pats: 3, speed: 2.5, sign: 1.45, shoo: 2, sulk: .95,  greed: .65, spawn: 1.9, big: .45 },
+    { dur: 94,  pats: 4, speed: 2.7, sign: 1.42, shoo: 2, sulk: .95,  greed: .65, spawn: 2.0, big: .5 },
+    { dur: 118, pats: 4, speed: 2.9, sign: 1.4,  shoo: 2, sulk: .92,  greed: .70, spawn: 2.1, big: .5 },
+    { dur: 146, pats: 5, speed: 3.1, sign: 1.36, shoo: 2, sulk: .9,   greed: .70, spawn: 2.2, big: .55 },
+    { dur: 180, pats: 5, speed: 3.3, sign: 1.32, shoo: 2, sulk: .87,  greed: .75, spawn: 2.3, big: .6 },
+  ];
+  const FACES = [[70, '🧓'], [55, '🧑‍🦳'], [35, '🧑‍💼'], [22, '🧑'], [0, '🧒']];
+  const BIRTHDAYS = [[30, '30. LinkedIn congratulates you. Nobody else does.'], [50, '50. Your job title now starts with “senior”.'], [67, '67. Retirement? In this economy?'], [90, '90. Ten more years. Don’t blink.']];
+
+  // Fortschritt (höchstes freigeschaltetes Level, schon erklärte Mechaniken)
+  const SAVE = 'hype-pattinson-lives';
+  let prog = { open: 1, taught: {} };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE));
+    if (raw && raw.open) prog = { open: clamp(raw.open | 0, 1, LEVELS.length + 1), taught: raw.taught || {} };
+    else { localStorage.removeItem('hype-best-pattinson-jobs'); localStorage.removeItem('hype-played-pattinson-jobs'); } // Bestwert der alten Spielversion (Einheit „jobs“) passt nicht mehr
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(prog)); } catch (e) {} };
 
   // t = Kartentitel, e = Emoji, h = „Pattinson ist …“, n = nötige Taps
   const JOBS = [
@@ -230,9 +299,7 @@
     { t: 'Mall cop', e: '👮', h: 'the new mall cop', n: 1 },
     { t: 'Yoga teacher', e: '🧘', h: 'your new yoga teacher. Pose: “Brooding Dog”', n: 1 },
   ];
-  const MINE = { t: 'YOUR JOB', e: '🪪', h: 'you now', n: 3 };
   const PAP = { t: 'Paparazzi', e: '📸', n: 1 };
-  const DECOY = { t: 'Secret agent', e: '🕶️', n: 1 };
   const BOND = { t: 'James Bond', e: '🍸', n: 1 }; // opening beat of every round: the one job he really got
   const SUFFIX = ['fans divided', '69M views', 'critics praise the stare', 'agency declines to comment', 'his hair also got the part', 'internet: “Of course.”', 'salary undisclosed', 'audition took 4 seconds'];
   const DECOR = ['🪴', '🖥️', '🗄️', '☕', '📎', '🖨️', '', '', ''];
@@ -256,7 +323,8 @@
 
   // ---------- DOM ----------
   const stage = $('#stage'), grid = $('#grid'), actors = $('#actors');
-  const hudKept = $('#hudKept'), hudLost = $('#hudLost');
+  const hudLvl = $('#hudLvl'), hudJobs = $('#hudJobs'), ageNum = $('#ageNum'), lifeFill = $('#lifeFill'), lifeFace = $('#lifeFace');
+  const lvlOv = $('#lvl');
   const news = $('#news'), newsTag = news.querySelector('b'), newsTxt = $('#newsTxt');
   const flashEl = $('#flash'), finTxt = $('#finTxt');
   const tickWrap = $('#tickWrap'), tickTrack = $('#tickTrack');
@@ -283,8 +351,6 @@
   let S = null, rafId = 0, timers = [], newsTimer = 0, tickX = 0;
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
 
-  function clonesFor(t) { return t < 12 ? 1 : t < 26 ? 2 : t < 42 ? 3 : t < 60 ? 4 : t < 80 ? 5 : t < 100 ? 6 : t < 120 ? 7 : 8; }
-
   // ---------- Eilmeldung & Ticker ----------
   function showNews(text, kind = '', ms = 1900) {
     newsTag.textContent = kind === 'alert' ? 'ALERT' : kind === 'info' ? 'JUST IN' : 'BREAKING';
@@ -305,10 +371,25 @@
   }
   function shake() { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
   function bumpEl(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  const heldCards = () => S.cards.filter((c) => c && !c.dead && c.kind === 'held');
   function hud() {
-    hudKept.textContent = '💼 ' + S.kept;
-    hudLost.textContent = '🤵 ' + S.lost + '/' + MAX_LOST;
-    hudLost.classList.toggle('warn', S.lost >= MAX_LOST - 3);
+    const n = heldCards().length;
+    hudLvl.textContent = 'Level ' + S.level;
+    hudJobs.innerHTML = 'Jobs ' + '<i></i>'.repeat(n) + '<i class="no"></i>'.repeat(MAX_JOBS - n);
+    hudJobs.setAttribute('aria-label', n + ' of ' + MAX_JOBS + ' jobs');
+    hudJobs.classList.toggle('warn', S.started && n === 1);
+  }
+  const age = () => AGE0 + (AGE1 - AGE0) * S.life;
+  function drawAge() {
+    const a = Math.floor(age());
+    if (a === S.ageShown) return;
+    S.ageShown = a;
+    ageNum.textContent = a;
+    lifeFill.style.transform = `scaleX(${S.life.toFixed(4)})`;
+    lifeFace.style.left = (S.life * 100).toFixed(1) + '%';
+    lifeFace.textContent = FACES.find((f) => a >= f[0])[1];
+    const b = BIRTHDAYS.find((x) => x[0] === a);
+    if (b) { showNews(b[1], 'info', 1700); Hype.tone(784, 0.08, 'triangle', 0.06); }
   }
 
   // ---------- Karten ----------
@@ -324,7 +405,7 @@
     el.innerHTML = `<div class="em"></div><div class="tt"></div><div class="pips"></div><div class="bar"></div>`;
     el.querySelector('.em').textContent = job.e;
     el.querySelector('.tt').textContent = job.t;
-    const c = { i, kind, job, n: job.n, done: 0, sign: 0, claim: null, dead: false, grace: 0, life: kind === 'pap' ? 5 : kind === 'decoy' ? 3.6 : null, el, bar: el.querySelector('.bar'), pips: el.querySelector('.pips'), signing: false };
+    const c = { i, kind, job, n: job.n, done: 0, sign: 0, claim: null, dead: false, grace: 0, life: kind === 'pap' ? 5 : null, hits: 0, el, bar: el.querySelector('.bar'), pips: el.querySelector('.pips'), signing: false };
     wins[i].appendChild(el);
     S.cards[i] = c; updPips(c);
     return c;
@@ -332,38 +413,29 @@
   function updPips(c) { c.pips.textContent = c.n > 1 ? '●'.repeat(c.done) + '○'.repeat(c.n - c.done) : ''; }
   function clearCard(c, delay, busyFor) {
     c.dead = true;
+    if (S.coach && S.coach.c === c) coachOff();
     S.busy[c.i] = busyFor;
     setTimeout(() => { c.el.remove(); }, delay);
     if (S.cards[c.i] === c) S.cards[c.i] = null;
   }
   function spawnJob() {
     if (!S.pool.length) S.pool = shuffle(JOBS);
-    // später öfter große Jobs (mehrere Taps)
-    let idx = S.pool.length - 1;
-    if (S.tut && !S.tut.big) { // erste Runde: Mehrfach-Taps erst, wenn sie eingeführt wurden
-      idx = S.pool.findIndex((x) => x.n === 1);
-      if (idx < 0) { S.pool = shuffle(JOBS); idx = S.pool.findIndex((x) => x.n === 1); }
-    } else if (S.d > 35 && Math.random() < Math.min(0.55, S.d / 200)) { const j = S.pool.findIndex((x) => x.n > 1); if (j >= 0) idx = j; }
+    const want = Math.random() < S.lv.big;         // großes Angebot = mehrere Taps
+    let idx = S.pool.findIndex((x) => (x.n > 1) === want);
+    if (idx < 0) { S.pool = shuffle(JOBS); idx = S.pool.findIndex((x) => (x.n > 1) === want); }
     const job = S.pool.splice(idx, 1)[0];
-    if (!placeCard('job', job)) S.pool.unshift(job);
+    const c = placeCard('job', job);
+    if (!c) { S.pool.unshift(job); return; }
+    c.grace = 0.5;
+    if (c.n > 1) teach('multi', c, `${tapIcon()}${tapIcon()} ${tapWord()} ${c.n === 2 ? 'twice' : c.n + ' times'}`);
   }
-  function postMine() {
-    const c = placeCard('mine', MINE);
-    if (!c) return null;
-    stage.classList.add('alarm');
-    showNews('YOUR JOB just got posted!', 'alert', 2000);
-    [0, 260, 520].forEach((d) => setTimeout(() => { Hype.tone(880, 0.12, 'square', 0.06); setTimeout(() => Hype.tone(660, 0.12, 'square', 0.06), 130); }, d));
-    Hype.vibrate([60, 40, 60]);
-    return c;
-  }
-
-  // ---------- Erste Runde: Tutorial im Spiel ----------
-  // Reihenfolge: tap (ein Angebot, er läuft sichtbar hin, kostet nichts) → basic (normale Jobs)
-  // → multi (●○) → clone (#2) → pap (📸) → mine (YOUR JOB) → danach normales Spiel.
+  // ---------- Erklären beim Spielen ----------
+  // Allererstes Level: erst ein Angebot nehmen, dann ihn einmal verscheuchen. Solange steht die Zeit bei 16.
+  // Alles Weitere (mehrere Taps, 📸, zwei Taps zum Verscheuchen) wird beim ersten Auftauchen genau einmal gezeigt.
   let coarse = matchMedia('(pointer: coarse)').matches;
   const tapWord = () => (coarse ? 'tap' : 'click');
   const tapIcon = () => (coarse ? '👆' : '🖱️');
-  function coachOn(c, cls) {
+  function coachOn(c, html, cls) {
     coachOff();
     const el = document.createElement('div');
     el.className = 'coach' + (cls ? ' ' + cls : '');
@@ -373,15 +445,17 @@
     grid.appendChild(el);
     c.el.classList.add('teach');
     S.coach = { el, c };
+    Hype.hint(html, { ms: 0 });
   }
   function coachOff() {
     if (!S || !S.coach) return;
     S.coach.el.remove(); S.coach.c.el.classList.remove('teach'); S.coach = null;
+    Hype.hint(null);
   }
-  function tutNext(step, wait) { const T = S.tut; T.step = step; T.w = wait; T.card = null; T.tries = 0; }
-  function tutDone() {
-    S.tut = null;
-    S.nextMine = S.t + rand(19, 27); S.nextPap = S.t + rand(9, 14); S.nextDecoy = S.t + rand(4, 8);
+  function teach(key, c, html, cls) {
+    if (prog.taught[key] || S.coach || S.tut) return;
+    prog.taught[key] = 1; save();
+    coachOn(c, html, cls);
   }
   function farWindow(maxRow) { // freies Fenster, möglichst weit weg von ihm
     const p = S.pats[0]; let best = null, bd = -1;
@@ -393,61 +467,12 @@
     return best;
   }
   function tutor(dt) {
-    const T = S.tut; if (!T) return;
-    T.w -= dt;
-    if (T.card || T.w > 0) return;
-    switch (T.step) {
-      case 'tap': { // genau ein Angebot, weit weg von ihm; er schlendert hin
-        if (!S.pool.length) S.pool = shuffle(JOBS);
-        const j = S.pool.findIndex((x) => x.n === 1), w = farWindow(4);
-        if (j < 0 || w == null) return;
-        const c = placeCard('job', S.pool.splice(j, 1)[0], w);
-        c.free = true; T.card = c; coachOn(c);
-        Hype.hint(`${tapIcon()} ${tapWord()} the job`, { ms: 0 });
-        break;
-      }
-      case 'basic': tutNext('multi', 0.5); break; // Zeitlimit erreicht (sonst über tutWon)
-      case 'multi': {
-        const fw = freeWindows(); if (!fw.length) return;
-        const c = placeCard('job', pick(JOBS.filter((x) => x.n === 2)), pick(fw));
-        c.grace = 1.6; T.card = c; coachOn(c);
-        Hype.hint(`${tapIcon()}${tapIcon()} ${tapWord()} twice`, { ms: 0 });
-        break;
-      }
-      case 'clone': T.pats = 2; tutNext('pap', 5); break;
-      case 'pap': {
-        const c = placeCard('pap', PAP); if (!c) return;
-        c.life = 9; T.card = c; coachOn(c, 'white');
-        Hype.hint(`📸 ${tapWord()} to freeze him`, { ms: 0 });
-        break;
-      }
-      case 'mine': {
-        const c = postMine(); if (!c) return;
-        c.grace = 1.2; c.soft = true; T.card = c; coachOn(c, 'white');
-        Hype.hint(`🪪 ${tapWord()} it 3×, fast`, { ms: 0 });
-        break;
-      }
-    }
-  }
-  function tutWon(c) {
-    const T = S.tut; if (!T) return;
-    if (T.step === 'basic') { if (S.kept >= 4) tutNext('multi', 0.5); return; }
-    if (c !== T.card) return;
-    Hype.hint(null); coachOff();
-    if (T.step === 'tap') { S.nextSpawn = S.t + 0.5; tutNext('basic', 12); }
-    else if (T.step === 'multi') { T.big = true; tutNext('clone', 3); }
-    else if (T.step === 'pap') tutNext('mine', 6);
-    else if (T.step === 'mine') tutDone();
-  }
-  function tutLost(c) { // er war schneller bzw. die Karte ist abgelaufen: noch einmal zeigen, dann weiter
-    const T = S.tut; if (!T || c !== T.card) return;
-    coachOff();
-    if (T.step === 'tap') { T.card = null; T.w = 1.3; return; } // Hinweis bleibt stehen, neues Angebot kommt
-    Hype.hint(null);
-    T.card = null; T.tries++;
-    if (T.tries < 2) { T.w = T.step === 'pap' ? 3 : 1.5; return; }
-    if (T.step === 'multi') { T.big = true; tutNext('clone', 3); }
-    else if (T.step === 'pap') tutNext('mine', 4);
+    if (S.tut !== 'take' || S.coach) return;
+    S.tutWait -= dt;
+    if (S.tutWait > 0) return;
+    const j = S.pool.findIndex((x) => x.n === 1), w = farWindow(4);
+    if (j < 0 || w == null) return;
+    coachOn(placeCard('job', S.pool.splice(j, 1)[0], w), `${tapIcon()} ${tapWord()} the job`);
   }
 
   // Spieler tippt ein Fenster
@@ -458,31 +483,53 @@
     coarse = e.pointerType === 'touch' || e.pointerType === 'pen';
     const c = S.cards[+w.dataset.i];
     if (!c || c.dead) return;
-    if (c.kind === 'decoy' || c.kind === 'bond') {
-      c.el.classList.remove('no'); void c.el.offsetWidth; c.el.classList.add('no');
-      Hype.sfx('bad'); Hype.vibrate(30);
-      if (c.kind === 'decoy') showNews('Secret agent? Already filled. Guess who.', 'info', 1500);
-      return;
-    }
+    if (c.kind === 'bond') { refuse(c); return; }
+    if (c.kind === 'held') { defend(c); return; }
+    if (c.kind === 'job' && heldCards().length >= MAX_JOBS) { refuse(c); plus(c.i, '3 max', true); return; }
     c.done++;
     c.el.classList.remove('hit'); void c.el.offsetWidth; c.el.classList.add('hit');
-    if (c.done < c.n) { updPips(c); Hype.tone(520 + c.done * 160, 0.05, 'square', 0.05); return; }
-    // geschafft
     updPips(c);
-    if (c.kind === 'pap') { paparazzi(c); tutWon(c); return; }
-    c.el.classList.add('won');
-    clearCard(c, 500, 0.5);
-    S.kept++; if (c.kind !== 'mine') S.keptList.push(plain(c.job.t));
-    plus(c.i, '+1');
-    Hype.sfx('coin'); Hype.vibrate(15);
-    bumpEl(hudKept); hud();
-    if (c.kind === 'mine') {
-      stage.classList.remove('alarm');
-      showNews('Phew. Still your job. For now.', 'info', 1600);
-      Hype.sfx('win');
-    }
-    tutWon(c);
+    if (c.done < c.n) { Hype.tone(520 + c.done * 160, 0.05, 'square', 0.05); return; }
+    if (c.kind === 'pap') paparazzi(c); else hire(c);
   });
+  function refuse(c) {
+    c.el.classList.remove('no'); void c.el.offsetWidth; c.el.classList.add('no');
+    Hype.tone(200, 0.08, 'square', 0.05); Hype.vibrate(20);
+  }
+  // Angebot genommen: die Karte bleibt als dein Job im Fenster
+  function hire(c) {
+    const thief = c.claim;
+    if (thief) { release(thief); setState(thief, 'sulk', 0.6); bubble(thief, '…'); }
+    if (S.coach && S.coach.c === c) coachOff();
+    c.kind = 'held'; c.sign = 0; c.hits = 0; c.signing = false; c.grace = 0.8; c.n = 1; updPips(c);
+    c.el.className = 'card held';
+    plus(c.i, 'Hired!');
+    Hype.sfx('coin'); Hype.vibrate(15);
+    if (S.tut === 'take') S.tut = 'shoo'; else S.started = true;
+    hud(); bumpEl(hudJobs);
+  }
+  // Er sitzt an deinem Job: antippen verscheucht ihn
+  function defend(c) {
+    const p = c.claim;
+    const near = p && (p.state === 'sign' || (() => { const [x, y] = spot(c); return Math.hypot(x - p.x, y - p.y) < 0.5; })());
+    if (!near) return;
+    c.hits++;
+    c.el.classList.remove('hit'); void c.el.offsetWidth; c.el.classList.add('hit');
+    if (c.hits < S.lv.shoo) { c.sign = Math.max(0, c.sign - 0.12); Hype.tone(620, 0.05, 'square', 0.05); return; }
+    release(p);
+    c.sign = 0; c.hits = 0; c.signing = false; c.grace = 0.35;
+    p.x = clamp(p.x + (p.x < COLS / 2 ? 0.45 : -0.45), 0.3, COLS - 0.3);
+    setState(p, 'sulk', S.lv.sulk * rand(0.8, 1.25)); bubble(p, pick(['…', '*sighs*', 'Hm.', 'Fine.']));
+    plus(c.i, 'Mine!');
+    Hype.sfx('jump'); Hype.vibrate(20);
+    if (S.coach && S.coach.c === c) coachOff();
+    if (S.tut === 'shoo') {
+      S.tut = null; S.started = true; prog.taught.basics = 1; save();
+      S.nextSpawn = S.t + 0.6;
+      Hype.hint('🎂 keep a job until 100', { ms: 2600 });
+    }
+    hud();
+  }
 
   function paparazzi(c) {
     c.el.classList.add('won');
@@ -519,11 +566,11 @@
   function release(p) { if (p.target && p.target.claim === p) p.target.claim = null; p.target = null; }
   function pickTarget(p) {
     let best = null, bd = 1e9;
-    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine' && c.grace <= 0);
-    if (mine) return mine;
-    for (const c of S.cards) {
-      if (!c || c.dead || c.kind !== 'job' || c.grace > 0) continue;
-      if (c.claim && c.claim !== p) continue;
+    if (S.tut === 'take') return null;
+    const free = S.cards.filter((c) => c && !c.dead && c.grace <= 0 && (!c.claim || c.claim === p));
+    const mine = free.filter((c) => c.kind === 'held'), offers = free.filter((c) => c.kind === 'job');
+    const list = mine.length && (!offers.length || Math.random() < S.lv.greed) ? mine : offers;
+    for (const c of list) {
       const [cx, cy] = cellXY(c.i), d = Math.hypot(cx - p.x, cy - p.y);
       if (d < bd) { bd = d; best = c; }
     }
@@ -533,11 +580,10 @@
 
   function updatePat(p, dt, speed, signTime) {
     if (S.frozen > 0) { bubble(p, '📸 *broods*'); p.cls = 'frozen'; return; }
-    const mine = S.cards.find((c) => c && !c.dead && c.kind === 'mine' && c.grace <= 0);
     switch (p.state) {
       case 'idle': {
         const c = pickTarget(p);
-        if (c) { release(p); p.target = c; if (c.kind === 'job') c.claim = p; setState(p, 'move'); bubble(p, ''); break; }
+        if (c) { release(p); p.target = c; c.claim = p; setState(p, 'move'); bubble(p, ''); break; }
         if (p.wx == null || Math.hypot(p.wx - p.x, p.wy - p.y) < 0.05) { p.wx = rand(0.3, COLS - 0.3); p.wy = rand(0.2, ROWS - 0.3); }
         moveTo(p, p.wx, p.wy, speed * 0.35 * dt);
         bubble(p, '');
@@ -547,19 +593,21 @@
       case 'move': {
         const c = p.target;
         if (!c || c.dead) { release(p); setState(p, 'sulk', 0.5); bubble(p, '…'); break; }
-        if (mine && c !== mine) { release(p); p.target = mine; }
         const [tx, ty] = spot(p.target);
-        const boost = p.target.kind === 'mine' && !p.target.soft ? 1.25 : 1;
-        if (moveTo(p, tx, ty, speed * p.spd * boost * dt)) { setState(p, 'sign'); bubble(p, '✍️'); }
+        if (moveTo(p, tx, ty, speed * p.spd * dt)) { setState(p, 'sign'); bubble(p, '✍️'); }
         p.cls = 'moving';
         break;
       }
       case 'sign': {
         const c = p.target;
         if (!c || c.dead) { release(p); setState(p, 'sulk', 0.7); bubble(p, pick(['…', '*sighs*', 'Hm.'])); break; }
-        if (mine && c !== mine) { release(p); p.target = mine; setState(p, 'move'); break; }
+        if (!c.signing && c.kind === 'held') {
+          Hype.tone(740, 0.07, 'square', 0.05); setTimeout(() => Hype.tone(560, 0.07, 'square', 0.05), 90);
+          if (S.tut === 'shoo') coachOn(c, `${tapIcon()} ${tapWord()} to shoo him`);
+          else if (S.lv.shoo > 1) teach('shoo2', c, `${tapIcon()}${tapIcon()} ${tapWord()} twice to shoo him`);
+        }
         c.signing = true; bubble(p, '✍️');
-        if (!c._adv) { c._adv = true; c.sign += c.kind === 'bond' ? dt / 1.2 : dt / signTime * (c.kind === 'mine' ? (c.soft ? 0.5 : 0.75) : 1); }
+        if (!c._adv) { c._adv = true; c.sign += c.kind === 'bond' ? dt / 1.2 : dt / signTime; if (S.tut === 'shoo') c.sign = Math.min(c.sign, 0.9); }
         if (c.sign >= 1) { const bond = c.kind === 'bond'; steal(c); release(p); setState(p, 'pose', 0.6); bubble(p, bond ? 'Obviously.' : pick(['😔', '*broods*', 'Obviously.'])); }
         p.cls = 'sign';
         break;
@@ -589,20 +637,13 @@
     c.el.classList.add('his');
     setTimeout(() => c.el.classList.add('gone'), 800);
     const head = 'Pattinson is ' + c.job.h + '.';
-    if (c.free) { // geführter erster Schritt: zeigt, was passiert, kostet aber nichts
-      showNews(head);
-      Hype.sfx('bad'); Hype.vibrate(40); shake();
-      tutLost(c);
-      return;
-    }
-    S.lost++; S.lostList.push(c.job);
-    showNews(head);
     addTicker(head.replace(/\.$/, '') + ' – ' + pick(SUFFIX));
-    plus(c.i, '−1', true);
-    Hype.sfx('bad'); Hype.vibrate(70); shake(); bumpEl(hudLost); hud();
-    if (c.kind === 'mine') { gameOver('mine'); return; }
-    if (S.lost >= MAX_LOST) { gameOver('max'); return; }
-    tutLost(c);
+    if (c.kind !== 'held') { Hype.tone(240, 0.08, 'triangle', 0.05); return; } // nur ein Angebot: kostet nichts
+    S.lost.push(c.job);
+    plus(c.i, 'Gone', true);
+    Hype.sfx('bad'); Hype.vibrate(70); shake(); hud(); bumpEl(hudJobs);
+    if (!heldCards().length) { gameOver(c.job); return; }
+    showNews(head);
   }
 
   // ---------- Schleife ----------
@@ -610,20 +651,25 @@
     if (!S || !S.running) return;
     const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now;
     S.t += dt;
-    // S.d = Schwierigkeits-Uhr. Normal identisch mit S.t; in der ersten Runde steht sie,
-    // bis das erste Angebot getippt wurde, und läuft während des Tutorials langsamer.
-    const guided = !!S.tut && S.tut.step === 'tap';
-    S.d += dt * (S.tut ? (guided ? 0 : 0.6) : 1);
-    const t = S.t, d = S.d, p = clamp(d / 80, 0, 1), over = Math.max(0, (d - 80) / 40); // over: Nachspielzeit-Eskalation
+    const t = S.t, lv = S.lv;
+    if (S.started) S.life = Math.min(1, S.life + dt / lv.dur);
+    drawAge();
+    if (S.life >= 1) { levelDone(); return; }
 
     tutor(dt);
-    if (!S.running) return;
-    while (S.pats.length < (S.tut ? S.tut.pats : clonesFor(d))) addPat();
+    // die Klone kommen nach und nach, alle bis zur Lebensmitte
+    while (S.pats.length < Math.min(lv.pats, 1 + Math.floor(S.life * 2 * lv.pats))) addPat();
 
-    if (t >= S.nextSpawn) { spawnJob(); S.nextSpawn = t + lerp(1.4, 0.55, p) / (1 + over * 0.6) * rand(0.8, 1.2); }
-    if (t >= S.nextMine) { postMine(); S.nextMine = t + rand(19, 27); }
-    if (t >= S.nextPap) { placeCard('pap', PAP); S.nextPap = t + rand(14, 20); }
-    if (t >= S.nextDecoy) { placeCard('decoy', DECOY); S.nextDecoy = t + rand(15, 23); }
+    if (!S.tut && t >= S.nextSpawn) {
+      const offers = S.cards.filter((c) => c && c.kind === 'job').length;
+      if (offers < 5) spawnJob();
+      S.nextSpawn = t + lv.spawn * rand(0.8, 1.2) * (heldCards().length ? 1 : 0.5);
+    }
+    if (S.level >= 3 && S.started && t >= S.nextPap) {
+      const c = placeCard('pap', PAP);
+      if (c) teach('pap', c, `📸 ${tapWord()} to freeze him`, 'white');
+      S.nextPap = t + rand(13, 19);
+    }
 
     for (let i = 0; i < N; i++) {
       if (S.busy[i] > 0) S.busy[i] -= dt;
@@ -631,11 +677,12 @@
       if (!c) continue;
       c._adv = false;
       if (c.grace > 0) c.grace -= dt;
-      if (c.life != null) { c.life -= dt; if (c.life <= 0) { c.el.classList.add('gone'); clearCard(c, 350, 0.4); tutLost(c); } }
+      if (c.life != null) { c.life -= dt; if (c.life <= 0) { c.el.classList.add('gone'); clearCard(c, 350, 0.4); } }
     }
     if (S.frozen > 0) { S.frozen -= dt; if (S.frozen <= 0) S.pats.forEach((q) => bubble(q, '')); }
 
-    const speed = guided ? 0.85 : lerp(1.3, 3.4, p) * (1 + over * 0.15), signTime = guided ? 2.2 : lerp(1.35, 0.6, p) / (1 + over * 0.25);
+    const ramp = 1 + S.life * 0.2;                        // im Alter wird er noch etwas schneller
+    const speed = lv.speed * ramp, signTime = (S.tut ? 3 : lv.sign) / ramp;
     for (const q of S.pats) { updatePat(q, dt, speed, signTime); if (!S.running) return; }
 
     render();
@@ -648,6 +695,12 @@
       if (!c || c.dead) continue;
       c.bar.style.width = (Math.min(1, c.sign) * 100) + '%';
       c.el.classList.toggle('targeted', targeted.has(c) && c.kind === 'job');
+      if (c.kind === 'held') {
+        const on = !!(c.claim && c.claim.state === 'sign');
+        c.el.classList.toggle('attack', on);
+        const pips = on && S.lv.shoo > 1 ? '●'.repeat(c.hits) + '○'.repeat(S.lv.shoo - c.hits) : '';
+        if (c.pips.textContent !== pips) c.pips.textContent = pips;
+      }
     }
     for (const q of S.pats) {
       const [x, y] = toPx(q.x, q.y);
@@ -668,58 +721,93 @@
   })(performance.now());
 
   // ---------- Ende ----------
-  function gameOver(reason) {
+  function stop() {
     S.running = false;
     cancelAnimationFrame(rafId);
-    render();
-    stage.classList.remove('alarm');
-    Hype.hint(null); coachOff();
+    render(); coachOff(); Hype.hint(null);
+    clearTimeout(newsTimer); news.classList.remove('on');
+  }
+  const years = () => (S.level - 1) * (AGE1 - AGE0) + Math.floor(age()) - AGE0;
+  // Share-Zeile: 🟩 je geschafftes Leben, danach die Jobs, die er dir in diesem Leben abgenommen hat
+  const shareLine = () => { const a = '🟩'.repeat(S.level - 1); return a + S.lost.slice(-(12 - (S.level - 1))).map((j) => j.e).join(''); };
+
+  function gameOver(job) {
+    stop();
     S.pats.forEach((q) => { q.el.className = 'pat frozen'; bubble(q, pick(['😔', '*broods*', '…'])); });
-    finTxt.textContent = reason === 'mine' ? 'Pattinson is you now.' : `${MAX_LOST} jobs gone. He’s booked through 2031.`;
+    const a = Math.floor(age());
+    finTxt.textContent = `Out of work at ${a}.`;
     stage.classList.add('over');
     Hype.sfx('lose'); Hype.vibrate([120, 60, 200]);
-    later(() => finish(reason), 2300);
+    const tail = a < 30 ? 'You peaked as an intern.' : a < 50 ? 'The midlife crisis is his now, too.' : a < 67 ? 'Too young to retire, too slow for him.' : a < 90 ? 'Most people would call that a pension.' : 'So close. He didn’t even look up.';
+    later(() => Hype.end({ score: years(), unit: 'years employed', shareEmoji: shareLine(),
+      verdict: `Level ${S.level}: he took your last job at ${a}. He is now ${job.h.replace(/\.$/, '')}. ${tail}` }), 2000);
   }
-  function finish(reason) {
-    const k = S.kept;
-    const kl = shuffle(S.keptList);
-    const j1 = kl[0] || 'Barista', j2 = kl[1] || 'Janitor';
-    let v;
-    if (k < 15) v = 'AI didn’t take your job. A Brit with a haircut did.';
-    else if (k < 45) v = `Solid. New LinkedIn headline: “${j1} | ${j2}”. He’s still Bond.`;
-    else if (k < 90) v = `Respect: ${k} jobs, “${j1}” among them. His agency has blocked you on every platform.`;
-    else v = 'You have more jobs than he has auditions. Hollywood is calling. For him, again.';
-    if (reason === 'mine') v = 'He has your job. Your mug, your badge, your window seat. And he stares out of it better. ' + v;
-    // Share-Zeile: die Jobs, die er sich in dieser Runde geholt hat, in Reihenfolge (max. MAX_LOST; 🪪 am Ende = dein Job)
-    const line = S.lostList.slice(-12).map((j) => j.e).join('');
-    Hype.end({ score: k, unit: k === 1 ? 'job' : 'jobs', verdict: v, shareEmoji: line });
+
+  function levelDone() {
+    stop();
+    const kept = heldCards();
+    kept.forEach((c) => { c.el.classList.remove('attack'); c.pips.textContent = ''; });
+    S.pats.forEach((q) => { q.el.className = 'pat'; bubble(q, pick(['Hm.', '*slow clap*', 'Respect.'])); });
+    prog.open = Math.max(prog.open, S.level + 1); save();
+    Hype.sfx('win'); Hype.vibrate([40, 40, 120]);
+    showNews('100 years old. Still employed.', 'info', 1600);
+    const names = kept.map((c) => c.job.e + ' ' + plain(c.job.t)).join(', ');
+    if (S.level === LEVELS.length) {
+      later(() => Hype.end({ score: years(), unit: 'years employed', shareEmoji: '🟩'.repeat(LEVELS.length) + '🏆',
+        verdict: `All ${LEVELS.length} lives, employed to the end. Final position: ${names}. He would like to know how you did it.` }), 1700);
+      return;
+    }
+    later(() => levelCard(S.level + 1, { tag: `Level ${S.level} done`, title: '100 and still employed.', txt: 'Final position: ' + names + '.' }), 1700);
+  }
+
+  // Karte zwischen den Leben: nächstes Level starten oder ein freigeschaltetes wählen
+  function levelCard(sel, o) {
+    const max = Math.min(prog.open, LEVELS.length);
+    $('#lvlTag').textContent = o.tag; $('#lvlTitle').textContent = o.title;
+    $('#lvlTxt').textContent = o.txt; $('#lvlTxt').hidden = !o.txt;
+    const pickEl = $('#lvlPick');
+    pickEl.innerHTML = LEVELS.map((_, i) => `<button type="button" data-l="${i + 1}" aria-label="Level ${i + 1}"${i + 1 > max ? ' disabled' : ''}${i + 1 < prog.open ? ' class="done"' : ''}>${i + 1}</button>`).join('');
+    const choose = (l) => {
+      sel = l;
+      pickEl.querySelectorAll('button').forEach((b) => { b.classList.toggle('sel', +b.dataset.l === l); b.setAttribute('aria-pressed', +b.dataset.l === l); });
+      const L = LEVELS[l - 1];
+      $('#lvlFacts').innerHTML = `<span>⏳ ${Math.floor(L.dur / 60)}:${String(L.dur % 60).padStart(2, '0')}</span><span>🤵 ×${L.pats}</span>`;
+      $('#lvlGo').textContent = 'Start level ' + l;
+    };
+    pickEl.onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { choose(+b.dataset.l); Hype.sfx('blip'); } };
+    $('#lvlGo').onclick = () => { lvlOv.hidden = true; Hype.sfx('blip'); begin(sel); };
+    choose(sel);
+    lvlOv.hidden = false; $('#lvlGo').focus({ preventScroll: true });
   }
 
   // ---------- Start ----------
+  // Startknopf / „Play again“: nach einer Niederlage sofort noch einmal dasselbe Level, sonst Levelauswahl
   function start() {
+    if (S && S.life < 1) begin(S.level);
+    else if (prog.open > 1) levelCard(Math.min(prog.open, LEVELS.length), { tag: 'New life', title: 'Pick a life.', txt: '' });
+    else begin(1);
+  }
+  function begin(level) {
     timers.forEach(clearTimeout); timers = [];
     cancelAnimationFrame(rafId);
     clearTimeout(newsTimer); news.className = '';
-    if (S) { S.cards.forEach((c) => c && c.el.remove()); S.pats.forEach((q) => q.el.remove()); }
     grid.querySelectorAll('.card, .coach').forEach((el) => el.remove());
     actors.innerHTML = '';
-    stage.classList.remove('over', 'alarm', 'shake');
+    stage.classList.remove('over', 'shake');
     flashEl.classList.remove('go');
     Hype.hint(null);
     measure();
-    const coachRun = Hype.firstRun; // nur die allererste Runde wird geführt
     S = {
-      t: 0, d: 0, last: performance.now(), running: true,
-      kept: 0, lost: 0, keptList: [], lostList: [],
+      level, lv: LEVELS[level - 1], life: 0, ageShown: -1, started: false,
+      t: 0, last: performance.now(), running: true, lost: [],
       pats: [], cards: new Array(N).fill(null), busy: new Array(N).fill(0),
-      nextSpawn: 0.5, nextMine: 22, nextPap: 11, nextDecoy: 18, frozen: 0,
+      nextSpawn: 0.4, nextPap: rand(6, 9), frozen: 0,
       pool: shuffle(JOBS), tick: TICK_START.slice(), coach: null,
-      tut: coachRun ? { step: 'tap', w: 0.75, card: null, tries: 0, pats: 1, big: false } : null,
+      tut: prog.taught.basics ? null : 'take', tutWait: 0.8,
     };
-    if (coachRun) S.nextSpawn = S.nextMine = S.nextPap = S.nextDecoy = Infinity;
     setTicker(S.tick);
-    hud();
-    // Auftakt (jede Runde, < 1 s, läuft nebenher): er unterschreibt gerade „James Bond“.
+    hud(); drawAge();
+    // Auftakt (jedes Leben, < 1 s, läuft nebenher): er unterschreibt gerade „James Bond“.
     const bond = placeCard('bond', BOND, 1), p0 = addPat();
     [p0.x, p0.y] = spot(bond); p0.x += 0.15; // etwas weiter rechts, damit der Kartentitel lesbar bleibt
     bond.sign = 0.5; bond.claim = p0; p0.target = bond; p0.state = 'sign'; bubble(p0, '✍️');

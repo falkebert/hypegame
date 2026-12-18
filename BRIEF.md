@@ -37,5 +37,5 @@ Read `CLAUDE.md` first (project idea, in German), then `shared/hype.js` (API doc
 
 ## What to report back
 Per game: slug, what was built, controls, known weaknesses. Plus a catalog entry as a JS object:
-`{ slug, title, topic, date:'Nov 19, 2026', sort:'2026-11-19', tagline, genre, emoji, colors:['#hex','#hex','#hex'], newsQuery, chips:['Touch','Gyro',...] }`
-(`topic`: 1–2 words like "Nvidia"; `tagline`: one dry sentence, max ~90 characters; `colors`: 3 cover colours, dark → accent; `newsQuery`: a Google News search string that finds the real story; `sort`: ISO date of the event.)
+`{ slug, title, topic, sort:'2026-11-19', tagline, genre, emoji, colors:['#hex','#hex','#hex'], chips:['Touch','Gyro',...] }`
+(`topic`: 1–2 words like "Nvidia"; `tagline`: one dry sentence, max ~90 characters; `colors`: 3 cover colours, dark → accent; optional pictures `cover` / `inside` in 4:5 portrait, see the top of `shared/games.js`; `sort`: ISO date of the event.)

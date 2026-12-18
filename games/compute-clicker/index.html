@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compute Clicker · Hypegames</title>
+<meta name="theme-color" content="#171717">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+<!-- assets/ is the finished build of the React game (no source in this repo). Clips and music are re-encoded, smaller copies. -->
+<script type="module" src="assets/app.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  html, body { background: #000; }
+  button { touch-action: manipulation; }
+  .hype-back {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; z-index: 60;
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(14,14,19,.8); border: 1px solid #34344a; color: #f4f2ee; text-decoration: none; font: 600 13px system-ui, sans-serif;
+  }
+  .hype-back b { color: #ff2e4d; font-weight: 800; }
+  /* the sound button sits top left on desktop, where the back pill is: keep it at the bottom on every size */
+  #root .fixed.bottom-4.left-4 { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); }
+  #root .min-h-screen.relative { padding-top: 56px; }
+</style>
+</head>
+<body>
+<a class="hype-back" href="../../index.html#compute-clicker" aria-label="Back to all games">← <span><b>HYPE</b>GAMES</span></a>
+<div id="root"></div>
+</body>
+</html>
