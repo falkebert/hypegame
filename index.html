@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hypegames</title>
+<title>HypeGame</title>
 <meta name="description" content="The internet loses it. We make it a game. Viral moments, playable in seconds.">
+<link rel="canonical" href="https://hypega.me/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HypeGame">
+<meta property="og:title" content="HypeGame">
+<meta property="og:description" content="The internet loses it. We make it a game. Viral moments, playable in seconds.">
+<meta property="og:url" content="https://hypega.me/">
+<meta property="og:image" content="https://hypega.me/shared/covers/2217th.webp">
 <meta name="theme-color" content="#2f7a76">
 <link rel="stylesheet" href="shared/hype.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gruppo&family=Play&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gruppo&family=Play&family=Playfair+Display:wght@900&display=swap">
 <style>
   :root { color-scheme: dark; --menu: 'Gruppo', var(--font); /* THE menu typeface: everything except the brand bar and the cover titles */ --ink-bg: #22332f; /* side cases are tinted towards this */ }
   html { overflow: hidden; background: #44706a url(shared/menu-bg.webp) 50% 50% / 100% 100% no-repeat fixed; }
@@ -193,6 +200,12 @@
     font-size: clamp(38px, 9vw, 84px); text-shadow: 0 2px 24px rgba(4,20,18,.5);
   }
 
+  /* tiny imprint, same link as in the games */
+  .imprint { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3; padding: 4px 8px; white-space: nowrap;
+    font-family: var(--menu); font-weight: 400; font-size: 13px; line-height: 1; text-transform: lowercase; letter-spacing: .04em; -webkit-text-stroke: .035em currentColor;
+    color: rgba(255,255,255,.72); text-decoration: none; }
+  .imprint:hover, .imprint:focus-visible { color: #fff; }
+
   .veil { position: fixed; inset: 0; z-index: 20; background: #0c1a18; opacity: 0; pointer-events: none; transition: opacity .38s ease; }
   body.launching .veil { opacity: 1; pointer-events: auto; }
   body.launching .case.open .disc { animation-duration: .35s; }
@@ -212,6 +225,7 @@
 </main>
 <h1 class="name" id="title" aria-live="polite">&nbsp;</h1>
 <nav class="sr" id="srnav" aria-label="All games"></nav>
+<a class="imprint" href="https://falkebert.de/">Imprint: Falk Ebert</a>
 <div class="veil"></div>
 
 <script>
@@ -246,7 +260,7 @@
 
   // Pictures are optional. cover = front of the case, inside = left page of the opened case.
   // coverTitle / insideTitle: true lays the title over the picture as real text.
-  const BAND = '<div class="band"><span>HypeGames</span><img src="shared/logo.svg" alt="" draggable="false"></div>';
+  const BAND = '<div class="band"><span>HypeGame</span><img src="shared/logo.svg" alt="" draggable="false"></div>';
   const pic = (src, title, g) => `<div class="pic"><img src="${esc(src)}" alt="" draggable="false" decoding="async">${title ? `<div class="over"><div class="ttl">${esc(g.title)}</div></div>` : ''}</div>`;
   const front = (g) => g.cover ? pic(g.cover, g.coverTitle, g) : `<div class="pic">
                 <div class="art" aria-hidden="true">${esc(g.emoji)}</div>

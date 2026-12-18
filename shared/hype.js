@@ -1,4 +1,4 @@
-/* Hypegames – shared base for every game. All player-facing text is English.
+/* HypeGame – shared base for every game. All player-facing text is English.
  *
  * Include (from games/<slug>/index.html):
  *   <link rel="stylesheet" href="../../shared/hype.css">
@@ -163,12 +163,12 @@
   let startOv, endOv;
   H.init = function (c) {
     cfg = c;
-    document.title = c.title + ' · Hypegames';
+    document.title = c.title + ' · HypeGame';
     document.documentElement.lang = 'en';
     document.body.classList.add('hype-game');
     const home = '../../index.html#' + encodeURIComponent(c.slug || '');
     cfg._home = home;
-    const back = el('a', { className: 'hype-back', href: home }, '<span aria-hidden="true">←</span>HypeGames');
+    const back = el('a', { className: 'hype-back', href: home }, '<span aria-hidden="true">←</span>HypeGame');
     back.setAttribute('aria-label', 'Back to all games');
     document.body.appendChild(back);
 
@@ -180,7 +180,7 @@
         <h1 class="hype-title">${c.emoji ? `<span aria-hidden="true">${esc(c.emoji)}</span> ` : ''}${esc(c.title)}</h1>
         <p class="hype-hook">${c.hook}</p>
         <div class="hype-btns"><button class="hype-btn" data-act="start">${esc(c.startLabel || 'Play')}</button></div>
-        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact.</p>
+        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact. · <a href="https://falkebert.de/">Imprint: Falk Ebert</a></p>
       </div>` : `
       <div class="hype-card">
         <span class="hype-tag">Breaking</span><span class="hype-date">${esc(c.date || '')}</span>
@@ -188,7 +188,7 @@
         <p class="hype-news">${c.news || ''}</p>
         <ul class="hype-howto">${(c.howto || []).map((h) => `<li>${h}</li>`).join('')}</ul>
         <div class="hype-btns"><button class="hype-btn" data-act="start">${esc(c.startLabel || 'Play')}</button></div>
-        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact.</p>
+        <p class="hype-disclaimer">Satire. A game about the news, not a statement of fact. · <a href="https://falkebert.de/">Imprint: Falk Ebert</a></p>
       </div>`;
     endOv = el('div', { className: 'hype-overlay', hidden: true });
     document.body.append(startOv, endOv);

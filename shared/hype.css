@@ -1,4 +1,4 @@
-/* Hypegames – shared base styles for every game */
+/* HypeGame – shared base styles for every game */
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500;700&family=Play&display=swap');
 
 :root {
@@ -118,6 +118,7 @@ button { font-family: inherit; }
   padding: 6px 10px; border-radius: 999px; backdrop-filter: blur(6px);
 }
 .hype-disclaimer { font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.4; }
+.hype-disclaimer a { color: inherit; white-space: nowrap; }
 
 /* in-game coach mark (Hype.hint) */
 .hype-hint {

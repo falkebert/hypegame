@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Borderline Genius · Hypegames</title>
+<title>Borderline Genius · HypeGame</title>
 <meta name="description" content="Borderline Genius: flags, capitals, outlines and neighboring countries. A small geography quiz to travel through, by Falk Ebert.">
 <meta name="author" content="Falk Ebert">
 <meta property="og:type" content="website">
@@ -15,7 +15,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bagel-fat-one-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Play&display=swap"><!-- only for the HypeGames pill -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Play&display=swap"><!-- only for the HypeGame pill -->
 <style>
 /* self-hosted fonts of the game itself */
 @font-face{font-family:'Bagel Fat One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/bagel-fat-one-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -116,7 +116,7 @@ button:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
 .ticker .flag{height:26px;width:auto;--bw:1.5px;border-radius:4px}
 @keyframes tick{to{transform:translateX(-50%)}}
 
-/* back to the Hypegames menu */
+/* back to the HypeGame menu */
 .hub {
   align-self: flex-start;
   display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 13px 4px 11px; border-radius: 999px;
@@ -246,7 +246,7 @@ button:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
 </head>
 <body>
 <div class="app">
-  <a class="hub" href="../../index.html#borderline-genius" aria-label="Back to all games"><span aria-hidden="true">←</span>HypeGames</a>
+  <a class="hub" href="../../index.html#borderline-genius" aria-label="Back to all games"><span aria-hidden="true">←</span>HypeGame</a>
   <section id="home">
     <div class="app" style="padding:0">
       <header class="stage">
@@ -595,7 +595,7 @@ function finish(){
     ${starsNow(S.mode,S.score)}
     ${land?routeMap(S.route)+`<div class="stamps" style="justify-content:center">${[...new Set(S.route.map(r=>r.k))].map(flag).join('')}</div>`:''}
     <button class="share" id="copy">${share}<small id="copied">tap to copy</small></button>
-    <div class="btns"><button class="go" id="again">Play again</button><button class="go alt" id="sharebtn">Share</button><button class="go alt" id="menu">Other rounds</button></div>
+    <div class="btns"><button class="go" id="again">Play again</button><button class="go alt" id="sharebtn">Share</button><button class="go alt" id="menu">Back to main menu</button></div>
   </div>`;
   const mode=S.mode; S=null; show('end');
   const copy=async()=>{let ok=true; try{await navigator.clipboard.writeText(share)}catch(e){ok=false} $('#copied').textContent=ok?'copied':'could not copy'};
