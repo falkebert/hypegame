@@ -1,29 +1,40 @@
-# Hypegames – Projekt-Hintergrund
+# HypeGame – Projekt-Hintergrund
 
 ## Die Idee
-Eine Website, die aktuelles Tagesgeschehen – besonders **virale Momente** – in kleine Spiele verwandelt und das Zeitgeschehen dadurch **kommentiert und begleitet**.
+HypeGame (hypega.me) ist ein schöner Ort für kleine, lustige Browser-Spiele. Hier landet, was Spaß macht: schnell gebaut, sofort spielbar, liebevoll gestaltet.
 
-**Ausgangspunkt / Inspiration:** Als der CEO einer Firma (Astronomer) mit seiner HR-Chefin auf einem Coldplay-Konzert von der Kiss-Cam erwischt wurde, hat jemand sehr schnell ein kleines Browser-Spiel daraus gemacht, in dem man die beiden im Konzertpublikum suchen muss. Kein starker Kommentar, sondern einfach eine Fun-Experience – lustig vor allem, weil es so zeitnah rauskam.
-
-**Ziel:** So etwas in Serie produzieren. Immer wenn große Momente passieren – vor allem solche, die im Internet viral gehen und in der KI-Community und der Meme-Kultur aufschlagen – soll zeitnah ein kleines Spiel erscheinen.
+Drei Arten von Spielen haben hier Platz:
+- **Klassiker mit neuem Spin:** bekannte Spielprinzipien mit eigener Idee und eigener Optik (Beispiel: `2217th`, ein Schiebe-und-Verschmelz-Puzzle als Evolutionsgeschichte).
+- **Komplett neu Erfundenes:** eigene, auch experimentelle Mechaniken.
+- **Kommentare zum Zeitgeschehen (vielleicht in Zukunft wieder):** kleine Spiele zu viralen Momenten. So hat das Projekt angefangen; die Gameplay-Experimente im Repo stammen aus dieser Phase (siehe „Aktueller Stand“). Es ist heute eine Möglichkeit unter dreien, nicht mehr der Kern.
 
 ## Was die Spiele ausmacht
-- **Klein, schnell, spaßig.** Entweder reiner Fun oder ein lustiger Kommentar zum Ereignis, den viele Menschen gerade fühlen.
-- **Mechaniken:** bekannte, einfache Genres (z. B. Endless-Jumper, Match-3, Jump'n'Run, Visual Novel / Dialogspiel, Wimmelbild-Suche) **oder** komplett neue, experimentelle Mechaniken.
+- **Klein, schnell, spaßig.** Der Spaß steht vorne, ein Anlass aus den Nachrichten ist nicht nötig.
+- **Mechaniken:** bekannte, einfache Genres (z. B. Endless-Jumper, Match-3, Jump'n'Run, Visual Novel / Dialogspiel, Wimmelbild-Suche, Schiebepuzzle, Clicker, Quiz) **oder** komplett neue, experimentelle Mechaniken.
   - Genres und Mechaniken übernehmen ist ok – aber **keine Nachbauten konkreter Spiele** (Namen, Figuren, Grafik, Musik, Level oder Look). Immer eigene Optik und eigener Twist.
+- **Jedes Spiel darf seinen eigenen Look haben** (eigene Schrift, eigene Farben). Die gemeinsame Basis `hype.js` ist ein Angebot, keine Pflicht.
 - **Geräte-Features erlaubt:** z. B. Gyrosensor/Neigung, Touch-Gesten, Vibration, Mikrofon.
 - **Pflicht:** spielbar auf **Mobile und Desktop** (Touch + Maus/Tastatur, responsive, kein horizontales Scrollen).
-- Sofort spielbar: keine Installation, kein Login, kurze Ladezeit, Runden von ca. 30 s bis 3 min, Share-freundlich (Score/Ergebnis teilbar).
+- Sofort spielbar: keine Installation, kein Login, kurze Ladezeit. Runden dürfen kurz sein (30 s bis 3 min) oder zum Dranbleiben einladen (Puzzle, Clicker). Share-freundlich, wo es Runden mit Ergebnis gibt.
 
 ## Ton & Leitplanken
-- Satire und Überzeichnung von **öffentlichen Personen und Ereignissen** – erkennbar als Spiel/Parodie.
-- Fakten des Anlasses vorher prüfen; keine erfundenen Skandale über reale Personen als Tatsache darstellen.
-- Keine Tragödien (Tote, Katastrophen, Gewalt) als Spielmaterial; private Personen nicht vorführen.
+- Freundlich, verspielt, mit Humor.
+- Nur für Spiele zum Zeitgeschehen gilt zusätzlich:
+  - Satire und Überzeichnung von **öffentlichen Personen und Ereignissen** – erkennbar als Spiel/Parodie.
+  - Fakten des Anlasses vorher prüfen; keine erfundenen Skandale über reale Personen als Tatsache darstellen.
+  - Keine Tragödien (Tote, Katastrophen, Gewalt) als Spielmaterial; private Personen nicht vorführen.
 
-## Aktueller Stand: Proof of Concept
-Auf der Plattform sind drei Spiele: `2217th`, `compute-clicker`, `borderline-genius`. Archiviert (18.12.2026) sind `security-training` und `pattinson-jobs` („He Takes Every Job“): Ihre Einträge stehen in `shared/games.js` unter `HYPE_ARCHIVE`; zurück nach `HYPE_GAMES` verschieben, dann sind sie wieder im Menü. **Die Seite und alle Spiele sind englisch.** Diese Datei bleibt deutsch.
+## Aktueller Stand
+Im Hauptmenü stehen genau drei Spiele (Stand 18.12.2026, maßgeblich ist `HYPE_GAMES` in `shared/games.js`):
+- `2217th` – Schiebe-und-Verschmelz-Puzzle als Evolutionsgeschichte (Klassiker mit neuem Spin).
+- `compute-clicker` – Idle-Clicker vom Taschenrechner bis zum Universum.
+- `borderline-genius` – Geografie-Quiz mit Flaggen, Hauptstädten, Umrissen und Nachbarländern.
 
-Die übrigen elf Prototypen vom 26.11.2026 liegen noch unter `games/`, stehen aber nicht mehr im Katalog (Katalogeinträge: Git-Historie von `shared/games.js`). Sie sind über ihre direkte Adresse weiter erreichbar, falls der Ordner mit hochgeladen wird.
+Nicht im Menü: `security-training` und `pattinson-jobs` („He Takes Every Job“), archiviert am 18.12.2026. Ihre Einträge stehen in `shared/games.js` unter `HYPE_ARCHIVE`; zurück nach `HYPE_GAMES` verschieben, dann sind sie wieder im Menü.
+
+**Die Seite und alle Spiele sind englisch.** Diese Datei bleibt deutsch.
+
+**Gameplay-Experimente im Repo:** Unter `games/` liegen außerdem viele Gameplay-Experimente: die elf Prototypen vom 26.11.2026 und die beiden archivierten Spiele. Sie haben vor allem dazu gedient zu erkunden, wie man Zeitgeschehen mit Spielen darstellen kann. Vielleicht werden einzelne irgendwann zu vollständigen Spielen ausgebaut, vielleicht auch nicht. Sie sind keine fertigen Spiele und kein Maßstab für neue. Die Prototypen stehen nicht im Katalog (Katalogeinträge: Git-Historie von `shared/games.js`), sind aber über ihre direkte Adresse erreichbar, weil der Ordner mit hochgeladen wird.
 
 ## Technik & Aufbau
 - **Name und Adresse:** Die Seite heißt sichtbar überall „HypeGame“ (Balken auf den Hüllen, Zurück-Pill, Seitentitel) und läuft über GitHub Pages unter `hypega.me` (`CNAME`, `.nojekyll`, `404.html` im Wurzelordner; `og:`-Angaben in `index.html` nennen die Domain). Alle Pfade sind relativ. Der Projektordner und diese Datei heißen weiter Hypegames.
@@ -69,12 +80,12 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 ```
 
 ## Neues Spiel hinzufügen
-1. Anlass recherchieren und Fakten prüfen (siehe Leitplanken).
+1. Idee festlegen: Klassiker mit neuem Spin, etwas Neues oder ein Kommentar zum Zeitgeschehen. Nur beim Zeitgeschehen: Anlass recherchieren und Fakten prüfen (siehe Leitplanken).
 2. Spiel nach `BRIEF.md` bauen (Regeln für Technik, Sprache, Sharing, Ton, Mobile/Desktop, Rückgabeformat).
 3. Katalogeintrag in `shared/games.js` ergänzen.
 4. Im Browser auf Handy-Größe und Desktop durchspielen (Start, Ende, Share-Vorschau, „Play again“).
 
-## Noch ungenutzte, geprüfte Ideen
+## Ideen für Spiele zum Zeitgeschehen (geprüft, ungenutzt, inzwischen älter)
 - Bad Bunnys Super-Bowl-Halbzeitshow mit 380 als Büsche verkleideten Tänzern (08.02.2026).
 - Metas Talentkrieg mit Angeboten bis 1,5 Mrd. $ für einzelne KI-Forscher – Idee: Bieterspiel.
 - Jimothy, der runde Waschbär aus Seattle (Juli 2026) – nur liebevoll.
@@ -83,7 +94,8 @@ Score: <Zahl> <Einheit>   (bzw. "High score:" beim Bestwert)
 - Verworfen, weil nicht belegbar: „Trump repostet KI-Fake-Video von Rachel Maddow“ (keine Quelle gefunden).
 
 ## Splash und Tutorial (in jedem Spiel gleich)
-- Der Splash zeigt nur Titel, **einen großen Satz** zur News (`hook` in `Hype.init`, max. ~90 Zeichen) und den Startknopf. Keine Regel-Textboxen.
+- Der Splash zeigt nur Titel, **einen großen Satz**, der Lust auf das Spiel macht (`hook` in `Hype.init`, max. ~90 Zeichen), und den Startknopf. Keine Regel-Textboxen.
+- Achtung: Der Splash von `hype.js` stammt aus der News-Phase und zeigt fest ein „Breaking“-Etikett, ein Datum und die Zeile „Satire. A game about the news …“. Für ein Spiel ohne Nachrichtenanlass passt das nicht: dann entweder `hype.js` anpassen oder das Spiel ohne `hype.js` bauen. `BRIEF.md` ist ebenfalls noch auf News-Spiele ausgerichtet.
 - Die Steuerung lernt man in der ersten Runde: die ersten Sekunden sind gefahrlos und haben genau eine Aktion, jede weitere Mechanik kommt einzeln dazu (Geisterfinger, pulsierendes Ziel, 2–4 Wörter per `Hype.hint`). Nur für Erstspieler (`Hype.firstRun`).
 - Was sich so nicht erklären lässt, wird vereinfacht oder gestrichen. Regeln dazu: `BRIEF.md`, Abschnitt „Splash and tutorial“.
 
