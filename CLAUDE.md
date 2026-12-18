@@ -54,7 +54,7 @@ Nicht im Menü: `security-training` und `pattinson-jobs` („He Takes Every Job�
 - Lokale Vorschau: `python -m http.server 8765` im Projektordner (oder `.claude/launch.json` → „hypegames“), dann `http://localhost:8765`.
 
 ## Übernommene Spiele (eigene Optik, ohne `hype.js`)
-- `borderline-genius` – englische Fassung von Grenzgenial (Original: `D:/Code/grenzgenial`, falkebert.de/grenzgenial). Einmalig übersetzte Kopie: Änderungen am Original kommen nicht automatisch an. Ohne Service Worker/PWA, eigene Speicher-Schlüssel (`hype-borderline-*`), Share-Text im Hypegames-Format.
+- `borderline-genius` – englische Fassung von Grenzgenial (Original: `D:/Code/grenzgenial`, falkebert.de/grenzgenial). Einmalig übersetzte Kopie: Änderungen am Original kommen nicht automatisch an. Ohne Service Worker/PWA, eigene Speicher-Schlüssel (`hype-borderline-*`), dezente synthetische Soundeffekte ohne Musik (Tippen, richtig, falsch, Rundenende; Schalter oben rechts, `SND_VOL` im Script), Share-Text im Hypegames-Format.
 - `compute-clicker` – fertiger Build aus `D:/Code/compute`, **kein Quellcode vorhanden** (`assets/app.js` ist minifiziert). Videos auf 512 px und Musik auf 96 kbit/s verkleinert (170 → 21 MB). Kein Share-Text, weil es keine Runden gibt. Speichert den Stand unter `ai-evolution-clicker-save`.
 
 ## 2217th (eigene Optik, ohne `hype.js`)
